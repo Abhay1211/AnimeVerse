@@ -50,30 +50,35 @@ export default function AnimePage() {
                             title="TOP AIRING"
                             label="///"
                             anime={topAiring}
+                            showAllHref="/browse?collection=top-airing"
                         />
 
                         <AnimeRow
                             title="MOST POPULAR"
                             label="///"
                             anime={mostPopular}
+                            showAllHref="/browse?collection=most-popular"
                         />
 
                         <AnimeRow
                             title="MOST FAVORITE"
                             label="///"
                             anime={mostFavorite}
+                            showAllHref="/browse?collection=most-favorite"
                         />
 
                         <AnimeRow
                             title="RECENTLY ADDED"
                             label="///"
                             anime={recentlyAdded}
+                            showAllHref="/browse?collection=recently-added"
                         />
 
                         <AnimeRow
                             title="TOP UPCOMING"
                             label="///"
                             anime={topUpcoming}
+                            showAllHref="/browse?collection=top-upcoming"
                         />
                     </>
                 )}

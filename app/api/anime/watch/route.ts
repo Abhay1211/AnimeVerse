@@ -20,6 +20,11 @@ export async function GET(request: Request) {
             | undefined;
         const providerId =
             searchParams.get("provider")?.trim();
+        const idMalValue = searchParams.get("idMal");
+        const idMal =
+            idMalValue && /^\d+$/.test(idMalValue)
+                ? Number(idMalValue)
+                : null;
 
         if (!animeId) {
             return NextResponse.json(
@@ -64,7 +69,8 @@ export async function GET(request: Request) {
             await selectedProvider.getSources(
                 animeId,
                 episode,
-                type
+                type,
+                { idMal }
             );
 
         return NextResponse.json({

@@ -108,11 +108,22 @@ async function walkFranchiseChain(
             known.set(item.id, item);
 
             for (const edge of item.relations.edges) {
+                // Traverse through EVERY prequel/sequel hop, not just TV
+                // ones. AniList's own relation graph often threads a
+                // SPECIAL/OVA "bridge" entry directly between two TV seasons
+                // (e.g. Darker than Black S1 -> a 2008 one-shot special ->
+                // another special -> Darker than Black S2). Stopping the
+                // walk at the first non-TV node made the real next season
+                // undiscoverable and, since the walk feeds the watch page's
+                // season chain, `getSources` calls, and provider
+                // resolution, sent providers the bridge special's AniList id
+                // instead of the real season's — the special often isn't in
+                // a provider's catalogue at all even though the real season
+                // is (confirmed live against MegaPlay for this exact
+                // franchise). Format filtering still applies to what's
+                // COUNTED as a season below; only traversal is unrestricted.
                 if (
                     CHAIN_RELATIONS.has(edge.relationType) &&
-                    TV_CHAIN_FORMATS.has(
-                        (edge.node.format || "").toUpperCase()
-                    ) &&
                     !known.has(edge.node.id)
                 ) {
                     nextFrontier.push(edge.node.id);

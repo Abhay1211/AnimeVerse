@@ -535,15 +535,27 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
         seasonYear: number | null;
     };
 
-    const chain: ChainNode[] = [
-        {
-            id: anime.id,
-            title: anime.title,
-            format: currentFormat,
-            episodeCount: anime.episodes,
-            seasonYear: anime.seasonYear,
-        },
-    ];
+    // Only seed the chain with the entry being viewed when it's itself a
+    // real TV season. AniList's prequel/sequel graph often threads a
+    // SPECIAL/OVA "bridge" entry directly between two TV seasons (see the
+    // walk in the anime-detail route) — if a user lands on one of those
+    // bridge entries directly (search, recommendations, related media) it
+    // must not be numbered as if it were the next season: that mislabels
+    // real content as "Season N" and can silently point episode/provider
+    // resolution at an entry providers don't carry under that numbering.
+    const currentIsSeason = TV_SEASON_FORMATS.has(currentFormat);
+
+    const chain: ChainNode[] = currentIsSeason
+        ? [
+              {
+                  id: anime.id,
+                  title: anime.title,
+                  format: currentFormat,
+                  episodeCount: anime.episodes,
+                  seasonYear: anime.seasonYear,
+              },
+          ]
+        : [];
 
     // Prefer the full multi-hop chain the anime-detail API walks (so a
     // mid-franchise entry like Tokyo Revengers S2 still sees S1 and S3);
@@ -621,7 +633,13 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
     return {
         seasons,
         movies,
-        currentSeasonNumber: current?.seasonNumber ?? 1,
+        // `0` is the sentinel for "not a numbered TV season" — the entry
+        // being viewed is a SPECIAL/OVA bridging two real seasons. It's
+        // still fully watchable (real AniList id, real episode(s)); it just
+        // isn't entitled to a season slot it would otherwise misrepresent.
+        currentSeasonNumber: currentIsSeason
+            ? current?.seasonNumber ?? 1
+            : 0,
         currentIsMovie: false,
         episodeCount: Math.max(
             anime.episodes ?? 0,

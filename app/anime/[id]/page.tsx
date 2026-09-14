@@ -636,35 +636,63 @@ export default function AnimeDetailPage() {
             </div>
 
             <div className="anime-related-media-grid">
-                {anime.relatedMedia.slice(0, 6).map((item) => (
-                    <Link
-                        key={`${item.id}-${item.relationType}`}
-                        href={`/anime/${item.id}`}
-                        className="anime-related-media-card"
-                    >
-                        <img src={item.poster} alt={item.title} />
+                {anime.relatedMedia.slice(0, 6).map((item) => {
+                    const isUnsupportedFormat =
+                        item.type === "MANGA" || item.type === "NOVEL";
 
-                        <div className="anime-related-media-info">
-                            <span className="anime-related-media-relation">
-                                {formatRelationType(item.relationType)}
-                            </span>
+                    const cardBody = (
+                        <>
+                            <img src={item.poster} alt={item.title} />
 
-                            <strong>{item.title}</strong>
+                            <div className="anime-related-media-info">
+                                <span className="anime-related-media-relation">
+                                    {formatRelationType(item.relationType)}
+                                </span>
 
-                            <div className="anime-related-media-meta">
-                                <span>{item.type}</span>
+                                <strong>{item.title}</strong>
 
-                                {item.episodes && (
-                                    <span>EP {item.episodes}</span>
-                                )}
+                                <div className="anime-related-media-meta">
+                                    <span>{item.type}</span>
 
-                                {item.duration && (
-                                    <span>{item.duration}</span>
-                                )}
+                                    {item.episodes && (
+                                        <span>EP {item.episodes}</span>
+                                    )}
+
+                                    {item.duration && (
+                                        <span>{item.duration}</span>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    </Link>
-                ))}
+                        </>
+                    );
+
+                    // Manga/Novel entries have no reader implemented yet —
+                    // keep the card visible (same markup/data) but not a
+                    // link, so it can't navigate anywhere. Every other
+                    // related-media format keeps its existing click-through
+                    // behavior.
+                    if (isUnsupportedFormat) {
+                        return (
+                            <div
+                                key={`${item.id}-${item.relationType}`}
+                                className="anime-related-media-card is-disabled"
+                                aria-disabled="true"
+                            >
+                                {cardBody}
+                            </div>
+                        );
+                    }
+
+                    return (
+                        <Link
+                            key={`${item.id}-${item.relationType}`}
+                            href={`/anime/${item.id}`}
+                            className="anime-related-media-card"
+                        >
+                            {cardBody}
+                        </Link>
+                    );
+                })}
             </div>
         </div>
     );

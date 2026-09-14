@@ -9,6 +9,7 @@ import AnimeNavbar from "../components/AnimeNavbar";
 import FilterDropdown, { type FilterOption } from "../components/FilterDropdown";
 import GenreFilter from "../components/GenreFilter";
 import { GENRES, resolveGenre } from "../data/genres";
+import { getAnimeCollection } from "../data/collections";
 import type { Anime } from "../data/anime";
 
 const PER_PAGE = 24;
@@ -82,7 +83,19 @@ function BrowseContent() {
     const season = searchParams.get("season") ?? "";
     const seasonYear = searchParams.get("seasonYear") ?? "";
     const urlSearch = searchParams.get("search") ?? "";
-    const requestKey = `${page}|${selectedGenres.join(",")}|${format}|${status}|${season}|${seasonYear}|${urlSearch}`;
+    // No dropdown for this yet — only ever arrives via a link (e.g. the
+    // catalog rows' "Show All"), so it's read straight from the URL and
+    // passed straight through to `/api/anime/browse`, which already
+    // validates it against its own allow-list.
+    const sort = searchParams.get("sort") ?? "";
+    // The full-catalogue version of a home-page category (see
+    // app/data/collections.ts) — e.g. `?collection=top-airing` from the
+    // "Show All" link on the Top Airing row. Resolved here only to know its
+    // label and to keep it out of the normal filter/chip UI; the actual
+    // status/sort resolution happens server-side in /api/anime/browse.
+    const collectionSlug = searchParams.get("collection") ?? "";
+    const collection = getAnimeCollection(collectionSlug);
+    const requestKey = `${page}|${selectedGenres.join(",")}|${format}|${status}|${season}|${seasonYear}|${urlSearch}|${sort}|${collectionSlug}`;
 
     const [state, setState] = useState<BrowseState>(EMPTY_STATE);
     const [trackedRequestKey, setTrackedRequestKey] = useState(requestKey);
@@ -118,6 +131,9 @@ function BrowseContent() {
             if (trimmed) next.set("search", trimmed);
             else next.delete("search");
             next.delete("page");
+            // Typing a search query is leaving the named collection for
+            // ad-hoc filtering, same as any other filter change.
+            next.delete("collection");
             router.replace(`${pathname}?${next.toString()}`);
         }, 280);
 
@@ -137,6 +153,8 @@ function BrowseContent() {
         if (season) params.set("season", season);
         if (seasonYear) params.set("seasonYear", seasonYear);
         if (urlSearch) params.set("search", urlSearch);
+        if (sort) params.set("sort", sort);
+        if (collectionSlug) params.set("collection", collectionSlug);
 
         fetch(`/api/anime/browse?${params.toString()}`)
             .then(async (response) => {
@@ -168,14 +186,25 @@ function BrowseContent() {
         return () => {
             cancelled = true;
         };
-    }, [format, page, requestKey, season, seasonYear, selectedGenres, status, urlSearch]);
+    }, [collectionSlug, format, page, requestKey, season, seasonYear, selectedGenres, sort, status, urlSearch]);
 
-    const updateParams = (updates: Record<string, string | null>) => {
+    // `keepCollection` defaults to false: touching any real filter (status,
+    // season, year, format, genre, search) is a deliberate move out of a
+    // named collection ("Show All") into ad-hoc filtering, so it drops
+    // `collection` from the URL — a clean transition back to normal filter
+    // behavior, per the collection's own contract. Pagination is the one
+    // caller that explicitly keeps browsing the SAME collection, just a
+    // different page of it.
+    const updateParams = (
+        updates: Record<string, string | null>,
+        { keepCollection = false }: { keepCollection?: boolean } = {}
+    ) => {
         const next = new URLSearchParams(searchParams.toString());
         Object.entries(updates).forEach(([key, value]) => {
             if (value) next.set(key, value);
             else next.delete(key);
         });
+        if (!keepCollection) next.delete("collection");
         router.push(`${pathname}?${next.toString()}`);
     };
 
@@ -290,7 +319,15 @@ function BrowseContent() {
                 )}
 
                 <div className="anime-browse-meta">
-                    <span>{state.loading ? "LOADING..." : state.error ? "BROWSE UNAVAILABLE" : `${state.total.toLocaleString()} ANIME`}</span>
+                    <span>
+                        {collection && !state.loading && !state.error && (
+                            <span className="anime-browse-collection-label">
+                                {collection.label.toUpperCase()}
+                                {" — "}
+                            </span>
+                        )}
+                        {state.loading ? "LOADING..." : state.error ? "BROWSE UNAVAILABLE" : `${state.total.toLocaleString()} ANIME`}
+                    </span>
                     <span>{pageFraction}</span>
                 </div>
 
@@ -327,9 +364,9 @@ function BrowseContent() {
                 )}
 
                 <div className="anime-browse-pagination">
-                    <button type="button" className="font-mono" disabled={page === 1 || state.loading} onClick={() => updateParams({ page: String(Math.max(1, page - 1)) })}><ChevronLeft size={14} /> PREVIOUS</button>
+                    <button type="button" className="font-mono" disabled={page === 1 || state.loading} onClick={() => updateParams({ page: String(Math.max(1, page - 1)) }, { keepCollection: true })}><ChevronLeft size={14} /> PREVIOUS</button>
                     <span>{pageFraction}</span>
-                    <button type="button" className="font-mono" disabled={!state.hasNextPage || state.loading} onClick={() => updateParams({ page: String(page + 1) })}>NEXT <ChevronRight size={14} /></button>
+                    <button type="button" className="font-mono" disabled={!state.hasNextPage || state.loading} onClick={() => updateParams({ page: String(page + 1) }, { keepCollection: true })}>NEXT <ChevronRight size={14} /></button>
                 </div>
             </main>
         </>

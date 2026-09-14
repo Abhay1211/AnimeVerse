@@ -45,6 +45,19 @@ export type EpisodeList = {
     totalEpisodes: number;
 };
 
+/**
+ * Extra, already-known identifiers for the exact entry being resolved.
+ * Optional — the primary AniList id + episode + language remain the
+ * source of truth for every provider; this only lets a provider fall back
+ * to another mapping it already legitimately supports (e.g. MegaPlay's
+ * MAL-keyed embed) when its primary AniList-keyed one doesn't carry the
+ * episode, instead of giving up on that provider entirely.
+ */
+export type SourceResolutionMeta = {
+    /** MyAnimeList id for this exact entry, when AniList reports one. */
+    idMal?: number | null;
+};
+
 export type Provider = {
     id: string;
     name: string;
@@ -60,6 +73,7 @@ export type Provider = {
     getSources(
         animeId: string,
         episode: number,
-        type: AudioType
+        type: AudioType,
+        meta?: SourceResolutionMeta
     ): Promise<VideoSource[]>;
 };

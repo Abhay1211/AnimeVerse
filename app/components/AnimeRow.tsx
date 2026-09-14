@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useRef } from "react";
 import type { Anime } from "../data/anime";
 import AnimeCard from "./AnimeCard";
@@ -9,12 +10,20 @@ type AnimeRowProps = {
     title: string;
     label: string;
     anime: Anime[];
+    /**
+     * Destination for the compact "SHOW ALL" header action — an existing
+     * route (typically a pre-filtered `/browse` link) representing the full
+     * version of this category. Omitted entirely when not supplied, so this
+     * stays opt-in per row.
+     */
+    showAllHref?: string;
 };
 
 export default function AnimeRow({
     title,
     label,
     anime,
+    showAllHref,
 }: AnimeRowProps) {
     const scrollerRef = useRef<HTMLDivElement>(null);
 
@@ -41,6 +50,17 @@ export default function AnimeRow({
                     <span>{label}</span>
                     {title}
                 </h2>
+
+                {showAllHref && (
+                    <Link
+                        href={showAllHref}
+                        className="row-show-all"
+                        aria-label={`Show all ${title.toLowerCase()}`}
+                    >
+                        SHOW ALL
+                        <ChevronRight size={12} aria-hidden="true" />
+                    </Link>
+                )}
             </div>
 
             <div className="row-rail">

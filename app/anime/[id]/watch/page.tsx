@@ -124,31 +124,46 @@ export default function WatchPage() {
 
     /**
      * A provider failed to produce a playable source. Mark it as attempted,
-     * then — walking forward through `orderedIds` (the existing
-     * priority-ordered provider list from the registry, already respecting
-     * whichever provider the user is currently on, manual or automatic) —
-     * switch to the first one not yet attempted this session. `router.replace`
-     * (not `push`) so a chain of automatic attempts doesn't pollute browser
-     * history with steps the user never chose. Only once every remaining
-     * provider has been ruled out does this surface `fallbackErrorMessage`,
-     * reusing the existing error UI.
+     * then switch to the highest-priority provider in `orderedIds` (the
+     * existing priority-ordered provider list from the registry) not yet
+     * attempted this session — regardless of whether it sits before or
+     * after whichever provider the session happened to start on.
+     *
+     * That last part matters: a session doesn't always start at priority 1.
+     * A bookmarked/shared URL, or a provider chosen from the selector, can
+     * start anywhere in the list — a provider positioned EARLIER than that
+     * starting point was never actually attempted, so ruling it out of the
+     * fallback walk (as an earlier version of this function did, by only
+     * ever looking *forward* from the failed provider's position) could
+     * leave a real, untried, working provider on the table. Concretely:
+     * loading this page directly with `?provider=megaplay` (priority 3,
+     * last) and having MegaPlay fail used to jump straight to "no source
+     * available" without ever trying VidHawk or VidNest, even when one of
+     * them did have the episode — confirmed live (only a single
+     * `/api/anime/watch?...&provider=megaplay` request was ever made).
+     * `attemptedProviders` already exists precisely to prevent re-trying
+     * something that already failed, so simply preferring the best untried
+     * provider — instead of the best untried provider *after this one* —
+     * fixes that gap without weakening the "never repeat a failure" or
+     * "provider priority" guarantees.
+     *
+     * `router.replace` (not `push`) so a chain of automatic attempts
+     * doesn't pollute browser history with steps the user never chose.
+     * Only once every provider has been ruled out does this surface an
+     * error, reusing the existing error UI — a single clean, constant
+     * message regardless of which specific internal reason the LAST
+     * provider happened to fail with (a malformed-response JSON-parse
+     * error, a raw network error, etc. — none of that is meaningful once
+     * every real option is exhausted, and none of it belongs in front of a
+     * user).
      */
     const handleProviderFailure = useCallback(
-        (
-            failedProviderId: string,
-            orderedIds: string[],
-            fallbackErrorMessage: string
-        ) => {
+        (failedProviderId: string, orderedIds: string[]) => {
             const updatedAttempted = new Set(attemptedProviders);
             updatedAttempted.add(failedProviderId);
             setAttemptedProviders(updatedAttempted);
 
-            const currentIndex = orderedIds.indexOf(failedProviderId);
-            const remaining =
-                currentIndex >= 0
-                    ? orderedIds.slice(currentIndex + 1)
-                    : orderedIds;
-            const nextProviderId = remaining.find(
+            const nextProviderId = orderedIds.find(
                 (id) => !updatedAttempted.has(id)
             );
 
@@ -163,7 +178,9 @@ export default function WatchPage() {
                 return;
             }
 
-            setError(fallbackErrorMessage);
+            setError(
+                `No ${type.toUpperCase()} source available for this episode — every provider was tried.`
+            );
         },
         [animeId, episode, type, router, attemptedProviders]
     );
@@ -204,11 +221,20 @@ export default function WatchPage() {
 
             try {
                 const providerQuery = `&provider=${encodeURIComponent(providerId)}`;
+                // Read directly (not a dependency — see the note below the
+                // effect): whatever idMal the anime-detail fetch has
+                // resolved by the time THIS request goes out, if any. Purely
+                // additive — providers that don't use it ignore it, and a
+                // still-loading idMal here just skips a fallback mapping
+                // that wasn't available in time, no functional regression.
+                const idMalQuery = anime?.idMal
+                    ? `&idMal=${anime.idMal}`
+                    : "";
 
                 const response = await fetch(
                     `/api/anime/watch?id=${encodeURIComponent(
                         animeId
-                    )}&episode=${episode}&type=${type}${providerQuery}`
+                    )}&episode=${episode}&type=${type}${providerQuery}${idMalQuery}`
                 );
 
                 data = await response.json();
@@ -236,6 +262,24 @@ export default function WatchPage() {
                 }
             } catch (err) {
                 if (!cancelled) {
+                    if (process.env.NODE_ENV !== "production") {
+                        // `console.warn` with a plain string, never
+                        // `console.error`/a raw `Error` instance: one
+                        // provider not having this episode is routine,
+                        // expected application flow (the failover chain
+                        // below handles it), not a bug. Next.js's dev
+                        // overlay treats any `console.error(..., errorObj)`
+                        // call as a reportable "Issue" — including ones an
+                        // app already caught and handled — which made a
+                        // completely normal "this provider doesn't have it"
+                        // outcome look like a crash.
+                        console.warn(
+                            `Provider "${providerId}" failed to resolve a source: ${
+                                err instanceof Error ? err.message : String(err)
+                            }`
+                        );
+                    }
+
                     // This provider couldn't produce a source — hand off to
                     // the failover chain instead of surfacing the error
                     // directly; it only reaches the UI once every remaining
@@ -244,13 +288,7 @@ export default function WatchPage() {
                         data?.providers ?? providerList
                     ).map((entry) => entry.id);
 
-                    handleProviderFailure(
-                        providerId,
-                        orderedIds,
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load episode"
-                    );
+                    handleProviderFailure(providerId, orderedIds);
                 }
             } finally {
                 if (!cancelled) {
@@ -275,6 +313,9 @@ export default function WatchPage() {
         // cancelled fetch. `providerList` is read only as a last-resort
         // fallback (when a response never came back at all) and doesn't need
         // to be fresher than "whatever the last successful fetch reported".
+        // `anime` (read only for its `idMal`, an optional fallback hint) is
+        // the same story — this effect resolving playback should not wait on
+        // or re-run for the separate anime-detail fetch.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [animeId, episode, type, selectedProvider, paramsValid]);
 
@@ -641,18 +682,18 @@ export default function WatchPage() {
     );
 
     // The player started but the iframe never actually came up (see
-    // VideoPlayer's `onSourceUnavailable` — either its native load failed, or
-    // it simply never loaded within a generous window). Route this through
-    // the same failover chain as a resolver-side "no source" failure.
+    // VideoPlayer's `onSourceUnavailable` — its native load failed, a
+    // network-level reachability check failed, or it simply never loaded
+    // within a generous window). Route this through the same failover chain
+    // as a resolver-side "no source" failure.
     const handlePlaybackSourceUnavailable = useCallback(() => {
         if (!selectedProvider) return;
 
         handleProviderFailure(
             selectedProvider,
-            providerList.map((entry) => entry.id),
-            `No ${type.toUpperCase()} source available for this episode`
+            providerList.map((entry) => entry.id)
         );
-    }, [selectedProvider, providerList, type, handleProviderFailure]);
+    }, [selectedProvider, providerList, handleProviderFailure]);
 
     const servers: WatchProvider[] =
         providerList.length > 0
@@ -720,7 +761,9 @@ export default function WatchPage() {
                     <span className="whitespace-nowrap font-mono text-[13px] font-bold text-white">
                         {isMovie
                             ? "Movie"
-                            : `S${seasonNumber} E${episode}`}
+                            : seasonNumber > 0
+                              ? `S${seasonNumber} E${episode}`
+                              : `Episode ${episode}`}
                     </span>
 
                     <button
@@ -742,6 +785,7 @@ export default function WatchPage() {
                     <div className="min-w-0">
                         <VideoPlayer
                             src={source?.url ?? null}
+                            sessionKey={providerSessionKey}
                             sourceKind={source?.kind ?? "iframe"}
                             isHLS={source?.isHLS}
                             iframeSandbox={source?.iframeSandbox}

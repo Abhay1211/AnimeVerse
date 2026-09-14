@@ -6084,6 +6084,36 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   color: #777;
 
   letter-spacing: 3px;
+
+  transition: color 0.15s ease;
+}
+
+/* Hovering/focusing anywhere on the card highlights WATCH along with it —
+   same trigger, same border language as the card's own highlight, just a
+   plain 1px ring (no added blur/glow) so the two don't visually stack into
+   something heavier than the existing card highlight. */
+.anime-card-watch {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.anime-card:focus-visible .anime-card-watch {
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.anime-card:focus-visible .anime-card-arrows {
+  color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .anime-card:hover .anime-card-watch {
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+
+  .anime-card:hover .anime-card-arrows {
+    color: #fff;
+  }
 }
 
 /* =========================
@@ -6452,6 +6482,14 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
    ========================= */
 
 .row-heading {
+  position: relative;
+  /* .row-scroller below uses a negative top margin (see that rule) so cards'
+     hover glow has room to overflow without being clipped — that same
+     negative margin extends its hit-testable box up into this row's own
+     header. Without a higher stacking context here, that invisible padding
+     band sits on top of (and swallows clicks meant for) SHOW ALL. */
+  z-index: 2;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6462,6 +6500,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 
   margin: 0;
 
@@ -6487,6 +6526,60 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   text-shadow:
     0 0 5px rgba(255, 255, 255, 0.3),
     0 0 10px rgba(255, 255, 255, 0.12);
+}
+
+/* =========================
+   SHOW ALL (row header action)
+   ========================= */
+
+.row-show-all {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+
+  margin-left: 16px;
+  padding: 6px 10px;
+
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.65);
+  text-decoration: none;
+  white-space: nowrap;
+
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease,
+    background 0.15s ease;
+}
+
+.row-show-all svg {
+  flex: 0 0 auto;
+}
+
+.row-show-all:focus-visible {
+  outline: none;
+
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-show-all:hover {
+    border-color: rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+  }
 }
 
 .row-controls {
@@ -7341,6 +7434,17 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 .anime-related-media-card:hover {
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.05);
+}
+
+/* Manga entries: no reader implemented yet — visible, not interactive. */
+.anime-related-media-card.is-disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.anime-related-media-card.is-disabled:hover {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .anime-related-media-card img {
@@ -8295,6 +8399,14 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   font-size: 10px;
   letter-spacing: 0.12em;
   color: rgba(255, 255, 255, 0.45);
+}
+
+/* Subtle label naming the active "Show All" collection (e.g. TOP AIRING) —
+   not a removable filter chip, just enough context for why the results
+   look pre-filtered/sorted without the user having touched a filter. */
+.anime-browse-collection-label {
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 700;
 }
 
 /* GRID */

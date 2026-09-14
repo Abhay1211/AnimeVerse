@@ -3,8 +3,20 @@ import {
     mapAniListAnime,
     type AniListAnime,
 } from "../../../data/anime";
+import { getAnimeCollection } from "../../../data/collections";
 
 const ANILIST_API = "https://graphql.anilist.co";
+
+// Same handful of `MediaSort` values the home-page rows already sort by
+// (see /api/anime/home) — an allow-list rather than passing the raw `sort`
+// query param straight into the GraphQL request. Anything else (missing,
+// unrecognised) falls through to the query's own default (`POPULARITY_DESC`),
+// preserving Browse's existing behavior.
+const ALLOWED_SORTS = new Set([
+    "POPULARITY_DESC",
+    "FAVOURITES_DESC",
+    "START_DATE_DESC",
+]);
 
 /*
  * AniList's `Page.pageInfo.total` is hard-capped and does not reflect the
@@ -22,6 +34,7 @@ const countQuery = `
         $genre: [String]
         $format: [MediaFormat]
         $status: MediaStatus
+        $statusIn: [MediaStatus]
         $season: MediaSeason
         $seasonYear: Int
     ) {
@@ -35,6 +48,7 @@ const countQuery = `
                 genre_in: $genre
                 format_in: $format
                 status: $status
+                status_in: $statusIn
                 season: $season
                 seasonYear: $seasonYear
                 sort: POPULARITY_DESC
@@ -91,8 +105,10 @@ const query = `
         $genre: [String]
         $format: [MediaFormat]
         $status: MediaStatus
+        $statusIn: [MediaStatus]
         $season: MediaSeason
         $seasonYear: Int
+        $sort: [MediaSort] = [POPULARITY_DESC]
     ) {
         Page(
             page: $page
@@ -111,9 +127,10 @@ const query = `
                 genre_in: $genre
                 format_in: $format
                 status: $status
+                status_in: $statusIn
                 season: $season
                 seasonYear: $seasonYear
-                sort: POPULARITY_DESC
+                sort: $sort
             ) {
                 id
 
@@ -205,8 +222,32 @@ export async function GET(request: Request) {
             .filter(Boolean);
 
         const format = searchParams.get("format")?.trim();
-        const status = searchParams.get("status")?.trim();
         const season = searchParams.get("season")?.trim();
+
+        // A recognised collection (the full-catalogue version of a home-page
+        // category — see app/data/collections.ts) is the authoritative
+        // source for status/statusIn/sort: it represents "the whole Top
+        // Airing category," not a filter layered on top of whatever raw
+        // status/sort params the request also happens to carry, so it wins
+        // over them when present. An unrecognised/missing collection falls
+        // straight through to the existing raw status/sort handling —
+        // `/browse?status=RELEASING` keeps working exactly as before.
+        const collection = getAnimeCollection(
+            searchParams.get("collection")?.trim()
+        );
+
+        const status = collection
+            ? collection.status
+            : searchParams.get("status")?.trim() || undefined;
+
+        const statusIn = collection?.statusIn;
+
+        const sortValue = searchParams.get("sort")?.trim();
+        const sort = collection
+            ? collection.sort
+            : sortValue && ALLOWED_SORTS.has(sortValue)
+                ? sortValue
+                : undefined;
 
         const seasonYearValue =
             searchParams.get("seasonYear");
@@ -248,12 +289,20 @@ export async function GET(request: Request) {
             variables.status = status;
         }
 
+        if (statusIn) {
+            variables.statusIn = statusIn;
+        }
+
         if (season) {
             variables.season = season;
         }
 
         if (seasonYear !== undefined) {
             variables.seasonYear = seasonYear;
+        }
+
+        if (sort) {
+            variables.sort = [sort];
         }
 
         // Accurate-total request: skip the results query entirely.

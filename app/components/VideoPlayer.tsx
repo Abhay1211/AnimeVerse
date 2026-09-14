@@ -41,6 +41,19 @@ type VideoPlayerProps = {
      */
     src?: string | null;
 
+    /**
+     * Identifies the playback target being watched (e.g.
+     * `${animeId}:${episode}:${type}`) — NOT which provider is currently
+     * serving it. A change here means the user picked a genuinely different
+     * episode/language and the poster/play gate should reappear. `src`
+     * changing on its own (same target, automatic provider failover to the
+     * next candidate) must NOT re-gate playback behind another manual play
+     * click — the whole point of failover is that it requires no user
+     * action. Defaults to `src` so callers that don't pass it keep the
+     * original per-URL behavior.
+     */
+    sessionKey?: string | null;
+
     /** How the resolved source should be mounted by PlaybackSurface. */
     sourceKind?: VideoSourceKind;
     isHLS?: boolean;
@@ -181,6 +194,7 @@ function Spinner({ className }: { className?: string }) {
 
 export default function VideoPlayer({
     src,
+    sessionKey,
     sourceKind = "iframe",
     isHLS = false,
     iframeSandbox,
@@ -203,6 +217,8 @@ export default function VideoPlayer({
         return trimmed ? trimmed : null;
     }, [src]);
 
+    const playbackSessionKey = sessionKey ?? embedUrl;
+
     const containerRef = useRef<HTMLDivElement>(null);
 
     const [started, setStarted] = useState(false);
@@ -213,13 +229,26 @@ export default function VideoPlayer({
     // Reset transient player state when the underlying source changes.
     // (React's "adjust state during render" pattern — no effect needed.)
     const [trackedUrl, setTrackedUrl] = useState(embedUrl);
+    const [trackedSession, setTrackedSession] = useState(playbackSessionKey);
     const reportedUnavailableRef = useRef(false);
 
+    // A new URL is always a new iframe mount, whatever the reason (a
+    // genuine episode change or an automatic failover hop to the next
+    // provider) — its own load state and reload counter start fresh either
+    // way.
     if (embedUrl !== trackedUrl) {
         setTrackedUrl(embedUrl);
-        setStarted(false);
         setFrameLoaded(false);
         setReloadToken(0);
+    }
+
+    // The play gate only re-arms for a genuinely new playback target.
+    // Automatic provider failover changes `embedUrl` without changing
+    // `playbackSessionKey`, so `started` — and the mounted surface below —
+    // carries straight over to the next candidate with no extra click.
+    if (playbackSessionKey !== trackedSession) {
+        setTrackedSession(playbackSessionKey);
+        setStarted(false);
     }
 
     // Refs can't be written during render (the block above is the
@@ -249,6 +278,47 @@ export default function VideoPlayer({
 
         return () => window.clearTimeout(timer);
     }, [started, sourceKind, frameLoaded, reloadToken, reportSourceUnavailable]);
+
+    // Mirrors `frameLoaded` into a ref so the async network probe below
+    // (whose `.catch` runs outside React's render cycle) can check the
+    // latest value without becoming a dependency that would restart it.
+    const frameLoadedRef = useRef(false);
+    useEffect(() => {
+        frameLoadedRef.current = frameLoaded;
+    }, [frameLoaded]);
+
+    // Neither `onError` above nor the timeout above catches an outright
+    // network failure (DNS failure, connection refused, request blocked) —
+    // a cross-origin iframe's `onLoad` fires even when the browser lands on
+    // its OWN internal network-error page instead of the provider's real
+    // one, so `frameLoaded` becomes `true` and the timeout's guard bails
+    // immediately. A `HEAD` request to the exact same URL, issued in
+    // parallel with `no-cors` (so nothing about the response — status,
+    // headers, body — is ever read; only whether the network layer itself
+    // succeeded), reliably rejects for that same class of failure. Guarded
+    // by `frameLoadedRef` so a slow/duplicate-request quirk on an otherwise
+    // genuinely succeeding provider can never override a real success
+    // `onLoad` already reported.
+    useEffect(() => {
+        if (!started || sourceKind !== "iframe" || !embedUrl) return;
+
+        const controller = new AbortController();
+
+        fetch(embedUrl, {
+            method: "HEAD",
+            mode: "no-cors",
+            cache: "no-store",
+            signal: controller.signal,
+        }).catch((err) => {
+            if (err instanceof DOMException && err.name === "AbortError") {
+                return;
+            }
+            if (frameLoadedRef.current) return;
+            reportSourceUnavailable();
+        });
+
+        return () => controller.abort();
+    }, [started, sourceKind, embedUrl, reloadToken, reportSourceUnavailable]);
 
     useEffect(() => {
         const handleChange = () => {
