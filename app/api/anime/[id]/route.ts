@@ -26,6 +26,7 @@ const chainQuery = `
             media(id_in: $ids, type: ANIME) {
                 id
                 format
+                episodes
                 seasonYear
                 title {
                     romaji
@@ -48,6 +49,7 @@ const chainQuery = `
 type ChainMedia = {
     id: number;
     format: string | null;
+    episodes: number | null;
     seasonYear: number | null;
     title: { romaji: string | null; english: string | null };
     relations: {
@@ -58,9 +60,17 @@ type ChainMedia = {
     };
 };
 
+type ChainEntry = {
+    id: number;
+    title: string;
+    type: string | null;
+    episodes: number | null;
+    seasonYear: number | null;
+};
+
 async function walkFranchiseChain(
     rootId: number
-): Promise<{ title: string; seasonYear: number | null }[]> {
+): Promise<ChainEntry[]> {
     const known = new Map<number, ChainMedia>();
     let frontier: number[] = [rootId];
     let batches = 0;
@@ -124,10 +134,13 @@ async function walkFranchiseChain(
                 (a.seasonYear ?? 0) - (b.seasonYear ?? 0)
         )
         .map((item) => ({
+            id: item.id,
             title:
                 item.title.english ||
                 item.title.romaji ||
                 "",
+            type: item.format,
+            episodes: item.episodes,
             seasonYear: item.seasonYear,
         }));
 }
@@ -173,6 +186,11 @@ const query = `
             }
 
             bannerImage
+
+            trailer {
+                id
+                site
+            }
 
             studios {
                 nodes {
@@ -305,32 +323,62 @@ export async function GET(
 
         const mappedAnime = mapAniListAnime(anime);
 
-        // TMDB supplies the wide cinematic backdrop + the stylised text logo,
-        // which AniList doesn't have. The poster stays AniList `coverImage`
-        // so the detail page matches every anime card.
-        try {
-            const artwork = await getTmdbArtwork(
-                mappedAnime.title,
-                mappedAnime.year
-            );
+        // TMDB artwork and the franchise season-chain walk are independent
+        // of each other (the chain only needs `animeId`, not the mapped
+        // anime/artwork) — they used to run one after the other, doubling
+        // this route's worst-case latency for no reason. Run them
+        // concurrently instead; each keeps its own try/catch so either one
+        // failing still degrades gracefully without affecting the other or
+        // failing the request, exactly as before.
+        const [artworkResult, chainResult] = await Promise.all([
+            // TMDB supplies the wide cinematic backdrop + the stylised text
+            // logo, which AniList doesn't have. The poster stays AniList
+            // `coverImage` so the detail page matches every anime card.
+            getTmdbArtwork(mappedAnime.title, mappedAnime.year).catch(
+                (error) => {
+                    console.error("TMDB artwork error:", error);
+                    return null;
+                }
+            ),
 
-            if (artwork) {
-                mappedAnime.banner =
-                    artwork.banner ?? mappedAnime.banner;
+            // Real franchise season count + the full multi-hop season chain,
+            // both from the same walked prequel/sequel graph — the watch
+            // page's Seasons selector uses the chain so a mid-franchise
+            // entry (e.g. Tokyo Revengers S2) still sees every other season,
+            // not just its one-hop AniList relations.
+            walkFranchiseChain(animeId).catch((error) => {
+                console.error("Season chain walk error:", error);
+                return null;
+            }),
+        ]);
 
-                mappedAnime.logo = artwork.logo ?? null;
-            }
-        } catch (error) {
-            console.error("TMDB artwork error:", error);
+        if (artworkResult) {
+            mappedAnime.banner =
+                artworkResult.banner ?? mappedAnime.banner;
+
+            mappedAnime.logo = artworkResult.logo ?? null;
         }
 
-        // Real franchise season count from the walked prequel/sequel chain.
-        try {
-            const chain = await walkFranchiseChain(animeId);
+        if (chainResult) {
             mappedAnime.totalSeasons =
-                countFranchiseSeasons(chain);
-        } catch (error) {
-            console.error("Season chain walk error:", error);
+                countFranchiseSeasons(chainResult);
+
+            const rootYear = mappedAnime.seasonYear;
+            mappedAnime.seasonChain = chainResult
+                .filter((node) => node.id !== animeId)
+                .map((node) => ({
+                    id: String(node.id),
+                    title: node.title,
+                    type: node.type,
+                    episodes: node.episodes,
+                    seasonYear: node.seasonYear,
+                    relationType:
+                        rootYear != null &&
+                        node.seasonYear != null &&
+                        node.seasonYear < rootYear
+                            ? "PREQUEL"
+                            : "SEQUEL",
+                }));
         }
 
         return NextResponse.json(mappedAnime);

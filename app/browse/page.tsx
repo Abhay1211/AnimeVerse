@@ -6,16 +6,30 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import AnimeCard from "../components/AnimeCard";
 import AnimeNavbar from "../components/AnimeNavbar";
+import FilterDropdown, { type FilterOption } from "../components/FilterDropdown";
 import GenreFilter from "../components/GenreFilter";
 import { GENRES, resolveGenre } from "../data/genres";
 import type { Anime } from "../data/anime";
 
 const PER_PAGE = 24;
-const FORMATS = ["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"];
+const FORMATS = ["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA"];
 const STATUSES = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"];
 const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: CURRENT_YEAR - 1979 }, (_, index) => String(CURRENT_YEAR - index));
+
+const STATUS_OPTIONS: FilterOption[] = [
+    { value: "", label: "All Statuses" },
+    ...STATUSES.map((value) => ({ value, label: labelFor(value) })),
+];
+const SEASON_OPTIONS: FilterOption[] = [
+    { value: "", label: "All Seasons" },
+    ...SEASONS.map((value) => ({ value, label: labelFor(value) })),
+];
+const YEAR_OPTIONS: FilterOption[] = [
+    { value: "", label: "All Years" },
+    ...YEARS.map((value) => ({ value, label: value })),
+];
 
 type BrowseState = {
     anime: Anime[];
@@ -72,6 +86,11 @@ function BrowseContent() {
 
     const [state, setState] = useState<BrowseState>(EMPTY_STATE);
     const [trackedRequestKey, setTrackedRequestKey] = useState(requestKey);
+
+    // Only one of the Status/Season/Year dropdowns is open at a time.
+    const [openDropdown, setOpenDropdown] = useState<
+        "status" | "season" | "year" | null
+    >(null);
 
     if (requestKey !== trackedRequestKey) {
         setTrackedRequestKey(requestKey);
@@ -171,8 +190,9 @@ function BrowseContent() {
     const hasFilters = selectedGenres.length > 0 || Boolean(format || status || season || seasonYear);
 
     // Active dropdown filters shown as removable chips outside the filter row.
+    // Format isn't included here — its own state is already visible via the
+    // active tab, so a redundant chip would just be clutter.
     const activeChips: { key: string; label: string; onRemove: () => void }[] = [
-        ...(format ? [{ key: "format", label: `Format: ${labelFor(format)}`, onRemove: () => updateParams({ format: null, page: null }) }] : []),
         ...(status ? [{ key: "status", label: `Status: ${labelFor(status)}`, onRemove: () => updateParams({ status: null, page: null }) }] : []),
         ...(season ? [{ key: "season", label: `Season: ${labelFor(season)}`, onRemove: () => updateParams({ season: null, page: null }) }] : []),
         ...(seasonYear ? [{ key: "seasonYear", label: `Year: ${seasonYear}`, onRemove: () => updateParams({ seasonYear: null, page: null }) }] : []),
@@ -183,60 +203,79 @@ function BrowseContent() {
         })),
     ];
 
+    const totalPages = Math.max(1, Math.ceil(state.total / PER_PAGE));
+    const pageFraction = `${String(page).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`;
+
     return (
         <>
             <AnimeNavbar />
             <main className="anime-browse-page browse-discovery-page">
                 <header className="anime-browse-header browse-discovery-header">
-                    <span className="anime-browse-label">{"/// DISCOVER ANIME"}</span>
-                    <h1>Browse Anime</h1>
-                    <p>Explore the catalog by genre, format, status, season, and year.</p>
+                    <span className="anime-browse-label">{"/// DISCOVER"}</span>
+                    <h1>Browse</h1>
                 </header>
 
                 <div className="browse-search">
                     <Search size={15} aria-hidden="true" />
                     <input
                         type="text"
+                        className="font-mono"
                         value={searchInput}
                         onChange={(event) => setSearchInput(event.target.value)}
-                        placeholder="Search the anime catalog..."
+                        placeholder="Search anime..."
                         aria-label="Search anime catalog"
                         autoComplete="off"
                         spellCheck={false}
                     />
                 </div>
 
+                <nav className="browse-format-tabs" aria-label="Format">
+                    <button
+                        type="button"
+                        className={`font-mono${format ? "" : " active"}`}
+                        onClick={() => updateParams({ format: null, page: null })}
+                    >
+                        All
+                    </button>
+                    {FORMATS.map((value) => (
+                        <button
+                            key={value}
+                            type="button"
+                            className={`font-mono${format === value ? " active" : ""}`}
+                            onClick={() => updateParams({ format: value, page: null })}
+                        >
+                            {labelFor(value)}
+                        </button>
+                    ))}
+                </nav>
+
                 <section className="browse-discovery-controls" aria-label="Anime filters">
+                    <FilterDropdown
+                        label="STATUS"
+                        value={status}
+                        options={STATUS_OPTIONS}
+                        onChange={(value) => updateParams({ status: value || null, page: null })}
+                        isOpen={openDropdown === "status"}
+                        onOpenChange={(open) => setOpenDropdown(open ? "status" : null)}
+                    />
+                    <FilterDropdown
+                        label="SEASON"
+                        value={season}
+                        options={SEASON_OPTIONS}
+                        onChange={(value) => updateParams({ season: value || null, page: null })}
+                        isOpen={openDropdown === "season"}
+                        onOpenChange={(open) => setOpenDropdown(open ? "season" : null)}
+                    />
+                    <FilterDropdown
+                        label="YEAR"
+                        value={seasonYear}
+                        options={YEAR_OPTIONS}
+                        onChange={(value) => updateParams({ seasonYear: value || null, page: null })}
+                        isOpen={openDropdown === "year"}
+                        onOpenChange={(open) => setOpenDropdown(open ? "year" : null)}
+                    />
                     <GenreFilter allGenres={GENRES} selected={selectedGenres} onApply={applyGenres} autoApply />
-                    <label>
-                        <span>FORMAT</span>
-                        <select value={format} onChange={(event) => updateParams({ format: event.target.value || null, page: null })}>
-                            <option value="">All formats</option>
-                            {FORMATS.map((value) => <option key={value} value={value}>{labelFor(value)}</option>)}
-                        </select>
-                    </label>
-                    <label>
-                        <span>STATUS</span>
-                        <select value={status} onChange={(event) => updateParams({ status: event.target.value || null, page: null })}>
-                            <option value="">All statuses</option>
-                            {STATUSES.map((value) => <option key={value} value={value}>{labelFor(value)}</option>)}
-                        </select>
-                    </label>
-                    <label>
-                        <span>SEASON</span>
-                        <select value={season} onChange={(event) => updateParams({ season: event.target.value || null, page: null })}>
-                            <option value="">All seasons</option>
-                            {SEASONS.map((value) => <option key={value} value={value}>{labelFor(value)}</option>)}
-                        </select>
-                    </label>
-                    <label>
-                        <span>YEAR</span>
-                        <select value={seasonYear} onChange={(event) => updateParams({ seasonYear: event.target.value || null, page: null })}>
-                            <option value="">All years</option>
-                            {YEARS.map((value) => <option key={value} value={value}>{value}</option>)}
-                        </select>
-                    </label>
-                    {hasFilters && <button type="button" className="browse-discovery-clear" onClick={clearFilters}><RotateCcw size={14} /> CLEAR</button>}
+                    {hasFilters && <button type="button" className="browse-discovery-clear font-mono" onClick={clearFilters}><RotateCcw size={14} /> CLEAR</button>}
                 </section>
 
                 {activeChips.length > 0 && (
@@ -251,8 +290,8 @@ function BrowseContent() {
                 )}
 
                 <div className="anime-browse-meta">
-                    <span>{state.loading ? "LOADING..." : state.error ? "BROWSE UNAVAILABLE" : `${state.total.toLocaleString()} RESULTS`}</span>
-                    <span>PAGE {page}</span>
+                    <span>{state.loading ? "LOADING..." : state.error ? "BROWSE UNAVAILABLE" : `${state.total.toLocaleString()} ANIME`}</span>
+                    <span>{pageFraction}</span>
                 </div>
 
                 {state.loading ? (
@@ -265,14 +304,32 @@ function BrowseContent() {
                     <div className="anime-browse-empty">NO ANIME MATCHED THESE FILTERS.</div>
                 ) : (
                     <div className="anime-browse-grid">
-                        {state.anime.map((anime) => <AnimeCard key={anime.id} id={anime.id} title={anime.title} nativeTitle={anime.nativeTitle} image={anime.poster} score={anime.score ?? undefined} episodes={anime.episodes ?? undefined} format={anime.type} />)}
+                        {state.anime.map((anime) => (
+                            <AnimeCard
+                                key={anime.id}
+                                id={anime.id}
+                                title={anime.title}
+                                nativeTitle={anime.nativeTitle}
+                                image={anime.poster}
+                                banner={anime.banner}
+                                score={anime.score ?? undefined}
+                                episodes={anime.episodes ?? undefined}
+                                format={anime.type}
+                                year={anime.year}
+                                status={anime.status}
+                                studios={anime.studios}
+                                genres={anime.genres}
+                                description={anime.description}
+                                trailerId={anime.trailerId}
+                            />
+                        ))}
                     </div>
                 )}
 
                 <div className="anime-browse-pagination">
-                    <button type="button" disabled={page === 1 || state.loading} onClick={() => updateParams({ page: String(Math.max(1, page - 1)) })}><ChevronLeft size={14} /> PREVIOUS</button>
-                    <span>PAGE {page}</span>
-                    <button type="button" disabled={!state.hasNextPage || state.loading} onClick={() => updateParams({ page: String(page + 1) })}>NEXT <ChevronRight size={14} /></button>
+                    <button type="button" className="font-mono" disabled={page === 1 || state.loading} onClick={() => updateParams({ page: String(Math.max(1, page - 1)) })}><ChevronLeft size={14} /> PREVIOUS</button>
+                    <span>{pageFraction}</span>
+                    <button type="button" className="font-mono" disabled={!state.hasNextPage || state.loading} onClick={() => updateParams({ page: String(page + 1) })}>NEXT <ChevronRight size={14} /></button>
                 </div>
             </main>
         </>

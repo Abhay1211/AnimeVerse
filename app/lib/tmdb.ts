@@ -560,6 +560,93 @@ async function fetchTmdbArtwork(
         logo,
     };
 }
+/* ============================================================
+   TRAILER FALLBACK
+   AniList's own `Media.trailer` is the primary trailer source
+   (resolved in app/data/anime.ts, no fetch needed). Some anime —
+   especially upcoming/NOT_YET_RELEASED titles — have no AniList
+   trailer at all. TMDB (already integrated here for banner/logo
+   artwork) also carries a YouTube trailer key on most shows via its
+   `/videos` endpoint, so it's the fallback source rather than
+   reaching for a new, unrelated API.
+   ============================================================ */
+
+type TmdbVideo = {
+    key: string;
+    site: string;
+    type: string;
+    official?: boolean;
+};
+
+type TmdbVideosResponse = {
+    results?: TmdbVideo[];
+};
+
+/** Best-first: an official trailer, then any trailer, then a teaser. */
+function trailerRank(video: TmdbVideo): number {
+    if (video.type === "Trailer" && video.official) return 0;
+    if (video.type === "Trailer") return 1;
+    if (video.type === "Teaser") return 2;
+    return 3;
+}
+
+async function fetchTmdbTrailerId(
+    title: string,
+    year: number | null
+): Promise<string | null> {
+    const show = await findTmdbShow(title, year);
+    if (!show) return null;
+
+    const response = await fetch(
+        `${TMDB_API}/tv/${show.id}/videos?language=en-US`,
+        {
+            headers: getTmdbHeaders(),
+            next: { revalidate: 86400 },
+        }
+    );
+
+    if (!response.ok) return null;
+
+    const data: TmdbVideosResponse = await response.json();
+
+    const youtubeVideos = (data.results ?? []).filter(
+        (video) => video.site === "YouTube" && video.key
+    );
+
+    const best = [...youtubeVideos].sort(
+        (a, b) => trailerRank(a) - trailerRank(b)
+    )[0];
+
+    return best?.key ?? null;
+}
+
+const trailerCache = new Map<string, Promise<string | null>>();
+
+/**
+ * YouTube trailer id for an anime, resolved via TMDB by title/year —
+ * used only as a fallback when AniList has none. Cached per title/year
+ * like the other TMDB lookups above.
+ */
+export function getTmdbTrailerId(
+    title: string,
+    year: number | null
+): Promise<string | null> {
+    const key = `${normalizeTitle(title)}:${year ?? ""}`;
+
+    const cached = trailerCache.get(key);
+    if (cached) return cached;
+
+    const request = fetchTmdbTrailerId(title, year).catch((error) => {
+        trailerCache.delete(key);
+        console.error(`TMDB trailer lookup failed for "${title}":`, error);
+        return null;
+    });
+
+    trailerCache.set(key, request);
+
+    return request;
+}
+
 export function getTmdbArtwork(
     title: string,
     year: number | null

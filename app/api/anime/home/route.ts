@@ -44,6 +44,10 @@ const query = `
                     large
                 }
                 bannerImage
+                trailer {
+                    id
+                    site
+                }
                 nextAiringEpisode {
                     episode
                 }
@@ -73,6 +77,10 @@ const query = `
                     large
                 }
                 bannerImage
+                trailer {
+                    id
+                    site
+                }
                 nextAiringEpisode {
                     episode
                 }
@@ -102,6 +110,10 @@ const query = `
                     large
                 }
                 bannerImage
+                trailer {
+                    id
+                    site
+                }
                 nextAiringEpisode {
                     episode
                 }
@@ -132,6 +144,10 @@ const query = `
                     large
                 }
                 bannerImage
+                trailer {
+                    id
+                    site
+                }
                 nextAiringEpisode {
                     episode
                 }
@@ -162,6 +178,10 @@ const query = `
                     large
                 }
                 bannerImage
+                trailer {
+                    id
+                    site
+                }
                 nextAiringEpisode {
                     episode
                 }
@@ -192,6 +212,10 @@ const query = `
                     large
                 }
                 bannerImage
+                trailer {
+                    id
+                    site
+                }
                 nextAiringEpisode {
                     episode
                 }
@@ -225,6 +249,10 @@ const query = `
                         large
                     }
                     bannerImage
+                    trailer {
+                        id
+                        site
+                    }
                     nextAiringEpisode {
                         episode
                     }

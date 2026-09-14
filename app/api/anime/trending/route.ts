@@ -53,6 +53,11 @@ const query = (
 
                 bannerImage
 
+                trailer {
+                    id
+                    site
+                }
+
                 nextAiringEpisode {
                     episode
                 }

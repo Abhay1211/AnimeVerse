@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { Anime } from "../data/anime";
 import {
     Flame,
@@ -107,7 +108,7 @@ export default function TopTen({
                         };
 
                         return (
-                            <a
+                            <Link
                                 key={item.id}
                                 href={`/anime/${item.id}`}
                                 className="top-ten-card"
@@ -141,7 +142,7 @@ export default function TopTen({
                                         ? `EP ${animeWithTvInfo.tvInfo.eps}`
                                         : animeWithTvInfo.tvInfo?.showType || "TV"}
                                 </span>
-                            </a>
+                            </Link>
                         );
                     })}
                 </div>

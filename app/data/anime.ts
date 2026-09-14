@@ -44,6 +44,13 @@ export type Anime = {
         timeUntilAiring: number;
     } | null;
 
+    /**
+     * YouTube video id for this anime's trailer, or null when AniList has
+     * none / has one from a site other than YouTube. Sourced from AniList's
+     * own `Media.trailer` field — never fetched separately per-card.
+     */
+    trailerId: string | null;
+
     // Recommended / related media
     recommendations: AnimeRecommendation[];
     relatedMedia: AnimeRelatedMedia[];
@@ -58,6 +65,27 @@ export type Anime = {
      * endpoints leave it undefined.
      */
     totalSeasons?: number;
+
+    /**
+     * The full, multi-hop TV season chain (every PREQUEL/SEQUEL-connected TV
+     * entry reachable from this one, not just AniList's directly-adjacent
+     * `relatedMedia`). Only the anime-detail API populates this — it reuses
+     * the same walk as `totalSeasons`. `buildWatchStructure` prefers this
+     * over `relatedMedia` when present, and falls back to the one-hop
+     * `relatedMedia` relations otherwise (e.g. if the walk failed).
+     */
+    seasonChain?: SeasonChainNode[];
+};
+
+/** One node of `Anime.seasonChain` — shaped like `AnimeRelatedMedia` so
+ *  `buildWatchStructure`'s season-chain loop can read either the same way. */
+export type SeasonChainNode = {
+    id: string;
+    title: string;
+    type: string | null;
+    episodes: number | null;
+    seasonYear: number | null;
+    relationType: string;
 };
 
 export type StreamingEpisode = {
@@ -134,6 +162,11 @@ export type AniListAnime = {
     };
 
     bannerImage: string | null;
+
+    trailer?: {
+        id: string | null;
+        site: string | null;
+    } | null;
 
     studios: {
         nodes: {
@@ -265,6 +298,11 @@ export function mapAniListAnime(anime: AniListAnime): Anime {
 
         // TMDB fills this in later.
         logo: null,
+
+        trailerId:
+            anime.trailer?.site === "youtube" && anime.trailer.id
+                ? anime.trailer.id
+                : null,
 
         genres: anime.genres,
 
@@ -495,7 +533,6 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
         format: string;
         episodeCount: number | null;
         seasonYear: number | null;
-        direction: -1 | 0 | 1;
     };
 
     const chain: ChainNode[] = [
@@ -505,11 +542,19 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
             format: currentFormat,
             episodeCount: anime.episodes,
             seasonYear: anime.seasonYear,
-            direction: 0,
         },
     ];
 
-    for (const related of anime.relatedMedia) {
+    // Prefer the full multi-hop chain the anime-detail API walks (so a
+    // mid-franchise entry like Tokyo Revengers S2 still sees S1 and S3);
+    // fall back to AniList's directly-adjacent `relatedMedia` relations —
+    // the only thing available anywhere the walk hasn't run or failed.
+    const seasonSource: { id: string; title: string; type: string | null; episodes: number | null; seasonYear: number | null; relationType: string }[] =
+        anime.seasonChain && anime.seasonChain.length > 0
+            ? anime.seasonChain
+            : anime.relatedMedia;
+
+    for (const related of seasonSource) {
         if (!SEASON_CHAIN_RELATIONS.has(related.relationType)) continue;
         if (
             !TV_SEASON_FORMATS.has((related.type || "").toUpperCase())
@@ -523,14 +568,16 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
             format: (related.type || "TV").toUpperCase(),
             episodeCount: related.episodes,
             seasonYear: related.seasonYear,
-            direction:
-                related.relationType === "PREQUEL" ? -1 : 1,
         });
     }
 
+    // Chronological order, root included — no special-cased "root always
+    // between prequels and sequels" bucket. That used to bite same-year
+    // split-cour entries (e.g. a "Part 2" airing the same year as the root):
+    // the root's own seasonYear ties with a same-year sibling, and without a
+    // real position in the sort it could jump ahead of a sibling that
+    // narratively/chronologically comes first.
     chain.sort((a, b) => {
-        if (a.direction !== b.direction)
-            return a.direction - b.direction;
         if (
             a.seasonYear &&
             b.seasonYear &&

@@ -31,6 +31,9 @@ type AnimeHeroProps = {
 const DRAG_STEP = 128;
 /** Cards rendered on each side of the active card (7-card fan needs ≥ 3). */
 const RENDER_RADIUS = 4;
+/** Matches `.anime-carousel-item`'s 0.6s transform transition, plus a small
+ *  buffer — how long a click/tap-triggered move locks out further activation. */
+const TRANSITION_LOCK_MS = 650;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -48,25 +51,59 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
     const movedRef = useRef(false);
     const pressedCard = useRef<number | null>(null);
 
+    // Locked for the duration of the card-stack's transform transition after
+    // a click/tap/arrow/auto-advance move, so a second activation can't land
+    // mid-animation. A ref (not state) — this is a pure interaction guard,
+    // not something that needs to trigger a render. A drag can still
+    // interrupt it, which is fine: dragging tracks the pointer 1:1 and the
+    // CSS disables the transition entirely while `.is-dragging`.
+    const locked = useRef(false);
+    const unlockTimer = useRef<number | null>(null);
+
+    const lockTransition = () => {
+        locked.current = true;
+        if (unlockTimer.current) window.clearTimeout(unlockTimer.current);
+        unlockTimer.current = window.setTimeout(() => {
+            locked.current = false;
+            unlockTimer.current = null;
+        }, TRANSITION_LOCK_MS);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (unlockTimer.current) window.clearTimeout(unlockTimer.current);
+        };
+    }, []);
+
     const renderRadius = Math.min(
         RENDER_RADIUS,
         Math.max(1, Math.floor((total - 1) / 2))
     );
 
-    // Auto-advance, paused while the pointer is down on the carousel.
+    // Auto-advance, paused while the pointer is down on the carousel or a
+    // click/tap-triggered transition is still animating. Uses the functional
+    // updater (not `goTo`) so this one persistent interval — set up once per
+    // `total` — never closes over a stale `activeIndex`.
     useEffect(() => {
         if (total < 2) return;
 
         const id = window.setInterval(() => {
-            if (pointerId.current !== null) return;
+            if (pointerId.current !== null || locked.current) return;
             setActiveIndex((i) => (i + 1) % total);
+            lockTransition();
         }, 8000);
 
         return () => window.clearInterval(id);
     }, [total]);
 
     const wrap = (i: number) => ((i % total) + total) % total;
-    const goTo = (i: number) => setActiveIndex(wrap(i));
+
+    const goTo = (i: number) => {
+        if (locked.current) return;
+        setActiveIndex(wrap(i));
+        lockTransition();
+    };
+
     const next = () => goTo(activeIndex + 1);
     const prev = () => goTo(activeIndex - 1);
 
@@ -121,12 +158,15 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
         setDragging(false);
 
         if (!movedRef.current) {
-            // A tap, not a drag → focus the tapped card.
-            if (
-                pressedCard.current !== null &&
-                pressedCard.current !== activeIndex
-            ) {
-                goTo(pressedCard.current);
+            // A tap, not a drag. Tapping a side/back card promotes that
+            // exact card to front; tapping the front card itself advances,
+            // same as the existing next-arrow behaviour.
+            if (pressedCard.current !== null) {
+                if (pressedCard.current === activeIndex) {
+                    next();
+                } else {
+                    goTo(pressedCard.current);
+                }
             }
             setDragUnits(0);
             return;

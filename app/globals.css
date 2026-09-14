@@ -4229,15 +4229,6 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
 .library-card { position: relative; }
 
-/* Keep the shelf selector reachable and aligned: the shared card's big
-   hover-scale would slide under / over the absolutely-positioned overlays. */
-.library-card .anime-card:hover {
-  transform: none;
-  z-index: auto;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6), 0 0 16px rgba(255, 255, 255, 0.06);
-}
-.library-card .anime-card:hover .anime-card-image img { transform: scale(1.04); }
-
 .library-card-fav {
   position: absolute;
   top: 8px;
@@ -4697,24 +4688,33 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   }
 
   .anime-categories {
+    height: 54px;
     padding-inline: 10px;
   }
 
   .anime-category-arrow {
-    flex-basis: 36px;
-    width: 36px;
-    height: 36px;
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
   }
 
   .anime-categories-track {
-    height: 36px;
+    height: 40px;
     gap: 8px;
     margin-inline: 6px;
   }
 
   .anime-category {
-    height: 36px;
+    height: 40px;
     padding-inline: 14px;
+    gap: 2px;
+  }
+
+  .anime-category-cmd {
+    font-size: 8px;
+  }
+
+  .anime-category-name {
     font-size: 10px;
   }
 
@@ -4889,58 +4889,201 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
    BROWSE DISCOVERY CONTROLS
    ========================================================= */
 
+/* Scoped to .browse-discovery-page so /genre (which shares the base
+   .anime-browse-page/.anime-browse-grid/.anime-browse-pagination classes but
+   not this one) is never affected. */
+.anime-browse-page.browse-discovery-page {
+  /* `<main>` is a direct flex item of the root layout's flex-column <body>;
+     an explicit width (not the default `auto`) is required alongside the
+     auto margins here, or the auto margins disable flex-stretch and the
+     whole page shrinks to its content's width instead of filling+centering. */
+  width: 100%;
+  max-width: 1800px;
+  margin: 0 auto;
+  padding-top: 40px;
+}
+
 .browse-discovery-header {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
+}
+
+/* The base clamp(34px, 5vw, 64px) reads as an oversized dashboard hero here —
+   Browse's heading is a compact label, not a hero. */
+.browse-discovery-header h1 {
+  font-size: clamp(28px, 3.4vw, 40px);
+}
+
+/* Format navigation — same visual language as .anime-detail-tabs (bottom-
+   border active indicator, mono/uppercase), not a select. Horizontally
+   scrollable so it never wraps, per the mobile requirement. */
+.browse-format-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.browse-format-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.browse-format-tabs button {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.browse-format-tabs button:hover {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.browse-format-tabs button.active {
+  color: #fff;
+  border-color: #fff;
 }
 
 .browse-discovery-controls {
   display: grid;
-  grid-template-columns: minmax(140px, 1.2fr) repeat(4, minmax(120px, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(120px, 1fr)) auto auto;
   align-items: end;
   gap: 8px;
   margin-bottom: 24px;
 }
 
-.browse-discovery-controls > label {
+/* Custom Status/Season/Year dropdown (FilterDropdown component) — replaces
+   native <select> so the selected option never shows the browser's default
+   blue highlight, and the menu always opens downward (a native <select>'s
+   popup flips upward near the bottom of the screen, which is what made the
+   Year list cover most of the page). */
+.filter-dropdown {
+  position: relative;
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.browse-discovery-controls > label > span {
+.filter-dropdown > span {
   color: rgba(255, 255, 255, 0.4);
   font-family: "JetBrains Mono", monospace;
   font-size: 9px;
   letter-spacing: 0.12em;
 }
 
-.browse-discovery-controls select {
+.filter-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   width: 100%;
   height: 42px;
   min-width: 0;
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0;
+  border-radius: 6px;
   outline: none;
   background: rgba(255, 255, 255, 0.035);
   color: rgba(255, 255, 255, 0.8);
   font-family: "JetBrains Mono", monospace;
   font-size: 10px;
-  text-transform: capitalize;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
 }
 
-.browse-discovery-controls select:focus {
+.filter-dropdown-trigger:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.filter-dropdown-trigger[aria-expanded="true"] {
   border-color: rgba(255, 255, 255, 0.42);
 }
 
-.browse-discovery-controls option {
-  background: #111;
+.filter-dropdown-value {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-dropdown-trigger svg {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.4);
+  transition: transform 0.2s ease;
+}
+
+.filter-dropdown-trigger svg.is-open {
+  transform: rotate(180deg);
+}
+
+.filter-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+
+  max-height: 260px;
+  overflow-y: auto;
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: #141414;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.filter-dropdown-option {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.filter-dropdown-option:hover {
+  background: rgba(255, 255, 255, 0.06);
   color: #fff;
+}
+
+.filter-dropdown-option.is-selected {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-weight: 600;
 }
 
 .browse-discovery-controls .genre-filter-trigger {
   height: 42px;
-  border-radius: 0;
+  border-radius: 6px;
+}
+
+/* The Filter trigger sits at the right edge of Browse's filter row, so the
+   popover (left-anchored by default — correct for /genre, where the same
+   component sits at the LEFT of its own row) needs to hang from its right
+   edge here instead, or it runs past the viewport's right edge. Scoped to
+   Browse only; /genre's GenreFilter usage is untouched. */
+.browse-discovery-controls .genre-filter-panel {
+  left: auto;
+  right: 0;
 }
 
 .browse-discovery-clear {
@@ -4951,6 +5094,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   height: 42px;
   padding: 0 11px;
   border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
   background: transparent;
   color: rgba(255, 255, 255, 0.52);
   font-family: "JetBrains Mono", monospace;
@@ -4980,10 +5124,10 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
 .browse-search input {
   width: 100%;
-  height: 42px;
+  height: 44px;
   padding: 0 12px 0 36px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0;
+  border-radius: 8px;
   outline: none;
   background: rgba(255, 255, 255, 0.035);
   color: rgba(255, 255, 255, 0.85);
@@ -5015,6 +5159,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   height: 28px;
   padding: 0 4px 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
   font-family: "JetBrains Mono", monospace;
   font-size: 9px;
@@ -5040,8 +5185,12 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   color: #fff;
 }
 
+/* Fluid, minimum-width-driven grid instead of hardcoded per-breakpoint
+   column counts — naturally lands around 5/6/7 columns at ~1366/1650/1920px
+   without a wall of media queries, and never needs its own breakpoint. */
 .browse-discovery-page .anime-browse-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 22px 16px;
 }
 
 .browse-discovery-page .anime-browse-grid > .anime-card {
@@ -5055,14 +5204,6 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   .browse-discovery-controls {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
-  .browse-discovery-controls .genre-filter {
-    grid-column: span 3;
-  }
-
-  .browse-discovery-page .anime-browse-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 768px) {
@@ -5070,34 +5211,23 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .browse-discovery-controls .genre-filter {
-    grid-column: span 2;
-  }
-
   .browse-discovery-clear {
     width: 100%;
   }
 
   .browse-discovery-page .anime-browse-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 10px;
   }
 }
 
 @media (max-width: 480px) {
-  .browse-discovery-header h1 {
-    font-size: 32px;
-  }
-
   .browse-discovery-controls {
     grid-template-columns: 1fr;
   }
 
-  .browse-discovery-controls .genre-filter {
-    grid-column: auto;
-  }
-
   .browse-discovery-page .anime-browse-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 8px;
   }
 }
 
@@ -5239,12 +5369,16 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
   color: #fff;
 
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.32);
+  /* Same dark/translucent capsule + subtle glow as a regular item's :hover —
+     the active item (e.g. Home) should read as "always in that state", not
+     as a separate solid-white treatment. */
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.16);
 
   box-shadow:
-    0 0 12px rgba(255, 255, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 0 10px rgba(255, 255, 255, 0.05),
+    0 0 24px rgba(255, 255, 255, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .anime-nav-active:hover {
@@ -5256,15 +5390,15 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
     0 0 25px rgba(255, 255, 255, 0.38),
     0 0 50px rgba(255, 255, 255, 0.20);
   color: #fff;
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.32);
 }
 
 .anime-nav-active svg {
 
   filter:
-    drop-shadow(0 0 3px rgba(0, 0, 0, 0.35));
-  color: #000;
+    drop-shadow(0 0 4px rgba(255, 255, 255, 0.65)) drop-shadow(0 0 10px rgba(255, 255, 255, 0.25));
+  color: #fff;
 }
 
 /* =========================================================
@@ -5511,7 +5645,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   align-items: center;
 
   width: 100%;
-  height: 56px;
+  height: 66px;
 
   padding: 6px 36px;
 
@@ -5519,13 +5653,15 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   overflow: hidden;
 }
 
-/* LEFT / RIGHT ARROWS */
+/* LEFT / RIGHT ARROWS — command-strip buttons, not circles. Muted at rest;
+   brighten + a subtle white glow on hover, matching the genre item's own
+   hover treatment below. */
 
 .anime-category-arrow {
-  flex: 0 0 44px;
+  flex: 0 0 54px;
 
-  width: 44px;
-  height: 44px;
+  width: 54px;
+  height: 54px;
 
   display: flex;
   align-items: center;
@@ -5537,18 +5673,24 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   border-radius: 2px;
 
   background: #080808;
-  color: #fff;
+  color: rgba(255, 255, 255, 0.5);
 
   cursor: pointer;
 
   transition:
     background 0.2s ease,
-    border-color 0.2s ease;
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .anime-category-arrow:hover {
   background: #151515;
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.16),
+    0 0 18px rgba(255, 255, 255, 0.09);
 }
 
 /* CATEGORY SCROLL AREA */
@@ -5562,7 +5704,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   flex: 1;
   min-width: 0;
 
-  height: 44px;
+  height: 54px;
 
   margin: 0 8px;
 
@@ -5577,43 +5719,83 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   display: none;
 }
 
-/* CATEGORY */
+/* CATEGORY — compact rectangular command box: a small dim "CMD_XX" line
+   over the bright, bold genre name. `.font-mono` (applied in JSX) is what
+   actually makes this resolve to JetBrains Mono — the global reset forces
+   plain <button>s to Manrope with `!important`, so the opt-in class is
+   required, not just a font-family declaration here. */
 
 .anime-category {
   flex: 0 0 auto;
 
-  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
 
-  padding: 0 22px;
+  height: 54px;
+
+  padding: 0 20px;
 
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 2px;
 
-  background: #080808;
-  color: rgba(255, 255, 255, 0.7);
-
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
+  background: rgba(8, 8, 8, 0.9);
 
   cursor: pointer;
 
   transition:
     background 0.2s ease,
     color 0.2s ease,
-    border-color 0.2s ease;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.anime-category-cmd {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.anime-category-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .anime-category:hover {
   border-color: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.14),
+    0 0 20px rgba(255, 255, 255, 0.08);
+}
+
+.anime-category:hover .anime-category-cmd {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.anime-category:hover .anime-category-name {
   color: #fff;
 }
 
+/* Reserved for a future "current genre" indicator — same dark-glow language
+   as :hover, never a solid block. */
 .anime-category-active {
-  background: #fff;
-  border-color: #fff;
-  color: #000;
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.18),
+    0 0 20px rgba(255, 255, 255, 0.1);
+}
+
+.anime-category-active .anime-category-cmd {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.anime-category-active .anime-category-name {
+  color: #fff;
 }
 
 /* =========================================================
@@ -5647,62 +5829,33 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   overflow: visible;
   cursor: pointer;
 
-  transform-origin: center center;
-
-  transition:
-    transform 0.35s cubic-bezier(.2, .8, .2, 1),
-    filter 0.35s ease,
-    opacity 0.35s ease;
-
   z-index: 1;
-  will-change: transform;
+
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+/* Subtle hover/focus highlight — no scale/translate/zoom, the card's own
+   position and dimensions never change. Just enough to show which card is
+   active; the floating trailer preview (a separate, portalled element) is
+   unaffected by this. `:hover` is gated to non-touch pointers so a tap on
+   mobile can never leave a highlight stuck on afterwards. */
+.anime-card:focus-visible {
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 14px rgba(255, 255, 255, 0.1);
+  filter: brightness(1.05);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .anime-card:hover {
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 14px rgba(255, 255, 255, 0.1);
+    filter: brightness(1.05);
+  }
 }
 
 .continue-watching-card {
   display: block;
   text-decoration: none;
-}
-
-.anime-card:hover {
-
-  border-color: rgba(255, 255, 255, 0.35);
-
-  box-shadow:
-    0 18px 45px rgba(0, 0, 0, 0.75),
-    0 0 20px rgba(255, 255, 255, 0.08);
-  transform: scale(1.08) translateY(-6px);
-  z-index: 100;
-}
-
-/* Dim cards around the hovered card */
-
-/* Smooth image zoom */
-
-.anime-card:hover .anime-card-image img {
-  transform: scale(1.08);
-}
-
-/* Slightly emphasize the content */
-
-/* =========================================================
-   CARD CONTENT
-   ========================================================= */
-
-.anime-card:hover .anime-card-content {
-  background: #050505;
-}
-
-/* =========================================================
-   CARD HOVER GROUP EFFECT
-   ========================================================= */
-.row-scroller:has(.anime-card:hover) .anime-card {
-  opacity: 0.65;
-  filter: brightness(0.7);
-}
-
-.row-scroller:has(.anime-card:hover) .anime-card:hover {
-  opacity: 1;
-  filter: brightness(1);
 }
 
 /* =========================
@@ -5721,7 +5874,6 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 }
 
 .anime-card-image img {
-  transition: transform 0.45s cubic-bezier(.2, .8, .2, 1);
   width: 100%;
   height: 100%;
 
@@ -5781,9 +5933,6 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   background: #000;
   border-top: 1px solid rgba(255, 255, 255, 0.15);
 
-  transition:
-    background 0.3s ease,
-    padding 0.3s ease;
   padding: 12px 10px 8px;
 
   display: flex;
@@ -5982,6 +6131,296 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 }
 
 /* =========================================================
+   Z-ANIME HOVER PREVIEW PANEL
+   Rendered through a portal to <body> (see AnimeCardHoverPreview.tsx) so it
+   can float beside the hovered card at a high z-index without being clipped
+   by a row-scroller's overflow, and without ever affecting grid/row layout.
+
+   Compact card: an optional video/art block on top (only once a trailer is
+   confirmed to exist), then a constant info section — poster + status/
+   rating + title, genres, synopsis, metadata. The info section's layout
+   never changes; only the video block appears/disappears above it.
+   ========================================================= */
+
+.anime-card-preview {
+  position: fixed;
+  z-index: 500;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #0a0a0a;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+
+  overflow: hidden;
+
+  animation: anime-card-preview-in 0.16s ease-out;
+
+  /* The panel floats above the grid and often visually overlaps neighbouring
+     cards — it must never intercept the pointer, or a covered card's own
+     hover can never fire, and the preview gets "stuck" on whichever card
+     opened it until the pointer clears the panel's edges entirely. Purely
+     informational content (no clickable elements live here), so this is
+     safe: hovering a covered card correctly reaches that card underneath. */
+  pointer-events: none;
+}
+
+@keyframes anime-card-preview-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anime-card-preview {
+    animation: none;
+  }
+}
+
+/* =========================
+   VIDEO / ART BLOCK (optional)
+   ========================= */
+
+.anime-card-preview-video-block {
+  position: relative;
+  flex: 0 0 184px;
+  width: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+@media (max-width: 899px) {
+  .anime-card-preview-video-block {
+    flex-basis: 152px;
+  }
+}
+
+.anime-card-preview-video-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.anime-card-preview-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.anime-card-preview-video iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* The trailer is a passive backdrop — it must never trap keyboard focus
+     or intercept clicks meant for the card/panel underneath it. */
+  pointer-events: none;
+}
+
+.anime-card-preview-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+
+  padding: 5px 12px;
+  border-radius: 999px;
+
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.75);
+
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* =========================
+   INFO SECTION (always present)
+   ========================= */
+
+.anime-card-preview-content {
+  display: flex;
+  flex-direction: column;
+
+  padding: 15px 14px 16px;
+  background: #0a0a0a;
+}
+
+.anime-card-preview-top {
+  display: flex;
+  gap: 10px;
+}
+
+.anime-card-preview-poster {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 100px;
+
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.anime-card-preview-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.anime-card-preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.anime-card-preview-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 4px 8px;
+
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  color: #fff;
+
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.anime-card-preview-title {
+  margin: 0;
+
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.anime-card-preview-genres {
+  margin: 9px 0 0;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.anime-card-preview-genre-pill {
+  padding: 3px 9px;
+
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+
+  color: rgba(255, 255, 255, 0.65);
+
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.anime-card-preview-desc {
+  margin: 8px 0 0;
+
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.55);
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.anime-card-preview-meta {
+  margin: 9px 0 0;
+  padding-top: 8px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.anime-card-preview-meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.anime-card-preview-meta dt {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.anime-card-preview-meta dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #f4f4f5;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .anime-card-preview {
+    display: none;
+  }
+}
+
+/* =========================================================
    ROW SCROLLER
    ========================================================= */
 .row-scroller {
@@ -6132,7 +6571,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
 .anime-detail-container {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 0 1rem 2.5rem;
 }
@@ -6306,7 +6745,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
    ========================================================= */
 
 .anime-detail-page-container {
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 0 1rem 2.5rem;
 }
@@ -8838,6 +9277,8 @@ CARD-SKELETON
   transform: none;
   border-color: rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+  filter: none;
 }
 
 /* Clean rounded rows — drop the sharp-corner "+" marks. */
@@ -9787,5 +10228,33 @@ CARD-SKELETON
 .animeverse-volume-slider:focus-visible {
   outline: 1px solid rgba(255, 255, 255, 0.7);
   outline-offset: 2px;
+}
+
+/* -----------------------------------------------------------
+   VIDNEST NOTICE (watch page) — slow, continuous marquee.
+   The text is rendered twice back-to-back; translating the track
+   by exactly -50% of its total width loops it seamlessly.
+   ----------------------------------------------------------- */
+.vidnest-notice-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: vidnestNoticeScroll 26s linear infinite;
+}
+
+@keyframes vidnestNoticeScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vidnest-notice-track {
+    animation: none;
+    transform: none;
+  }
+
+  .vidnest-notice-track > :nth-child(n + 2) {
+    display: none;
+  }
 }
 

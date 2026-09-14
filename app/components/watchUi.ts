@@ -30,6 +30,10 @@ const PILL_ACTIVE =
 const PILL_INACTIVE =
     "border-white/12 bg-white/[0.03] text-white/55 hover:border-white/30 hover:bg-white/[0.06] hover:text-white";
 
+/** Small circular icon button, e.g. the Seasons row's scroll arrows. */
+export const watchCircleButton =
+    "flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.03] text-white/55 transition hover:border-white/25 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
+
 /**
  * The one pill button used for language, server and season selection.
  * `interactive` adds the hand cursor — pass `false` for a non-clickable

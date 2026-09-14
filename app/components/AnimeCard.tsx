@@ -2,117 +2,244 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatEpisodeMeta, formatScore } from "../data/anime";
+import AnimeCardHoverPreview from "./AnimeCardHoverPreview";
 
 type AnimeCardProps = {
     id: string;
     title: string;
     nativeTitle?: string;
     image: string;
+    banner?: string | null;
     score?: number;
     episodes?: number;
     format?: string;
-    /**
-     * "grid" (default) → poster card with native title + WATCH button.
-     * "list"           → compact row: title + "TV · SUB N" meta, no WATCH.
-     */
+    year?: number | null;
+    status?: string | null;
+    studios?: string[];
+    genres?: string[];
+    description?: string;
+    /** YouTube video id for this anime's trailer (AniList `Media.trailer`), or omitted/null when there isn't one. */
+    trailerId?: string | null;
     layout?: "grid" | "list";
 };
+
+/**
+ * Grace period on pointer-leave before the preview closes. The preview panel
+ * itself is `pointer-events: none` (see globals.css) — it visually overlaps
+ * neighbouring cards, and must never intercept the pointer, or a covered
+ * card's own hover could never fire and the preview would get stuck on
+ * whichever card opened it. So this delay is a debounce against tiny,
+ * accidental exits from the card only; it doesn't get cancelled by hovering
+ * the (non-interactive, click/hover-through) preview itself.
+ */
+const CLOSE_DELAY = 200;
+
+/**
+ * Only one hover-preview trailer plays at a time. Each <AnimeCard> registers
+ * its own close function here while its preview is open; a newly-opening
+ * card evicts whichever previous card held it, instead of relying on hover
+ * timers to race each other correctly.
+ */
+let activePreviewClose: (() => void) | null = null;
 
 export default function AnimeCard({
     id,
     title,
     nativeTitle,
     image,
+    banner,
     score,
     episodes,
     format,
+    year,
+    status,
+    studios,
+    genres,
+    description,
+    trailerId,
     layout = "grid",
 }: AnimeCardProps) {
     const router = useRouter();
+    const cardRef = useRef<HTMLElement | null>(null);
+    const closeTimer = useRef<number | null>(null);
+
+    const [previewOpen, setPreviewOpen] = useState(false);
+    // Mirrors `cardRef` into state — refs can't be read during render, but
+    // the preview needs the live element to decide whether/what to render.
+    const [cardElement, setCardElement] = useState<HTMLElement | null>(null);
+
+    const setCardRef = useCallback((node: HTMLElement | null) => {
+        cardRef.current = node;
+        setCardElement(node);
+    }, []);
+
+    const forceClose = useCallback(() => setPreviewOpen(false), []);
+
+    useEffect(() => {
+        return () => {
+            if (closeTimer.current) window.clearTimeout(closeTimer.current);
+            if (activePreviewClose === forceClose) activePreviewClose = null;
+        };
+    }, [forceClose]);
+
+    useEffect(() => {
+        if (!previewOpen && activePreviewClose === forceClose) {
+            activePreviewClose = null;
+        }
+    }, [previewOpen, forceClose]);
+
+    // Grid-only: the hover preview is a desktop/pointer-fine affordance. List
+    // rows (e.g. /genre list view) and touch devices keep plain tap/click
+    // behaviour — there's no reliable hover there.
+    const canPreview = () =>
+        layout !== "list" &&
+        typeof window !== "undefined" &&
+        Boolean(
+            window.matchMedia?.("(hover: hover) and (pointer: fine)").matches
+        );
 
     const openAnime = () => {
         router.push(`/anime/${id}`);
+    };
+
+    const handlePointerEnter = () => {
+        if (!canPreview()) return;
+
+        if (closeTimer.current) {
+            window.clearTimeout(closeTimer.current);
+            closeTimer.current = null;
+        }
+
+        if (previewOpen || !cardRef.current) return;
+
+        // Instant — the preview's own content (poster/title/etc.) renders
+        // immediately; only the trailer itself has an internal loading state.
+        if (activePreviewClose && activePreviewClose !== forceClose) {
+            activePreviewClose();
+        }
+        activePreviewClose = forceClose;
+
+        setPreviewOpen(true);
+    };
+
+    const schedulePointerLeave = () => {
+        if (closeTimer.current) window.clearTimeout(closeTimer.current);
+
+        closeTimer.current = window.setTimeout(() => {
+            closeTimer.current = null;
+            setPreviewOpen(false);
+        }, CLOSE_DELAY);
     };
 
     const rating = formatScore(score);
     const meta = formatEpisodeMeta(format, episodes);
 
     return (
-        <article
-            className="anime-card"
-            onClick={openAnime}
-            role="link"
-            tabIndex={0}
-            onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openAnime();
-                }
-            }}
-        >
-            {/* OUTER CARD CORNERS */}
-            <span className="anime-card-frame-corner top-left">+</span>
-            <span className="anime-card-frame-corner top-right">+</span>
-            <span className="anime-card-frame-corner bottom-left">+</span>
-            <span className="anime-card-frame-corner bottom-right">+</span>
+        <>
+            <article
+                ref={setCardRef}
+                className="anime-card"
+                onClick={openAnime}
+                role="link"
+                tabIndex={0}
+                onMouseEnter={handlePointerEnter}
+                onMouseLeave={schedulePointerLeave}
+                onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openAnime();
+                    }
+                }}
+            >
+                <span className="anime-card-frame-corner top-left">+</span>
+                <span className="anime-card-frame-corner top-right">+</span>
+                <span className="anime-card-frame-corner bottom-left">+</span>
+                <span className="anime-card-frame-corner bottom-right">+</span>
 
-            <div className="anime-card-image">
-                <img src={image} alt={title} />
+                <div className="anime-card-image">
+                    <img src={image} alt={title} />
 
-                {rating && (
-                    <span className="anime-card-badge anime-card-score">
-                        <span className="anime-card-star">★</span>
-                        {rating}
-                    </span>
-                )}
-
-                {meta && (
-                    <span className="anime-card-badge anime-card-format">
-                        {meta}
-                    </span>
-                )}
-            </div>
-
-            <div className="anime-card-content">
-                <h3>{title}</h3>
-
-                {layout === "list" ? (
-                    (format || episodes) && (
-                        <p className="anime-card-meta">
-                            {format && (
-                                <span className="anime-card-type">
-                                    {format}
-                                </span>
-                            )}
-                            {episodes &&
-                            format?.toUpperCase() !== "MOVIE" ? (
-                                <span>SUB {episodes}</span>
-                            ) : null}
-                        </p>
-                    )
-                ) : (
-                    nativeTitle && <p>{nativeTitle}</p>
-                )}
-
-                {layout !== "list" && (
-                    <Link
-                        href={`/anime/${id}`}
-                        className="anime-card-watch"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        <span className="anime-card-watch-bottom-left">+</span>
-                        <span className="anime-card-watch-bottom-right">+</span>
-
-                        <span>WATCH</span>
-
-                        <span className="anime-card-arrows">
-                            &gt;&gt;&gt;
+                    {rating && (
+                        <span className="anime-card-badge anime-card-score">
+                            <span className="anime-card-star">★</span>
+                            {rating}
                         </span>
-                    </Link>
-                )}
-            </div>
-        </article>
+                    )}
+
+                    {meta && (
+                        <span className="anime-card-badge anime-card-format">
+                            {meta}
+                        </span>
+                    )}
+                </div>
+
+                <div className="anime-card-content">
+                    <h3>{title}</h3>
+
+                    {layout === "list" ? (
+                        (format || episodes) && (
+                            <p className="anime-card-meta">
+                                {format && (
+                                    <span className="anime-card-type">
+                                        {format}
+                                    </span>
+                                )}
+                                {episodes &&
+                                format?.toUpperCase() !== "MOVIE" ? (
+                                    <span>SUB {episodes}</span>
+                                ) : null}
+                            </p>
+                        )
+                    ) : (
+                        nativeTitle && <p>{nativeTitle}</p>
+                    )}
+
+                    {layout !== "list" && (
+                        <Link
+                            href={`/anime/${id}`}
+                            className="anime-card-watch"
+                            onClick={(event) => event.stopPropagation()}
+                        >
+                            <span className="anime-card-watch-bottom-left">+</span>
+                            <span className="anime-card-watch-bottom-right">+</span>
+                            <span>WATCH</span>
+                            <span className="anime-card-arrows">&gt;&gt;&gt;</span>
+                        </Link>
+                    )}
+                </div>
+            </article>
+
+            {previewOpen && cardElement && (
+                <AnimeCardHoverPreview
+                    anime={{
+                        id,
+                        title,
+                        image,
+                        banner,
+                        score,
+                        episodes,
+                        format,
+                        year,
+                        status,
+                        studios,
+                        genres,
+                        description,
+                        trailerId,
+                    }}
+                    anchorElement={cardElement}
+                    reducedMotion={
+                        typeof window !== "undefined" &&
+                        Boolean(
+                            window.matchMedia?.(
+                                "(prefers-reduced-motion: reduce)"
+                            ).matches
+                        )
+                    }
+                />
+            )}
+        </>
     );
 }

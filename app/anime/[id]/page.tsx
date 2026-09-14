@@ -85,8 +85,10 @@ export default function AnimeDetailPage() {
     const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
     const [showProviderModal, setShowProviderModal] = useState(false);
+    // Defaults to whichever provider ProviderModal lists first (its "Primary"
+    // badge follows the same index), so the two never fall out of sync.
     const [selectedProvider, setSelectedProvider] =
-        useState<string>("megaplay");
+        useState<string>(PROVIDERS[0].id);
 
     const [favoriteState, setFavoriteState] = useState<{
         key: string | null;

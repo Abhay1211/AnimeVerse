@@ -126,7 +126,7 @@ export default function ExplorePage() {
                         }
 
                         return (
-                            <a
+                            <Link
                                 key={destination.title}
                                 href={destination.href}
                                 className="explore-destination"
@@ -149,7 +149,7 @@ export default function ExplorePage() {
                                 <div className="explore-destination-arrow">
                                     <ArrowRight size={20} />
                                 </div>
-                            </a>
+                            </Link>
                         );
                     })}
                 </div>

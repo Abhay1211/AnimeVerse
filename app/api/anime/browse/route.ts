@@ -154,6 +154,11 @@ const query = `
 
                 bannerImage
 
+                trailer {
+                    id
+                    site
+                }
+
                 studios {
                     nodes {
                         name

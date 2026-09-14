@@ -19,7 +19,7 @@ import type {
  *   VideoPlayer
  *     ├── playback surface   → <PlaybackSurface> (swappable; iframe today)
  *     └── controls layer     → owned by AnimeVerseVideoPlayer for direct media;
- *                              MegaPlay continues drawing controls in its iframe.
+ *                              iframe providers continue drawing their own controls.
  *
  * What this component owns and will keep owning across a playback swap:
  *   - the 16:9 framed container (radius / border / black bg)
@@ -32,36 +32,12 @@ import type {
  * cross-origin iframe.
  */
 
-const MEGAPLAY_EMBED_BASE = "https://megaplay.buzz/stream/s-2";
-
 export type PlayerLanguage = "sub" | "dub";
-
-/**
- * Build a MegaPlay `s-2` embed URL from an episode embed id + language.
- * Returns null when the embed id is not a plain numeric id.
- *
- *   https://megaplay.buzz/stream/s-2/{episode_embed_id}/{language}
- */
-export function buildMegaPlayEmbedUrl(
-    embedId: string | number,
-    language: PlayerLanguage
-): string | null {
-    const id = String(embedId ?? "").trim();
-
-    if (!/^\d+$/.test(id)) {
-        return null;
-    }
-
-    const lang: PlayerLanguage = language === "dub" ? "dub" : "sub";
-
-    return `${MEGAPLAY_EMBED_BASE}/${encodeURIComponent(id)}/${lang}`;
-}
 
 type VideoPlayerProps = {
     /**
      * A full, ready-to-embed cross-origin URL resolved by the provider layer
-     * (e.g. the MegaPlay source returned from /api/anime/watch). Takes
-     * precedence over `embedId` when both are supplied.
+     * (e.g. the source returned from /api/anime/watch).
      */
     src?: string | null;
 
@@ -70,12 +46,12 @@ type VideoPlayerProps = {
     isHLS?: boolean;
 
     /**
-     * Alternative to `src`: a MegaPlay episode embed id. Combined with
-     * `language` it is turned into an `s-2` embed URL internally.
+     * Per-source iframe `sandbox` override, forwarded to PlaybackSurface.
+     * `undefined` keeps its default sandbox; `null` omits the attribute.
      */
-    embedId?: string | number | null;
+    iframeSandbox?: string | null;
 
-    /** Audio language for the embed URL built from `embedId`, and the badge. */
+    /** Audio language used for the badge. */
     language?: PlayerLanguage;
 
     /** Poster shown behind the play gate, before the embed is loaded. */
@@ -92,6 +68,16 @@ type VideoPlayerProps = {
 
     /** Upstream error message, if the source could not be resolved. */
     error?: string | null;
+
+    /**
+     * Fired at most once per source if an "iframe" source starts (the user
+     * pressed play) but never actually finishes loading — either its native
+     * `onError` fires, or it simply never fires `onLoad` within a generous
+     * window. This says nothing about cross-origin *content* (we can't see
+     * that), only that the embed itself failed to initialize — the caller
+     * can use this to fail over to another provider.
+     */
+    onSourceUnavailable?: () => void;
 
     /** Episode navigation controls for the direct player surface. */
     onPreviousEpisode?: () => void;
@@ -197,13 +183,14 @@ export default function VideoPlayer({
     src,
     sourceKind = "iframe",
     isHLS = false,
-    embedId,
+    iframeSandbox,
     language = "sub",
     poster,
     subtitles,
     title,
     loading = false,
     error = null,
+    onSourceUnavailable,
     onPreviousEpisode,
     onNextEpisode,
     resumeTime,
@@ -213,17 +200,8 @@ export default function VideoPlayer({
 }: VideoPlayerProps) {
     const embedUrl = useMemo(() => {
         const trimmed = src?.trim();
-
-        if (trimmed) {
-            return trimmed;
-        }
-
-        if (embedId !== null && embedId !== undefined && embedId !== "") {
-            return buildMegaPlayEmbedUrl(embedId, language);
-        }
-
-        return null;
-    }, [src, embedId, language]);
+        return trimmed ? trimmed : null;
+    }, [src]);
 
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -235,6 +213,7 @@ export default function VideoPlayer({
     // Reset transient player state when the underlying source changes.
     // (React's "adjust state during render" pattern — no effect needed.)
     const [trackedUrl, setTrackedUrl] = useState(embedUrl);
+    const reportedUnavailableRef = useRef(false);
 
     if (embedUrl !== trackedUrl) {
         setTrackedUrl(embedUrl);
@@ -242,6 +221,34 @@ export default function VideoPlayer({
         setFrameLoaded(false);
         setReloadToken(0);
     }
+
+    // Refs can't be written during render (the block above is the
+    // established exception for *state*) — this mirrors that reset for the
+    // one piece of non-state data, just deferred into an effect.
+    useEffect(() => {
+        reportedUnavailableRef.current = false;
+    }, [embedUrl]);
+
+    const reportSourceUnavailable = useCallback(() => {
+        if (reportedUnavailableRef.current) return;
+        reportedUnavailableRef.current = true;
+        onSourceUnavailable?.();
+    }, [onSourceUnavailable]);
+
+    // A blocked/never-arriving iframe never throws — it just sits there.
+    // If playback has started but the surface hasn't finished loading within
+    // a generous window, treat that the same as an outright load failure
+    // (see PlaybackSurface's `onError`, wired below) rather than waiting
+    // indefinitely for a provider that was never going to come up.
+    useEffect(() => {
+        if (!started || sourceKind !== "iframe" || frameLoaded) return;
+
+        const timer = window.setTimeout(() => {
+            reportSourceUnavailable();
+        }, 14000);
+
+        return () => window.clearTimeout(timer);
+    }, [started, sourceKind, frameLoaded, reloadToken, reportSourceUnavailable]);
 
     useEffect(() => {
         const handleChange = () => {
@@ -289,6 +296,7 @@ export default function VideoPlayer({
     const reloadSurface = useCallback(() => {
         setFrameLoaded(false);
         setReloadToken((token) => token + 1);
+        reportedUnavailableRef.current = false;
     }, []);
 
     const shellClassName = isFullscreen
@@ -336,7 +344,7 @@ export default function VideoPlayer({
                         No playable source available
                     </p>
                     <p className="font-mono text-[11px] text-white/35">
-                        MegaPlay could not resolve this episode.
+                        This provider could not resolve this episode.
                     </p>
                 </div>
             </div>
@@ -355,6 +363,7 @@ export default function VideoPlayer({
                     implementation={sourceKind}
                     url={embedUrl}
                     isHLS={isHLS}
+                    iframeSandbox={iframeSandbox}
                     title={title}
                     reloadToken={reloadToken}
                     poster={poster}
@@ -362,6 +371,7 @@ export default function VideoPlayer({
                     isFullscreen={isFullscreen}
                     onToggleFullscreen={toggleFullscreen}
                     onReady={() => setFrameLoaded(true)}
+                    onError={reportSourceUnavailable}
                     onPreviousEpisode={onPreviousEpisode}
                     onNextEpisode={onNextEpisode}
                     resumeTime={resumeTime}
@@ -371,7 +381,7 @@ export default function VideoPlayer({
                 />
             )}
 
-            {/* Direct sources own their controls; MegaPlay continues to render its controls in the iframe. */}
+            {/* Direct sources own their controls; iframe providers render their own controls. */}
 
             {/* Buffering veil while the surface boots */}
             {started && !frameLoaded && (

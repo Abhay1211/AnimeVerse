@@ -32,18 +32,23 @@ export default function AnimeCategories() {
             ref={categoriesRef}
             className="anime-categories-track"
         >
-            {GENRES.map((genre) => (
+            {GENRES.map((genre, index) => (
                 <button
                     key={genre}
                     type="button"
-                    className="anime-category"
+                    className="anime-category font-mono"
                     onClick={() =>
                         router.push(
                             `/genre/${encodeURIComponent(genre)}`
                         )
                     }
                 >
-                    {genre.toUpperCase()}
+                    <span className="anime-category-cmd">
+                        {`CMD_${String(index + 1).padStart(2, "0")}`}
+                    </span>
+                    <span className="anime-category-name">
+                        {genre.toUpperCase()}
+                    </span>
                 </button>
             ))}
         </div>

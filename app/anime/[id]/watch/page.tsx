@@ -104,6 +104,70 @@ export default function WatchPage() {
     const displayError = paramsValid ? error : "Invalid episode information";
     const displayLoading = paramsValid ? loading : false;
 
+    // --- Automatic provider failover ----------------------------------------
+    //
+    // Providers already tried (and failed) for the CURRENT anime + episode +
+    // language. Reset whenever any of those three change — never reset by a
+    // provider change alone (manual click or automatic advance), so the
+    // fallback walk can't loop back onto something it already ruled out.
+    const providerSessionKey = `${animeId}:${episode}:${type}`;
+    const [trackedProviderSession, setTrackedProviderSession] =
+        useState(providerSessionKey);
+    const [attemptedProviders, setAttemptedProviders] = useState<
+        Set<string>
+    >(new Set());
+
+    if (trackedProviderSession !== providerSessionKey) {
+        setTrackedProviderSession(providerSessionKey);
+        setAttemptedProviders(new Set());
+    }
+
+    /**
+     * A provider failed to produce a playable source. Mark it as attempted,
+     * then — walking forward through `orderedIds` (the existing
+     * priority-ordered provider list from the registry, already respecting
+     * whichever provider the user is currently on, manual or automatic) —
+     * switch to the first one not yet attempted this session. `router.replace`
+     * (not `push`) so a chain of automatic attempts doesn't pollute browser
+     * history with steps the user never chose. Only once every remaining
+     * provider has been ruled out does this surface `fallbackErrorMessage`,
+     * reusing the existing error UI.
+     */
+    const handleProviderFailure = useCallback(
+        (
+            failedProviderId: string,
+            orderedIds: string[],
+            fallbackErrorMessage: string
+        ) => {
+            const updatedAttempted = new Set(attemptedProviders);
+            updatedAttempted.add(failedProviderId);
+            setAttemptedProviders(updatedAttempted);
+
+            const currentIndex = orderedIds.indexOf(failedProviderId);
+            const remaining =
+                currentIndex >= 0
+                    ? orderedIds.slice(currentIndex + 1)
+                    : orderedIds;
+            const nextProviderId = remaining.find(
+                (id) => !updatedAttempted.has(id)
+            );
+
+            if (nextProviderId) {
+                const query = new URLSearchParams();
+                query.set("episode", String(episode));
+                query.set("type", type);
+                query.set("provider", nextProviderId);
+                router.replace(
+                    `/anime/${animeId}/watch?${query.toString()}`
+                );
+                return;
+            }
+
+            setError(fallbackErrorMessage);
+        },
+        [animeId, episode, type, router, attemptedProviders]
+    );
+
     type EpisodeImage = {
         title: string | null;
         thumbnail: string | null;
@@ -136,6 +200,8 @@ export default function WatchPage() {
             setError(null);
             setSource(null);
 
+            let data: WatchResponse | undefined;
+
             try {
                 const providerQuery = `&provider=${encodeURIComponent(providerId)}`;
 
@@ -145,19 +211,19 @@ export default function WatchPage() {
                     )}&episode=${episode}&type=${type}${providerQuery}`
                 );
 
-                const data: WatchResponse = await response.json();
+                data = await response.json();
 
-                if (!cancelled && data.providers) {
+                if (!cancelled && data?.providers) {
                     setProviderList(data.providers);
                 }
 
                 if (!response.ok) {
                     throw new Error(
-                        data.error || "Failed to load episode"
+                        data?.error || "Failed to load episode"
                     );
                 }
 
-                const firstSource = data.sources?.[0];
+                const firstSource = data?.sources?.[0];
 
                 if (!firstSource) {
                     throw new Error(
@@ -170,7 +236,17 @@ export default function WatchPage() {
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
+                    // This provider couldn't produce a source — hand off to
+                    // the failover chain instead of surfacing the error
+                    // directly; it only reaches the UI once every remaining
+                    // provider (in priority order) has also been ruled out.
+                    const orderedIds = (
+                        data?.providers ?? providerList
+                    ).map((entry) => entry.id);
+
+                    handleProviderFailure(
+                        providerId,
+                        orderedIds,
                         err instanceof Error
                             ? err.message
                             : "Failed to load episode"
@@ -190,6 +266,16 @@ export default function WatchPage() {
         return () => {
             cancelled = true;
         };
+        // `handleProviderFailure` and `providerList` are deliberately not
+        // dependencies: `handleProviderFailure`'s identity changes the
+        // instant it's called (it's what updates `attemptedProviders`), and
+        // by that point `selectedProvider` is also about to change via its
+        // own `router.replace` — re-running this effect for the *stale*
+        // provider in between would just fire one redundant, immediately-
+        // cancelled fetch. `providerList` is read only as a last-resort
+        // fallback (when a response never came back at all) and doesn't need
+        // to be fresher than "whatever the last successful fetch reported".
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [animeId, episode, type, selectedProvider, paramsValid]);
 
     // Surrounding watch-page UI (title, seasons, episodes, airing) comes from
@@ -554,19 +640,25 @@ export default function WatchPage() {
         [saveProgressNow]
     );
 
+    // The player started but the iframe never actually came up (see
+    // VideoPlayer's `onSourceUnavailable` — either its native load failed, or
+    // it simply never loaded within a generous window). Route this through
+    // the same failover chain as a resolver-side "no source" failure.
+    const handlePlaybackSourceUnavailable = useCallback(() => {
+        if (!selectedProvider) return;
+
+        handleProviderFailure(
+            selectedProvider,
+            providerList.map((entry) => entry.id),
+            `No ${type.toUpperCase()} source available for this episode`
+        );
+    }, [selectedProvider, providerList, type, handleProviderFailure]);
+
     const servers: WatchProvider[] =
         providerList.length > 0
             ? providerList
             : selectedProvider
-            ? [
-                  {
-                      id: selectedProvider,
-                      name:
-                          selectedProvider === "megaplay"
-                              ? "MegaPlay"
-                              : selectedProvider,
-                  },
-              ]
+            ? [{ id: selectedProvider, name: selectedProvider }]
             : [];
 
     const crumbButton =
@@ -580,6 +672,28 @@ export default function WatchPage() {
     return (
         <main className="min-h-screen bg-black pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-4 text-white">
             <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8">
+                {/* VidNest ad notice — visible only while VidNest is selected.
+                    Sits above the breadcrumb/player, never overlaps either. */}
+                {selectedProvider === "vidnest" && (
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="mb-1 overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]"
+                    >
+                        <div className="vidnest-notice-track">
+                            <span className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/50">
+                                VidNest notice: One ad may open per episode when playback is started. This ad is provided by VidNest and is not controlled by AnimeVerse.
+                            </span>
+                            <span
+                                aria-hidden="true"
+                                className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/50"
+                            >
+                                VidNest notice: One ad may open per episode when playback is started. This ad is provided by VidNest and is not controlled by AnimeVerse.
+                            </span>
+                        </div>
+                    </div>
+                )}
+
                 {/* Breadcrumb / episode nav */}
                 <div className="flex items-center gap-2 pb-2 pt-3 text-sm">
                     <button
@@ -630,6 +744,7 @@ export default function WatchPage() {
                             src={source?.url ?? null}
                             sourceKind={source?.kind ?? "iframe"}
                             isHLS={source?.isHLS}
+                            iframeSandbox={source?.iframeSandbox}
                             language={type}
                             poster={posterForPlayer}
                             subtitles={source?.subtitles}
@@ -640,6 +755,7 @@ export default function WatchPage() {
                             }
                             loading={displayLoading}
                             error={displayError}
+                            onSourceUnavailable={handlePlaybackSourceUnavailable}
                             onPreviousEpisode={hasPrev ? () => goToEpisode(episode - 1) : undefined}
                             onNextEpisode={hasNext ? () => goToEpisode(episode + 1) : undefined}
                             resumeTime={resumeTime}

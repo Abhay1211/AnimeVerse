@@ -1,9 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type MouseEvent as ReactMouseEvent,
+    type WheelEvent as ReactWheelEvent,
+} from "react";
 import type { WatchMovie, WatchSeason } from "../data/anime";
-import { watchPill, watchSearchInput, watchSectionHeading } from "./watchUi";
+import {
+    watchCircleButton,
+    watchPill,
+    watchSearchInput,
+    watchSectionHeading,
+} from "./watchUi";
 
 export type NextAiring = {
     episode: number;
@@ -79,6 +92,188 @@ function StackIcon({ className }: { className?: string }) {
             <path d="m3 12 9 5 9-5" />
             <path d="m3 17 9 5 9-5" />
         </svg>
+    );
+}
+
+function ChevronIcon({
+    direction,
+}: {
+    direction: "left" | "right";
+}) {
+    return (
+        <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            {direction === "left" ? (
+                <path d="m15 18-6-6 6-6" />
+            ) : (
+                <path d="m9 18 6-6-6-6" />
+            )}
+        </svg>
+    );
+}
+
+/**
+ * Horizontal, drag-and-scroll Seasons row. Every season renders as a single
+ * non-wrapping row; when it overflows, small circular arrows appear (only on
+ * the side that still has more to reveal) and scroll by roughly one visible
+ * group. Dragging with the mouse scrolls the row without triggering the
+ * season link underneath — a real drag suppresses the click that would
+ * otherwise fire on release.
+ */
+function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
+    const scrollerRef = useRef<HTMLDivElement>(null);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
+    const dragRef = useRef<{
+        startX: number;
+        startScrollLeft: number;
+        moved: boolean;
+    } | null>(null);
+
+    const updateScrollState = useCallback(() => {
+        const el = scrollerRef.current;
+        if (!el) return;
+        setCanScrollLeft(el.scrollLeft > 4);
+        setCanScrollRight(
+            el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+        );
+    }, []);
+
+    useEffect(() => {
+        updateScrollState();
+
+        const el = scrollerRef.current;
+        if (!el) return;
+
+        el.addEventListener("scroll", updateScrollState, {
+            passive: true,
+        });
+        window.addEventListener("resize", updateScrollState);
+
+        return () => {
+            el.removeEventListener("scroll", updateScrollState);
+            window.removeEventListener("resize", updateScrollState);
+        };
+        // Re-measure whenever the season list itself changes (new anime).
+    }, [updateScrollState, seasons.length]);
+
+    const scrollByGroup = (direction: 1 | -1) => {
+        const el = scrollerRef.current;
+        if (!el) return;
+        el.scrollBy({
+            left: direction * el.clientWidth * 0.85,
+            behavior: "smooth",
+        });
+    };
+
+    // Vertical wheel/trackpad input scrolls the row horizontally, same as a
+    // native horizontal-only overflow area — useful for plain mouse wheels.
+    const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+        const el = scrollerRef.current;
+        if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        el.scrollLeft += event.deltaY;
+    };
+
+    const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+        const el = scrollerRef.current;
+        if (!el || event.button !== 0) return;
+
+        const drag = {
+            startX: event.clientX,
+            startScrollLeft: el.scrollLeft,
+            moved: false,
+        };
+        dragRef.current = drag;
+
+        const onMouseMove = (moveEvent: MouseEvent) => {
+            const delta = moveEvent.clientX - drag.startX;
+            if (Math.abs(delta) > 4) drag.moved = true;
+            el.scrollLeft = drag.startScrollLeft - delta;
+        };
+
+        const onMouseUp = () => {
+            window.removeEventListener("mousemove", onMouseMove);
+            window.removeEventListener("mouseup", onMouseUp);
+        };
+
+        window.addEventListener("mousemove", onMouseMove);
+        window.addEventListener("mouseup", onMouseUp, { once: true });
+    };
+
+    // Capture phase runs before the season Link's own click handler, so a
+    // real drag (moved past the threshold) can swallow the click that would
+    // otherwise navigate — a plain click (no movement) is left untouched.
+    const onClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+        if (dragRef.current?.moved) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        dragRef.current = null;
+    };
+
+    return (
+        <div className="relative">
+            <div
+                ref={scrollerRef}
+                className="flex flex-nowrap gap-2 overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] cursor-grab select-none active:cursor-grabbing [&::-webkit-scrollbar]:hidden"
+                onWheel={onWheel}
+                onMouseDown={onMouseDown}
+                onClickCapture={onClickCapture}
+            >
+                {seasons.map((season) =>
+                    season.isCurrent ? (
+                        <span
+                            key={season.id}
+                            aria-current="true"
+                            title={season.title}
+                            className={watchPill(true, false)}
+                        >
+                            {season.label}
+                        </span>
+                    ) : (
+                        <Link
+                            key={season.id}
+                            href={`/anime/${season.id}`}
+                            title={season.title}
+                            className={watchPill(false)}
+                        >
+                            {season.label}
+                        </Link>
+                    )
+                )}
+            </div>
+
+            {canScrollLeft && (
+                <button
+                    type="button"
+                    aria-label="Scroll seasons left"
+                    onClick={() => scrollByGroup(-1)}
+                    className={`absolute left-0 top-1/2 -translate-x-1/3 -translate-y-1/2 bg-black/70 backdrop-blur-sm ${watchCircleButton}`}
+                >
+                    <ChevronIcon direction="left" />
+                </button>
+            )}
+
+            {canScrollRight && (
+                <button
+                    type="button"
+                    aria-label="Scroll seasons right"
+                    onClick={() => scrollByGroup(1)}
+                    className={`absolute right-0 top-1/2 translate-x-1/3 -translate-y-1/2 bg-black/70 backdrop-blur-sm ${watchCircleButton}`}
+                >
+                    <ChevronIcon direction="right" />
+                </button>
+            )}
+        </div>
     );
 }
 
@@ -184,29 +379,7 @@ export default function EpisodeRail({
                 <section>
                     <h3 className={sectionHeading}>Seasons</h3>
 
-                    <div className="flex flex-wrap gap-2">
-                        {seasons.map((season) =>
-                            season.isCurrent ? (
-                                <span
-                                    key={season.id}
-                                    aria-current="true"
-                                    title={season.title}
-                                    className={watchPill(true, false)}
-                                >
-                                    {season.label}
-                                </span>
-                            ) : (
-                                <Link
-                                    key={season.id}
-                                    href={`/anime/${season.id}`}
-                                    title={season.title}
-                                    className={watchPill(false)}
-                                >
-                                    {season.label}
-                                </Link>
-                            )
-                        )}
-                    </div>
+                    <SeasonsRow seasons={seasons} />
                 </section>
             )}
 

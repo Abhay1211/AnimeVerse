@@ -340,6 +340,7 @@ export default function GenrePage() {
                                     item.nativeTitle
                                 }
                                 image={item.poster}
+                                banner={item.banner}
                                 score={
                                     item.score ?? undefined
                                 }
@@ -348,6 +349,12 @@ export default function GenrePage() {
                                     undefined
                                 }
                                 format={item.type}
+                                year={item.year}
+                                status={item.status}
+                                studios={item.studios}
+                                genres={item.genres}
+                                description={item.description}
+                                trailerId={item.trailerId}
                                 layout={view}
                             />
                         ))}

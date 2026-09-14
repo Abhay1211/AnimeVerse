@@ -7,30 +7,30 @@ type Provider = {
     name: string;
     description: string;
     meta: string;
-    icon: "server" | "cloud" | "layers" | "globe" | "grid";
+    icon: "server" | "cloud" | "globe" | "grid";
 };
 
 export const PROVIDERS: Provider[] = [
     {
-        id: "megaplay",
-        name: "MegaPlay",
-        description: "Ultra fast · Sub/Dub",
-        meta: "Primary · Recommended",
-        icon: "server",
-    },
-    {
-        id: "anikoto",
-        name: "Anikoto",
-        description: "Anikoto API - Sub/Dub",
-        meta: "Provider 2 - Sub/Dub",
-        icon: "layers",
-    },
-    {
         id: "vidhawk",
         name: "VidHawk",
         description: "VidHawk embed · Sub/Dub",
-        meta: "Provider 3 - Embedded player",
+        meta: "Primary · Recommended",
         icon: "globe",
+    },
+    {
+        id: "vidnest",
+        name: "VidNest",
+        description: "VidNest embed · Sub",
+        meta: "Provider 2 - Sub",
+        icon: "server",
+    },
+    {
+        id: "megaplay",
+        name: "MegaPlay",
+        description: "MegaPlay embed · Sub/Dub",
+        meta: "Provider 3 - Sub/Dub",
+        icon: "cloud",
     },
 ];
 
@@ -72,16 +72,6 @@ function ProviderIcon({
         return (
             <svg {...common}>
                 <path d="M17.5 19H9a6 6 0 1 1 5.9-7H17.5a3.5 3.5 0 0 1 0 7Z" />
-            </svg>
-        );
-    }
-
-    if (type === "layers") {
-        return (
-            <svg {...common}>
-                <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-                <path d="m3 12 9 5 9-5" />
-                <path d="m3 16 9 5 9-5" />
             </svg>
         );
     }

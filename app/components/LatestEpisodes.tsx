@@ -59,9 +59,16 @@ export default function LatestEpisodes({
                     title={episode.title}
                     nativeTitle={episode.nativeTitle}
                     image={episode.poster}
+                    banner={episode.banner}
                     score={episode.score ?? undefined}
                     episodes={episode.episodes ?? undefined}
                     format={episode.type}
+                    year={episode.year}
+                    status={episode.status}
+                    studios={episode.studios}
+                    genres={episode.genres}
+                    description={episode.description}
+                    trailerId={episode.trailerId}
                 />
             );
         }

@@ -137,6 +137,7 @@ export default function SearchPage() {
                                             anime.nativeTitle
                                         }
                                         image={anime.poster}
+                                        banner={anime.banner}
                                         score={
                                             anime.score ??
                                             undefined
@@ -146,6 +147,12 @@ export default function SearchPage() {
                                             undefined
                                         }
                                         format={anime.type}
+                                        year={anime.year}
+                                        status={anime.status}
+                                        studios={anime.studios}
+                                        genres={anime.genres}
+                                        description={anime.description}
+                                        trailerId={anime.trailerId}
                                     />
                                 ))}
                             </div>

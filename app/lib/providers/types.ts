@@ -1,9 +1,9 @@
 export type AudioType = "sub" | "dub";
 
 export type ProviderCategory =
-    | "megaplay"
-    | "cloudplay"
-    | "vidhawk";
+    | "vidhawk"
+    | "vidnest"
+    | "megaplay";
 
 export type VideoSourceKind = "iframe" | "direct";
 
@@ -24,6 +24,14 @@ export type VideoSource = {
     headers?: Record<string, string>;
     /** Whether the source is an HLS manifest. */
     isHLS?: boolean;
+    /**
+     * iframe `sandbox` attribute override for `kind: "iframe"` sources.
+     * `undefined` (the default) keeps the playback surface's normal sandboxed
+     * embed; an explicit `null` omits the `sandbox` attribute entirely — for
+     * embeds (e.g. VidNest) that detect any `sandbox` attribute at all and
+     * refuse to run regardless of which tokens are granted.
+     */
+    iframeSandbox?: string | null;
 };
 
 export type AnimeEpisode = {

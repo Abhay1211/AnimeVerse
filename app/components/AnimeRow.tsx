@@ -61,9 +61,16 @@ export default function AnimeRow({
                             title={item.title}
                             nativeTitle={item.nativeTitle}
                             image={item.poster}
+                            banner={item.banner}
                             score={item.score ?? undefined}
                             episodes={item.episodes ?? undefined}
                             format={item.type}
+                            year={item.year}
+                            status={item.status}
+                            studios={item.studios}
+                            genres={item.genres}
+                            description={item.description}
+                            trailerId={item.trailerId}
                         />
                     ))}
                 </div>

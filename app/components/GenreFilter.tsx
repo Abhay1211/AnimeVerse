@@ -102,7 +102,7 @@ export default function GenreFilter({
         <div className="genre-filter" ref={containerRef}>
             <button
                 type="button"
-                className="genre-filter-trigger"
+                className="genre-filter-trigger font-mono"
                 onClick={() => setOpen((value) => !value)}
                 aria-expanded={open}
             >
@@ -121,6 +121,7 @@ export default function GenreFilter({
                         <Search size={14} />
                         <input
                             type="text"
+                            className="font-mono"
                             placeholder="Search..."
                             value={query}
                             onChange={(event) =>
@@ -139,7 +140,7 @@ export default function GenreFilter({
                             <button
                                 key={genre}
                                 type="button"
-                                className={`genre-filter-option ${
+                                className={`genre-filter-option font-mono ${
                                     working.includes(genre)
                                         ? "is-selected"
                                         : ""
@@ -163,7 +164,7 @@ export default function GenreFilter({
                         {!autoApply && (
                             <button
                                 type="button"
-                                className="genre-filter-apply"
+                                className="genre-filter-apply font-mono"
                                 onClick={() => {
                                     onApply(working);
                                     setOpen(false);
@@ -175,7 +176,7 @@ export default function GenreFilter({
 
                         <button
                             type="button"
-                            className="genre-filter-clear"
+                            className="genre-filter-clear font-mono"
                             onClick={() => commit([])}
                         >
                             Clear
