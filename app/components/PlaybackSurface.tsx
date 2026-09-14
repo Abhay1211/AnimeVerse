@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect, useRef } from "react";
 import type { VideoSourceKind } from "../lib/providers/types";
 import type { VideoSubtitle } from "../lib/providers/types";
 
@@ -42,6 +43,48 @@ export type PlaybackImplementation = VideoSourceKind;
  */
 const DEFAULT_IFRAME_SANDBOX =
     "allow-scripts allow-same-origin allow-forms allow-presentation";
+
+/**
+ * Recognises a provider-sent `postMessage` that means "this embed cannot
+ * play" — confirmed live against VidHawk, which posts messages shaped like:
+ *
+ *   { type: "PLAYER_EVENT", data: { event: "error", code: "EMBED_BLOCKED", available: false, ... } }
+ *   { type: "vidhawk-error", code: "EMBED_BLOCKED", available: false, ... }
+ *   { type: "STREAM_UNAVAILABLE", code: "EMBED_BLOCKED", available: false, ... }
+ *
+ * (its own domain-allowlist rejecting the embedding origin — e.g. a
+ * `*.vercel.app` deployment host it hasn't approved — confirmed via the
+ * provider's own `/api/stream/race` call returning 403 for that origin,
+ * with no AnimeVerse-side header/attribute difference from a working
+ * request). This is exactly the kind of provider-exposed failure signal
+ * Phase 9 asks for: legitimate, not a same-origin-policy workaround — the
+ * cross-origin page is voluntarily telling its embedder it failed, the
+ * same way it voluntarily reports playback progress on success (checked
+ * live too: `{ type: "PLAYER_EVENT", data: { event: "progress"|"time", ... } }`).
+ * `available === false` is present on every failure shape above, so it's
+ * the one check relied on rather than the specific wrapper `type` or the
+ * literal `EMBED_BLOCKED` code, which could vary by failure reason. Nested
+ * one level (`data.data`) to also catch the `PLAYER_EVENT` wrapper.
+ */
+function isProviderUnavailableMessage(payload: unknown): boolean {
+    const record = asRecord(payload);
+    if (!record) return false;
+
+    return (
+        isUnavailableRecord(record) || isUnavailableRecord(asRecord(record.data))
+    );
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+    return value != null && typeof value === "object"
+        ? (value as Record<string, unknown>)
+        : null;
+}
+
+function isUnavailableRecord(record: Record<string, unknown> | null): boolean {
+    if (!record) return false;
+    return record.available === false || record.event === "error";
+}
 
 export type PlaybackSurfaceProps = {
     /** Which playback implementation to render. */
@@ -118,6 +161,37 @@ export default function PlaybackSurface({
     onPlaybackTimeUpdate,
     onPlaybackPause,
 }: PlaybackSurfaceProps) {
+    const iframeRef = useRef<HTMLIFrameElement>(null);
+    const onErrorRef = useRef(onError);
+
+    useEffect(() => {
+        onErrorRef.current = onError;
+    }, [onError]);
+
+    // Some providers (confirmed live for VidHawk) post a structured
+    // `message` event to the embedding window when the stream genuinely
+    // can't play — see `isProviderUnavailableMessage` above. This is the
+    // one legitimate, provider-exposed signal for a content-level failure a
+    // cross-origin iframe would otherwise hide completely: its `onLoad`
+    // still fires normally (the page genuinely loaded), it just refuses to
+    // serve this specific embed. `event.source` is checked against the
+    // CURRENTLY MOUNTED iframe's own window, so a message from a stale
+    // iframe (a previous episode, a previous reload) can never misfire for
+    // the wrong attempt.
+    useEffect(() => {
+        if (implementation !== "iframe") return;
+
+        const handleMessage = (event: MessageEvent) => {
+            if (event.source !== iframeRef.current?.contentWindow) return;
+            if (!isProviderUnavailableMessage(event.data)) return;
+
+            onErrorRef.current?.();
+        };
+
+        window.addEventListener("message", handleMessage);
+        return () => window.removeEventListener("message", handleMessage);
+    }, [implementation]);
+
     if (implementation === "iframe") {
         // `undefined` -> not set by this source -> DEFAULT_IFRAME_SANDBOX (VidHawk).
         // `null` -> explicitly no sandbox attribute at all (VidNest).
@@ -128,6 +202,7 @@ export default function PlaybackSurface({
 
         return (
             <iframe
+                ref={iframeRef}
                 key={reloadToken}
                 src={url}
                 title={title ?? "Video player"}

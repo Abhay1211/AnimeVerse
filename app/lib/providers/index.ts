@@ -4,9 +4,9 @@ import vidhawkProvider from "./vidhawk";
 import vidnestProvider from "./vidnest";
 
 export const providers: Provider[] = [
+    megaplayProvider,
     vidhawkProvider,
     vidnestProvider,
-    megaplayProvider,
 ];
 
 export function getPrimaryProvider(): Provider {

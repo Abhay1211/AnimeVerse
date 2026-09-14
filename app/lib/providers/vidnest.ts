@@ -6,7 +6,7 @@ import type {
 } from "./types";
 
 /**
- * VidNest — secondary provider.
+ * VidNest — tertiary provider.
  *
  * VidNest is an iframe-only provider, same shape as VidHawk: it exposes a
  * ready-to-embed player at a deterministic URL keyed by AniList id + episode +
@@ -44,7 +44,7 @@ const vidnestProvider: Provider = {
     id: "vidnest",
     name: "VidNest",
     category: "vidnest",
-    priority: 2,
+    priority: 3,
 
     async getEpisodes(_animeId, totalEpisodes): Promise<EpisodeList> {
         // VidNest has no episode-listing API either; the watch UI sources its

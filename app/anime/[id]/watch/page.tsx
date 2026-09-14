@@ -713,9 +713,11 @@ export default function WatchPage() {
     return (
         <main className="min-h-screen bg-black pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-4 text-white">
             <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8">
-                {/* VidNest ad notice — visible only while VidNest is selected.
-                    Sits above the breadcrumb/player, never overlaps either. */}
-                {selectedProvider === "vidnest" && (
+                {/* Ad notice — visible for every provider (manual selection or
+                    automatic failover), not just VidNest. Sits above the
+                    breadcrumb/player, never overlaps either. Text/styling
+                    unchanged; only the provider restriction was removed. */}
+                {selectedProvider && (
                     <div
                         role="status"
                         aria-live="polite"

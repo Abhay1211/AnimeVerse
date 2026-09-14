@@ -183,7 +183,14 @@ export default function AnimeCardHoverPreview({
         if (trailer.status !== "checking") return;
 
         const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 4000);
+        // How long the TMDB fallback lookup gets before giving up and
+        // treating this title as trailer-less — the video block (and its
+        // "Loading..." state) can't appear before this resolves, so this
+        // ceiling was the one deliberate wait standing between hovering a
+        // card and the trailer showing up. Shortened from 4000ms: still
+        // generous for a single lightweight API call, without leaving a
+        // slow/hanging request holding up the preview for as long as before.
+        const timeout = window.setTimeout(() => controller.abort(), 2000);
 
         const params = new URLSearchParams({ title: anime.title });
         if (anime.year) params.set("year", String(anime.year));

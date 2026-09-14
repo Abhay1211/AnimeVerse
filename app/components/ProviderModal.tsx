@@ -12,25 +12,25 @@ type Provider = {
 
 export const PROVIDERS: Provider[] = [
     {
+        id: "megaplay",
+        name: "MegaPlay",
+        description: "MegaPlay embed · Sub/Dub",
+        meta: "Primary · Recommended",
+        icon: "cloud",
+    },
+    {
         id: "vidhawk",
         name: "VidHawk",
         description: "VidHawk embed · Sub/Dub",
-        meta: "Primary · Recommended",
+        meta: "Provider 2 - Sub/Dub",
         icon: "globe",
     },
     {
         id: "vidnest",
         name: "VidNest",
         description: "VidNest embed · Sub",
-        meta: "Provider 2 - Sub",
+        meta: "Provider 3 - Sub",
         icon: "server",
-    },
-    {
-        id: "megaplay",
-        name: "MegaPlay",
-        description: "MegaPlay embed · Sub/Dub",
-        meta: "Provider 3 - Sub/Dub",
-        icon: "cloud",
     },
 ];
 

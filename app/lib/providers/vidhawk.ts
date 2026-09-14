@@ -6,7 +6,7 @@ import type {
 } from "./types";
 
 /**
- * VidHawk — primary provider.
+ * VidHawk — secondary provider.
  *
  * VidHawk is an iframe-only provider: it exposes a ready-to-embed player at a
  * deterministic URL keyed by AniList id + episode + audio. There is nothing to
@@ -35,7 +35,7 @@ const vidhawkProvider: Provider = {
     id: "vidhawk",
     name: "VidHawk",
     category: "vidhawk",
-    priority: 1,
+    priority: 2,
 
     async getEpisodes(_animeId, totalEpisodes): Promise<EpisodeList> {
         // VidHawk has no episode-listing API; the watch UI sources its episode

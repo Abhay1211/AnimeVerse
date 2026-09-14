@@ -7,7 +7,7 @@ import type {
 } from "./types";
 
 /**
- * MegaPlay — tertiary provider.
+ * MegaPlay — primary provider.
  *
  * MegaPlay is an iframe-only provider, same shape as VidHawk/VidNest: it
  * exposes a ready-to-embed player at a deterministic URL keyed by AniList id +
@@ -151,7 +151,7 @@ const megaplayProvider: Provider = {
     id: "megaplay",
     name: "MegaPlay",
     category: "megaplay",
-    priority: 3,
+    priority: 1,
 
     async getEpisodes(_animeId, totalEpisodes): Promise<EpisodeList> {
         // MegaPlay has no episode-listing API either; the watch UI sources
