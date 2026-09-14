@@ -69,6 +69,7 @@ export default function LatestEpisodes({
                     genres={episode.genres}
                     description={episode.description}
                     trailerId={episode.trailerId}
+                    idMal={episode.idMal}
                 />
             );
         }

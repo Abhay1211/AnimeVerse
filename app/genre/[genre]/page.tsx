@@ -355,6 +355,7 @@ export default function GenrePage() {
                                 genres={item.genres}
                                 description={item.description}
                                 trailerId={item.trailerId}
+                                idMal={item.idMal}
                                 layout={view}
                             />
                         ))}

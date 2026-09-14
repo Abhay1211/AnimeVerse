@@ -133,6 +133,7 @@ const query = `
                 sort: $sort
             ) {
                 id
+                idMal
 
                 title {
                     romaji

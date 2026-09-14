@@ -23,6 +23,8 @@ type AnimeCardProps = {
     description?: string;
     /** YouTube video id for this anime's trailer (AniList `Media.trailer`), or omitted/null when there isn't one. */
     trailerId?: string | null;
+    /** MyAnimeList id, when known — passed through to the hover preview's Jikan trailer lookup. */
+    idMal?: number | null;
     layout?: "grid" | "list";
 };
 
@@ -60,6 +62,7 @@ export default function AnimeCard({
     genres,
     description,
     trailerId,
+    idMal,
     layout = "grid",
 }: AnimeCardProps) {
     const router = useRouter();
@@ -228,6 +231,7 @@ export default function AnimeCard({
                         genres,
                         description,
                         trailerId,
+                        idMal,
                     }}
                     anchorElement={cardElement}
                     reducedMotion={

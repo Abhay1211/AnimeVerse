@@ -21,6 +21,8 @@ export type AnimeCardPreviewData = {
     description?: string;
     /** AniList trailer id, when AniList itself has one. */
     trailerId?: string | null;
+    /** MyAnimeList id, when known — drives the Jikan trailer lookup below. */
+    idMal?: number | null;
 };
 
 type AnimeCardHoverPreviewProps = {
@@ -41,15 +43,98 @@ const MARGIN = 12;
  *  effect below once it has. */
 const HEIGHT_ESTIMATE = 335;
 
-/** AniList `trailerId` misses some titles (upcoming shows especially) — this
- *  caches the TMDB fallback lookup per anime id so repeat hovers in the same
- *  session never re-fetch. `null` is a cached "confirmed no trailer". */
-const fallbackTrailerCache = new Map<string, string | null>();
+/**
+ * Trailer source priority: Jikan (MAL) -> AniList -> TMDB. Caches the final
+ * resolved result per anime id so repeat hovers in the same session never
+ * re-resolve (never re-hit Jikan, never re-hit TMDB) — `null` is a cached
+ * "confirmed no trailer from any source". `source` is kept alongside the id
+ * only as debugging metadata; nothing currently reads it back out.
+ */
+type TrailerSource = "jikan" | "anilist" | "tmdb";
+type CachedTrailer = { id: string; source: TrailerSource } | null;
+const trailerCache = new Map<string, CachedTrailer>();
 
 type TrailerResolution =
     | { status: "known"; id: string }
     | { status: "checking" }
     | { status: "none" };
+
+type JikanTrailer = {
+    youtube_id?: string | null;
+    url?: string | null;
+    embed_url?: string | null;
+};
+type JikanPromo = { title?: string | null; trailer?: JikanTrailer | null };
+
+/** Promo titles that actually read as a trailer, vs. e.g. a random clip. */
+const JIKAN_TRAILER_TITLE = /trailer|pv|promo|teaser/i;
+
+/**
+ * A YouTube video id, safely extracted from a Jikan trailer object. Jikan
+ * commonly reports `youtube_id: null` while still providing a working
+ * `embed_url` (confirmed live, e.g. `.../embed/-tviZNY6CSw?...`) — so the id
+ * is pulled from the embed/watch URL whenever the direct field is missing,
+ * rather than requiring `youtube_id` to be present. Only ever returns an id
+ * for an actual youtube.com/youtube-nocookie.com URL — the existing player
+ * is a YouTube IFrame Player, not a generic embed frame, so anything else
+ * isn't something it can play and is treated the same as "no trailer".
+ */
+function extractYoutubeId(trailer: JikanTrailer | null | undefined): string | null {
+    if (!trailer) return null;
+    if (trailer.youtube_id) return trailer.youtube_id;
+
+    const embed = trailer.embed_url || trailer.url;
+    if (!embed) return null;
+
+    try {
+        const url = new URL(embed);
+        if (!/(^|\.)youtube(-nocookie)?\.com$/i.test(url.hostname)) return null;
+
+        const embedMatch = url.pathname.match(/\/embed\/([a-zA-Z0-9_-]{6,})/);
+        if (embedMatch) return embedMatch[1];
+
+        const watchId = url.searchParams.get("v");
+        if (watchId) return watchId;
+    } catch {
+        return null;
+    }
+
+    return null;
+}
+
+/**
+ * Picks the best usable trailer id out of a Jikan `GET /anime/{id}/videos`
+ * response's `data.promo` array (never `episodes`/`music_videos` — this
+ * never reads those keys at all, so an episode clip can't be mistaken for a
+ * trailer). Promos whose own title reads as an actual
+ * trailer/PV/promo/teaser are tried first; ties keep the array's original
+ * order, so the pick is deterministic for the same response every time.
+ */
+function pickJikanTrailerId(payload: unknown): string | null {
+    const promos = (payload as { data?: { promo?: JikanPromo[] } } | null)
+        ?.data?.promo;
+
+    if (!Array.isArray(promos) || promos.length === 0) return null;
+
+    const ranked = promos
+        .map((promo, index) => ({ promo, index }))
+        .sort((a, b) => {
+            const aScore = JIKAN_TRAILER_TITLE.test(a.promo?.title ?? "")
+                ? 0
+                : 1;
+            const bScore = JIKAN_TRAILER_TITLE.test(b.promo?.title ?? "")
+                ? 0
+                : 1;
+            return aScore - bScore || a.index - b.index;
+        });
+
+    for (const { promo } of ranked) {
+        const id = extractYoutubeId(promo?.trailer);
+        if (id) return id;
+    }
+
+    return null;
+}
 
 function statusLabel(status: string | null | undefined): string | null {
     return status || null;
@@ -125,11 +210,14 @@ export default function AnimeCardHoverPreview({
     });
 
     const [trailer, setTrailer] = useState<TrailerResolution>(() => {
-        if (anime.trailerId) return { status: "known", id: anime.trailerId };
-
-        const cached = fallbackTrailerCache.get(anime.id);
+        // Jikan goes first (see the resolution effect below), so even an
+        // already-known AniList `trailerId` can't be used as an instant
+        // shortcut here the way it used to be — only a previously-resolved
+        // cache entry (from any source, this session) can skip straight to
+        // "known" without a fetch.
+        const cached = trailerCache.get(anime.id);
         if (cached !== undefined) {
-            return cached ? { status: "known", id: cached } : { status: "none" };
+            return cached ? { status: "known", id: cached.id } : { status: "none" };
         }
 
         return { status: "checking" };
@@ -173,52 +261,134 @@ export default function AnimeCardHoverPreview({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [trailer.status]);
 
-    // Resolve a trailer: AniList's own id first (free — no fetch), else a
-    // single lazy TMDB lookup (fired only now, on preview-open, never
-    // prefetched for a whole grid), cached per anime id.
+    // Resolve a trailer: Jikan (MAL) first, then AniList's own id (free —
+    // no fetch), then a lazy TMDB lookup — the first one to produce a real
+    // id wins and every later step is skipped entirely. Fired only now, on
+    // preview-open, never prefetched for a whole grid; cached per anime id
+    // once resolved (see `trailerCache` above) so a re-hover never repeats
+    // any of these lookups.
     useEffect(() => {
-        // Both the AniList case and the cached-fallback case are already
-        // reflected by the initial state above — only a genuine cache miss
-        // needs an async lookup here.
+        // Both the cached-result case and (previously) the AniList-known
+        // case are already reflected by the initial state above — only a
+        // genuine cache miss needs a resolution pass here.
         if (trailer.status !== "checking") return;
 
-        const controller = new AbortController();
-        // How long the TMDB fallback lookup gets before giving up and
-        // treating this title as trailer-less — the video block (and its
-        // "Loading..." state) can't appear before this resolves, so this
-        // ceiling was the one deliberate wait standing between hovering a
-        // card and the trailer showing up. Shortened from 4000ms: still
-        // generous for a single lightweight API call, without leaving a
-        // slow/hanging request holding up the preview for as long as before.
-        const timeout = window.setTimeout(() => controller.abort(), 2000);
+        let cancelled = false;
+        const controllers: AbortController[] = [];
 
-        const params = new URLSearchParams({ title: anime.title });
-        if (anime.year) params.set("year", String(anime.year));
+        // Same bound used for both remaining network steps (Jikan, then —
+        // only if Jikan and AniList both come up empty — TMDB). This is the
+        // pre-existing TMDB ceiling, unchanged; Jikan reuses the identical
+        // value rather than inventing a second arbitrary number. Neither
+        // step waits on the other beyond its own genuine network time — no
+        // added delay is ever inserted between them.
+        const STEP_TIMEOUT_MS = 2000;
 
-        fetch(`/api/anime/trailer?${params.toString()}`, {
-            signal: controller.signal,
-        })
-            .then((response) => (response.ok ? response.json() : { trailerId: null }))
-            .then((data: { trailerId?: string | null }) => {
-                const id = typeof data.trailerId === "string" ? data.trailerId : null;
-                fallbackTrailerCache.set(anime.id, id);
-                setTrailer(id ? { status: "known", id } : { status: "none" });
-            })
-            .catch(() => {
-                setTrailer({ status: "none" });
-            })
-            .finally(() => window.clearTimeout(timeout));
+        const resolve = async () => {
+            // 1. Jikan — only attempted when a MAL id is actually known;
+            // otherwise this step is skipped immediately (no wasted
+            // request) and resolution falls straight through to AniList.
+            const malId = anime.idMal;
+
+            if (Number.isInteger(malId) && (malId as number) > 0) {
+                const jikanController = new AbortController();
+                controllers.push(jikanController);
+                const jikanTimeout = window.setTimeout(
+                    () => jikanController.abort(),
+                    STEP_TIMEOUT_MS
+                );
+
+                try {
+                    const response = await fetch(
+                        `https://api.jikan.moe/v4/anime/${malId}/videos`,
+                        { signal: jikanController.signal }
+                    );
+
+                    if (response.ok) {
+                        const data: unknown = await response.json();
+                        const id = pickJikanTrailerId(data);
+
+                        if (id) {
+                            trailerCache.set(anime.id, { id, source: "jikan" });
+                            if (!cancelled) setTrailer({ status: "known", id });
+                            return;
+                        }
+                    }
+                } catch {
+                    // Network failure, timeout, or malformed JSON — Jikan
+                    // simply didn't have a usable trailer; fall through to
+                    // AniList exactly as if it had returned none at all.
+                } finally {
+                    window.clearTimeout(jikanTimeout);
+                }
+            }
+
+            if (cancelled) return;
+
+            // 2. AniList — already resolved on `anime.trailerId` by the
+            // caller's own AniList query; nothing to fetch here at all.
+            if (anime.trailerId) {
+                trailerCache.set(anime.id, {
+                    id: anime.trailerId,
+                    source: "anilist",
+                });
+                if (!cancelled) {
+                    setTrailer({ status: "known", id: anime.trailerId });
+                }
+                return;
+            }
+
+            // 3. TMDB — existing fallback, unchanged 2-second ceiling.
+            const tmdbController = new AbortController();
+            controllers.push(tmdbController);
+            const tmdbTimeout = window.setTimeout(
+                () => tmdbController.abort(),
+                STEP_TIMEOUT_MS
+            );
+
+            try {
+                const params = new URLSearchParams({ title: anime.title });
+                if (anime.year) params.set("year", String(anime.year));
+
+                const response = await fetch(
+                    `/api/anime/trailer?${params.toString()}`,
+                    { signal: tmdbController.signal }
+                );
+                const data: { trailerId?: string | null } = response.ok
+                    ? await response.json()
+                    : { trailerId: null };
+                const id =
+                    typeof data.trailerId === "string" ? data.trailerId : null;
+
+                trailerCache.set(
+                    anime.id,
+                    id ? { id, source: "tmdb" } : null
+                );
+                if (!cancelled) {
+                    setTrailer(id ? { status: "known", id } : { status: "none" });
+                }
+            } catch {
+                trailerCache.set(anime.id, null);
+                if (!cancelled) setTrailer({ status: "none" });
+            } finally {
+                window.clearTimeout(tmdbTimeout);
+            }
+        };
+
+        resolve().catch(() => {
+            if (!cancelled) setTrailer({ status: "none" });
+        });
 
         return () => {
-            controller.abort();
-            window.clearTimeout(timeout);
+            cancelled = true;
+            controllers.forEach((controller) => controller.abort());
         };
         // Runs once per mount: `trailer.status` is only read here to decide
         // whether the initial state already resolved it (see the lazy
         // useState initializer above) — it deliberately isn't a dependency,
         // since this effect's own setTrailer() must not re-trigger it.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [anime.id, anime.title, anime.year]);
+    }, [anime.id, anime.idMal, anime.title, anime.trailerId, anime.year]);
 
     const trailerId = trailer.status === "known" ? trailer.id : null;
     // The video block (art + eventually the player) appears as soon as a

@@ -26,6 +26,7 @@ const query = `
                 status: RELEASING
             ) {
                 id
+                idMal
                 title {
                     romaji
                     english
@@ -60,6 +61,7 @@ const query = `
                 sort: POPULARITY_DESC
             ) {
                 id
+                idMal
                 title {
                     romaji
                     english
@@ -93,6 +95,7 @@ const query = `
                 sort: FAVOURITES_DESC
             ) {
                 id
+                idMal
                 title {
                     romaji
                     english
@@ -127,6 +130,7 @@ const query = `
                 status_in: [RELEASING, FINISHED, CANCELLED]
             ) {
                 id
+                idMal
                 title {
                     romaji
                     english
@@ -161,6 +165,7 @@ const query = `
                 status: NOT_YET_RELEASED
             ) {
                 id
+                idMal
                 title {
                     romaji
                     english
@@ -195,6 +200,7 @@ const query = `
                 status: FINISHED
             ) {
                 id
+                idMal
                 title {
                     romaji
                     english
@@ -232,6 +238,7 @@ const query = `
 
                 media {
                     id
+                    idMal
                     title {
                         romaji
                         english

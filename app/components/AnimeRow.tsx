@@ -91,6 +91,7 @@ export default function AnimeRow({
                             genres={item.genres}
                             description={item.description}
                             trailerId={item.trailerId}
+                            idMal={item.idMal}
                         />
                     ))}
                 </div>

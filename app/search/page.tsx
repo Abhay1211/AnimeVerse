@@ -153,6 +153,7 @@ export default function SearchPage() {
                                         genres={anime.genres}
                                         description={anime.description}
                                         trailerId={anime.trailerId}
+                                        idMal={anime.idMal}
                                     />
                                 ))}
                             </div>

@@ -11,13 +11,18 @@ import {
     Search,
     UserRound,
 } from "lucide-react";
+import { initialsFor } from "../lib/initials";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useAuthUser } from "../lib/useAuthUser";
 import AccountMenu from "./AccountMenu";
 
+// Profile/account access lives in the persistent top-right trigger now (see
+// the `account-trigger-wrap` below), not in this row — it used to be an
+// "auth"-flagged item here that resolved to /profile or /auth depending on
+// sign-in state; that same resolution now happens once, for the trigger.
 const navItems = [
     {
         label: "Home",
@@ -39,15 +44,6 @@ const navItems = [
         icon: Bell,
         href: "#",
         disabled: true,
-    },
-    {
-        label: "Profile",
-        icon: UserRound,
-        href: "/profile",
-        disabled: true,
-        // Signed out -> /auth. Signed in -> /profile. Resolved at render time
-        // from the shared auth state.
-        auth: true,
     },
     {
         label: "List",
@@ -79,6 +75,9 @@ export default function AnimeNavbar() {
 
     const goBack = () => window.history.back();
     const goForward = () => window.history.forward();
+
+    const displayName = user?.displayName?.trim() || "AnimeVerse User";
+    const initials = initialsFor(displayName);
 
     return (
         <>
@@ -112,85 +111,81 @@ export default function AnimeNavbar() {
                 {navItems.map((item) => {
                     const Icon = item.icon;
 
-                    // Divider before the account group (Profile onwards),
-                    // independent of how many items precede it.
-                    const groupDivider =
-                        "auth" in item ? (
-                            <span
-                                className="anime-navbar-divider"
-                                aria-hidden="true"
-                            />
-                        ) : null;
-
-                    // Signed-in Profile item navigates to the account page.
-                    if ("auth" in item && !authLoading && user) {
+                    if (item.disabled) {
                         return (
-                            <Fragment key={item.label}>
-                                {groupDivider}
-                                <Link
-                                    href="/profile"
-                                    className={`anime-nav-item ${
-                                        pathname === "/profile"
-                                            ? "anime-nav-active"
-                                            : ""
-                                    }`}
-                                    aria-label={item.label}
-                                >
-                                    <Icon size={17} />
-                                </Link>
-                            </Fragment>
-                        );
-                    }
-
-                    // Signed-out "auth" item becomes a live link to /auth; while
-                    // auth state is still loading it keeps its neutral disabled
-                    // ("coming soon") state — no signed-in/out flash.
-                    const isAuthEntry =
-                        "auth" in item && !authLoading && !user;
-                    const href = isAuthEntry ? "/auth" : item.href;
-
-                    if (item.disabled && !isAuthEntry) {
-                        return (
-                            <Fragment key={item.label}>
-                                {groupDivider}
-                                <button
-                                    type="button"
-                                    className="anime-nav-item anime-nav-disabled"
-                                    disabled
-                                    aria-label={`${item.label} coming soon`}
-                                >
-                                    <Icon size={17} />
-                                </button>
-                            </Fragment>
+                            <button
+                                key={item.label}
+                                type="button"
+                                className="anime-nav-item anime-nav-disabled"
+                                disabled
+                                aria-label={`${item.label} coming soon`}
+                            >
+                                <Icon size={17} />
+                            </button>
                         );
                     }
 
                     const isActive =
-                        pathname === href ||
+                        pathname === item.href ||
                         (
-                            href === "/anime" &&
+                            item.href === "/anime" &&
                             pathname.startsWith("/anime/")
                         );
 
                     return (
-                        <Fragment key={item.label}>
-                            {groupDivider}
-                            <Link
-                                href={href}
-                                className={`anime-nav-item ${
-                                    isActive
-                                        ? "anime-nav-active"
-                                        : ""
-                                }`}
-                                aria-label={item.label}
-                            >
-                                <Icon size={17} />
-                            </Link>
-                        </Fragment>
+                        <Link
+                            key={item.label}
+                            href={item.href}
+                            className={`anime-nav-item ${
+                                isActive
+                                    ? "anime-nav-active"
+                                    : ""
+                            }`}
+                            aria-label={item.label}
+                        >
+                            <Icon size={17} />
+                        </Link>
                     );
                 })}
             </div>
         </nav>
+
+        {/* Persistent account control — top-right, independent of the
+            bottom pill nav. Signed in: opens the account dropdown (below).
+            Signed out: links straight to /auth, taking over the path the
+            bottom nav's old Profile item used to provide. Nothing renders
+            while auth state is still resolving, so there's no signed-in/out
+            flash. */}
+        {!authLoading && (
+            <div className="account-trigger-wrap">
+                {user ? (
+                    <button
+                        ref={profileBtnRef}
+                        type="button"
+                        className="account-trigger"
+                        onClick={() => setMenuOpen((open) => !open)}
+                        aria-haspopup="menu"
+                        aria-expanded={menuOpen}
+                        aria-label="Account menu"
+                    >
+                        {user.photoURL ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={user.photoURL} alt="" />
+                        ) : (
+                            <span aria-hidden="true">{initials}</span>
+                        )}
+                    </button>
+                ) : (
+                    <Link
+                        href="/auth"
+                        className="account-trigger"
+                        aria-label="Sign in"
+                    >
+                        <UserRound size={17} />
+                    </Link>
+                )}
+            </div>
+        )}
 
         {menuOpen && user && (
             <AccountMenu

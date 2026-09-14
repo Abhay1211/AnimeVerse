@@ -1,25 +1,28 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { Bookmark, LogOut, PlayCircle, Settings, UserRound } from "lucide-react";
 import type { User } from "firebase/auth";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { signOutUser } from "../auth/authActions";
+import { initialsFor } from "../lib/initials";
 
 interface AccountMenuProps {
     user: User;
-    /** The signed-in Profile navbar button this popover is anchored to. */
+    /** The top-right account trigger button this popover is anchored to. */
     anchorRef: React.RefObject<HTMLButtonElement | null>;
     onClose: () => void;
 }
 
 /**
- * Small account popover for a signed-in user: display name, email, LOG OUT.
+ * Account dropdown for a signed-in user: identity, destination links, LOG OUT.
  *
  * Rendered as a sibling of <nav class="anime-navbar"> (never a descendant) so
  * it is not clipped by the navbar's `overflow: hidden`; positioned with
- * `position: fixed` from the anchor button's rect, opening upward. Reads the
- * Firebase Auth user directly — no Firestore request.
+ * `position: fixed` from the anchor button's rect, opening downward below the
+ * top-right trigger. Reads the Firebase Auth user directly — no Firestore
+ * request.
  */
 export default function AccountMenu({
     user,
@@ -28,7 +31,7 @@ export default function AccountMenu({
 }: AccountMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null);
 
-    const [pos, setPos] = useState<{ bottom: number; right: number } | null>(
+    const [pos, setPos] = useState<{ top: number; right: number } | null>(
         null
     );
     const [loggingOut, setLoggingOut] = useState(false);
@@ -36,9 +39,10 @@ export default function AccountMenu({
 
     const displayName = user.displayName?.trim() || "AnimeVerse User";
     const email = user.email?.trim() || "No email on file";
+    const initials = initialsFor(displayName);
 
-    // Pin the popover above the anchored navbar item, opening upward. The navbar
-    // is `position: fixed`, so the anchor only moves on resize.
+    // Pin the popover below the anchored trigger button, opening downward.
+    // The trigger is `position: fixed`, so the anchor only moves on resize.
     useEffect(() => {
         const anchor = anchorRef.current;
         if (!anchor) return;
@@ -46,7 +50,7 @@ export default function AccountMenu({
         const place = () => {
             const rect = anchor.getBoundingClientRect();
             setPos({
-                bottom: window.innerHeight - rect.top + 10,
+                top: rect.bottom + 10,
                 right: Math.max(12, window.innerWidth - rect.right),
             });
         };
@@ -60,7 +64,7 @@ export default function AccountMenu({
     }, [anchorRef]);
 
     const style: React.CSSProperties = pos
-        ? { bottom: pos.bottom, right: pos.right }
+        ? { top: pos.top, right: pos.right }
         : { visibility: "hidden" };
 
     // Close on outside pointer / Escape.
@@ -120,12 +124,67 @@ export default function AccountMenu({
             tabIndex={-1}
             style={style}
         >
-            <span className="account-menu-label">Profile</span>
+            <div className="account-menu-header">
+                <span className="account-menu-avatar" aria-hidden="true">
+                    {user.photoURL ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={user.photoURL} alt="" />
+                    ) : (
+                        initials
+                    )}
+                </span>
 
-            <div className="account-menu-identity">
-                <span className="account-menu-name">{displayName}</span>
-                <span className="account-menu-email">{email}</span>
+                <div className="account-menu-identity">
+                    <span className="account-menu-name">{displayName}</span>
+                    <span className="account-menu-email">{email}</span>
+                </div>
             </div>
+
+            <div className="account-menu-divider" role="separator" />
+
+            <Link
+                href="/profile"
+                role="menuitem"
+                className="account-menu-item"
+                onClick={onClose}
+            >
+                <UserRound size={15} aria-hidden="true" />
+                Profile
+            </Link>
+
+            <Link
+                href="/library?filter=watching"
+                role="menuitem"
+                className="account-menu-item"
+                onClick={onClose}
+            >
+                <PlayCircle size={15} aria-hidden="true" />
+                Continue Watching
+            </Link>
+
+            <Link
+                href="/library"
+                role="menuitem"
+                className="account-menu-item"
+                onClick={onClose}
+            >
+                <Bookmark size={15} aria-hidden="true" />
+                Watch List
+            </Link>
+
+            <div className="account-menu-divider" role="separator" />
+
+            <Link
+                href="/profile#settings"
+                role="menuitem"
+                className="account-menu-item"
+                onClick={onClose}
+            >
+                <Settings size={15} aria-hidden="true" />
+                Settings
+            </Link>
+
+            <div className="account-menu-divider" role="separator" />
 
             {error && (
                 <p className="account-menu-error" role="alert">
