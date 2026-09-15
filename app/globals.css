@@ -6172,10 +6172,23 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
    never changes; only the video block appears/disappears above it.
    ========================================================= */
 
-.anime-card-preview {
+/* Positioning wrapper: owns `position`/`transform` (written imperatively by
+   the cursor-following rAF loop in AnimeCardHoverPreview.tsx) so it never
+   fights `.anime-card-preview`'s own entrance animation below, which
+   animates `transform` (scale) too — each element owns that property
+   independently instead of the two racing on one. */
+.anime-card-preview-position {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 500;
 
+  /* See the note on `.anime-card-preview` below — same reasoning, just
+     hoisted up here since this is now the actual positioned element. */
+  pointer-events: none;
+}
+
+.anime-card-preview {
   display: flex;
   flex-direction: column;
 
@@ -6222,13 +6235,13 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
 .anime-card-preview-video-block {
   position: relative;
-  flex: 0 0 184px;
+  flex: 0 0 166px;
   width: 100%;
   background: #000;
   overflow: hidden;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 1023px) {
   .anime-card-preview-video-block {
     flex-basis: 152px;
   }
@@ -6248,6 +6261,19 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   width: 100%;
   height: 100%;
   z-index: 1;
+
+  /* Stays invisible (revealing the opaque backdrop image beneath) until the
+     YouTube IFrame API reports real playback (`.is-visible`, driven by
+     `onStateChange`) — so YouTube's own unstarted-video chrome (title,
+     channel, big play button, suggested-video card) is never shown. This is
+     purely our own overlay's reveal timing, not anything applied to the
+     iframe/its cross-origin content. */
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+.anime-card-preview-video.is-visible {
+  opacity: 1;
 }
 
 .anime-card-preview-video iframe {
@@ -6709,6 +6735,15 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 .anime-detail-meta svg {
   flex-shrink: 0;
   opacity: 0.9;
+}
+
+.anime-detail-status-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 /* TITLE */
@@ -7417,7 +7452,7 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 .anime-related-media-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .anime-related-media-card {
@@ -7448,9 +7483,9 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 }
 
 .anime-related-media-card img {
-  width: 60px;
-  height: 80px;
-  flex: 0 0 60px;
+  width: 96px;
+  height: 128px;
+  flex: 0 0 96px;
   object-fit: cover;
 }
 
@@ -7459,14 +7494,14 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 10px;
+  padding: 14px;
 }
 
 .anime-related-media-relation {
-  margin-bottom: 5px;
+  margin-bottom: 6px;
   color: #666;
   font-family: monospace;
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -7476,8 +7511,8 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   overflow: hidden;
   color: #ddd;
   font-family: monospace;
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 13px;
+  line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -7485,18 +7520,26 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 .anime-related-media-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .anime-related-media-meta span {
   color: #666;
   font-family: monospace;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 @media (max-width: 900px) {
   .anime-related-media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .anime-detail-cast-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .anime-detail-staff-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -7505,6 +7548,137 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   .anime-related-media-grid {
     grid-template-columns: 1fr;
   }
+
+  .anime-detail-staff-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .anime-detail-cast-item {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .anime-detail-cast-person img {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+}
+
+/* ==========================================================
+   CHARACTERS & STAFF
+   Compact "character -> voice actor" pairing (Enma-inspired information
+   density, kept in AnimeVerse's existing card/typography language — same
+   monospace labels + rgba borders as RELATED MEDIA above) plus a short
+   staff grid. Both read straight off `anime.characters` / `anime.staff`,
+   already present on the page-level fetch.
+   ========================================================== */
+
+.anime-detail-cast-section {
+  margin-top: 15px;
+}
+
+.anime-detail-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.anime-detail-cast-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+
+  padding: 14px 16px;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.anime-detail-cast-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.anime-detail-cast-person.is-va {
+  text-align: right;
+  flex-direction: row-reverse;
+}
+
+.anime-detail-cast-person img {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--secondary);
+}
+
+.anime-detail-cast-person-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.anime-detail-cast-person-info strong {
+  overflow: hidden;
+  color: #ddd;
+  font-family: monospace;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.anime-detail-cast-person-info span {
+  color: #666;
+  font-family: monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.anime-detail-staff-heading {
+  margin: 16px 0 10px;
+  color: #666;
+  font-family: monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.anime-detail-staff-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.anime-detail-staff-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+
+  padding: 14px 16px;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.anime-detail-staff-item img {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--secondary);
 }
 
 /* ==========================================================

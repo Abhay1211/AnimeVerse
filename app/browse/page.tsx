@@ -95,7 +95,10 @@ function BrowseContent() {
     // status/sort resolution happens server-side in /api/anime/browse.
     const collectionSlug = searchParams.get("collection") ?? "";
     const collection = getAnimeCollection(collectionSlug);
-    const requestKey = `${page}|${selectedGenres.join(",")}|${format}|${status}|${season}|${seasonYear}|${urlSearch}|${sort}|${collectionSlug}`;
+    // Dedicated 18+ entry point (see AnimeCategories) — never inferred from
+    // any other filter, only ever this exact param.
+    const isAdult = searchParams.get("adult") === "true";
+    const requestKey = `${page}|${selectedGenres.join(",")}|${format}|${status}|${season}|${seasonYear}|${urlSearch}|${sort}|${collectionSlug}|${isAdult}`;
 
     const [state, setState] = useState<BrowseState>(EMPTY_STATE);
     const [trackedRequestKey, setTrackedRequestKey] = useState(requestKey);
@@ -155,6 +158,7 @@ function BrowseContent() {
         if (urlSearch) params.set("search", urlSearch);
         if (sort) params.set("sort", sort);
         if (collectionSlug) params.set("collection", collectionSlug);
+        if (isAdult) params.set("adult", "true");
 
         fetch(`/api/anime/browse?${params.toString()}`)
             .then(async (response) => {
@@ -186,7 +190,7 @@ function BrowseContent() {
         return () => {
             cancelled = true;
         };
-    }, [collectionSlug, format, page, requestKey, season, seasonYear, selectedGenres, sort, status, urlSearch]);
+    }, [collectionSlug, format, isAdult, page, requestKey, season, seasonYear, selectedGenres, sort, status, urlSearch]);
 
     // `keepCollection` defaults to false: touching any real filter (status,
     // season, year, format, genre, search) is a deliberate move out of a
@@ -240,8 +244,10 @@ function BrowseContent() {
             <AnimeNavbar />
             <main className="anime-browse-page browse-discovery-page">
                 <header className="anime-browse-header browse-discovery-header">
-                    <span className="anime-browse-label">{"/// DISCOVER"}</span>
-                    <h1>Browse</h1>
+                    <span className="anime-browse-label">
+                        {isAdult ? "/// 18+" : "/// DISCOVER"}
+                    </span>
+                    <h1>{isAdult ? "18+ Browse" : "Browse"}</h1>
                 </header>
 
                 <div className="browse-search">

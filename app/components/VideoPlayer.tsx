@@ -114,6 +114,34 @@ function PlayIcon({ className }: { className?: string }) {
     );
 }
 
+function PrevEpisodeIcon({ className }: { className?: string }) {
+    return (
+        <svg
+            className={className}
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
+            <path d="M6 5a1 1 0 0 1 1 1v12a1 1 0 1 1-2 0V6a1 1 0 0 1 1-1Z" />
+            <path d="M18.7 5.16a1 1 0 0 1 .5.87v11.94a1 1 0 0 1-1.54.84L9 13.03a1.15 1.15 0 0 1 0-1.96l8.66-5.78a1 1 0 0 1 1.04-.13Z" />
+        </svg>
+    );
+}
+
+function NextEpisodeIcon({ className }: { className?: string }) {
+    return (
+        <svg
+            className={className}
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
+            <path d="M18 5a1 1 0 0 0-1 1v12a1 1 0 1 0 2 0V6a1 1 0 0 0-1-1Z" />
+            <path d="M5.3 5.16a1 1 0 0 0-.5.87v11.94a1 1 0 0 0 1.54.84L15 13.03a1.15 1.15 0 0 0 0-1.96L6.34 5.29a1 1 0 0 0-1.04-.13Z" />
+        </svg>
+    );
+}
+
 function ReloadIcon({ className }: { className?: string }) {
     return (
         <svg
@@ -460,31 +488,74 @@ export default function VideoPlayer({
                 </div>
             )}
 
-            {/* Poster / play gate */}
+            {/* Poster / play gate — the only moment VideoPlayer draws real
+                transport controls: once `started` becomes true, an iframe
+                source's own embed takes over completely (see the module
+                comment above), so a fake overlaid play/pause here would do
+                nothing once tapped. Previous/Next are real regardless of
+                source kind — they're page-level episode navigation, not
+                playback control, so they work the same for every provider. */}
             {!started && (
-                <button
-                    type="button"
-                    onClick={() => setStarted(true)}
-                    className="absolute inset-0 flex cursor-pointer items-center justify-center"
-                    aria-label={title ? `Play ${title}` : "Play episode"}
-                >
-                    {poster ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                            src={poster}
-                            alt=""
-                            className="absolute inset-0 h-full w-full object-cover"
-                        />
-                    ) : (
-                        <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-black" />
-                    )}
+                <div className="absolute inset-0">
+                    <button
+                        type="button"
+                        onClick={() => setStarted(true)}
+                        className="absolute inset-0 flex cursor-pointer items-center justify-center"
+                        aria-label={title ? `Play ${title}` : "Play episode"}
+                    >
+                        {poster ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                                src={poster}
+                                alt=""
+                                className="absolute inset-0 h-full w-full object-cover"
+                            />
+                        ) : (
+                            <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-black" />
+                        )}
 
-                    <div className="absolute inset-0 bg-black/40 transition group-hover:bg-black/30" />
+                        <div className="absolute inset-0 bg-black/40 transition group-hover:bg-black/30" />
+                    </button>
 
-                    <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white shadow-lg backdrop-blur-md transition group-hover:scale-105 group-hover:bg-white/25 md:h-16 md:w-16">
-                        <PlayIcon className="ml-0.5 h-6 w-6 md:h-7 md:w-7" />
-                    </span>
-                </button>
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-4 md:gap-6">
+                        {onPreviousEpisode && (
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onPreviousEpisode();
+                                }}
+                                aria-label="Previous episode"
+                                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white/85 backdrop-blur-md transition hover:bg-black/65 hover:text-white md:h-12 md:w-12"
+                            >
+                                <PrevEpisodeIcon className="h-4 w-4 md:h-5 md:w-5" />
+                            </button>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={() => setStarted(true)}
+                            aria-label={title ? `Play ${title}` : "Play episode"}
+                            className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-white/25 md:h-20 md:w-20"
+                        >
+                            <PlayIcon className="ml-0.5 h-7 w-7 md:h-8 md:w-8" />
+                        </button>
+
+                        {onNextEpisode && (
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onNextEpisode();
+                                }}
+                                aria-label="Next episode"
+                                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white/85 backdrop-blur-md transition hover:bg-black/65 hover:text-white md:h-12 md:w-12"
+                            >
+                                <NextEpisodeIcon className="h-4 w-4 md:h-5 md:w-5" />
+                            </button>
+                        )}
+                    </div>
+                </div>
             )}
 
             {/* Language badge */}

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import {
     ChevronDown,
+    ChevronLeft,
     ChevronRight,
     ChevronUp,
     Heart,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import AnimeCard from "../../components/AnimeCard";
 import AnimeNavbar from "../../components/AnimeNavbar";
 import ProviderModal, { PROVIDERS } from "../../components/ProviderModal";
 
@@ -58,20 +60,44 @@ const RELATION_LABELS: Record<string, string> = {
     OTHER: "Other",
 };
 
-function formatRelationType(relationType: string) {
-    return (
-        RELATION_LABELS[relationType] ??
-        relationType
-            .toLowerCase()
-            .split("_")
-            .filter(Boolean)
-            .map(
-                (word) =>
-                    word.charAt(0).toUpperCase() + word.slice(1)
-            )
-            .join(" ")
-    );
+/** AniList SCREAMING_SNAKE enum value -> "Screaming Snake". */
+function formatEnumLabel(value: string): string {
+    return value
+        .toLowerCase()
+        .split("_")
+        .filter(Boolean)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
 }
+
+function formatRelationType(relationType: string) {
+    return RELATION_LABELS[relationType] ?? formatEnumLabel(relationType);
+}
+
+/** AniList `Media.status` (MediaStatus) -> the hero pill's display label.
+ *  Deliberately explicit (not `formatEnumLabel`) since a couple of these
+ *  read nothing like their raw enum — e.g. RELEASING -> "Currently Airing",
+ *  NOT_YET_RELEASED -> "Upcoming". Anything outside this exact set (a
+ *  missing value, or a future AniList status this list doesn't know yet)
+ *  has no entry here on purpose, so the caller can omit the pill instead of
+ *  showing a raw/broken enum. */
+const STATUS_LABELS: Record<string, string> = {
+    FINISHED: "FINISHED",
+    RELEASING: "CURRENTLY AIRING",
+    NOT_YET_RELEASED: "UPCOMING",
+    HIATUS: "ON HIATUS",
+    CANCELLED: "CANCELLED",
+};
+
+/** AniList `countryOfOrigin` (ISO 3166-1 alpha-2) for the handful of
+ *  countries anime/manga adaptations actually originate from — anything
+ *  else just falls back to showing the raw code. */
+const COUNTRY_NAMES: Record<string, string> = {
+    JP: "Japan",
+    KR: "South Korea",
+    CN: "China",
+    TW: "Taiwan",
+};
 
 export default function AnimeDetailPage() {
     const params = useParams();
@@ -574,6 +600,18 @@ export default function AnimeDetailPage() {
         );
     };
 
+    // Same left/right scroll pattern as the Home page's <AnimeRow> catalog
+    // rows — kept local since "More Like This" cards come from
+    // `AnimeRecommendation` (id/title/poster/type only), not the full
+    // `Anime` shape <AnimeRow> requires.
+    const moreLikeThisScrollerRef = useRef<HTMLDivElement>(null);
+    const scrollMoreLikeThis = (direction: "left" | "right") => {
+        moreLikeThisScrollerRef.current?.scrollBy({
+            left: direction === "left" ? -400 : 400,
+            behavior: "smooth",
+        });
+    };
+
     if (loading) {
         return (
             <>
@@ -605,6 +643,14 @@ export default function AnimeDetailPage() {
             </>
         );
     }
+
+    // `mainStudios` (AniList's edge-level `isMain` flag) is only populated
+    // by this route's own query — prefer it for the animation studio credit
+    // since it excludes producers/publishers, but fall back to the older
+    // `studios` list so nothing regresses if it's ever empty.
+    const displayStudios = anime.mainStudios.length
+        ? anime.mainStudios
+        : anime.studios;
 
     // Related-anime UI shared by the Overview layout and the "More Like
     // This" tab, so both render exactly the same markup.
@@ -697,6 +743,93 @@ export default function AnimeDetailPage() {
         </div>
     );
 
+    // Compact "Character & Voice Actor" pairing (main cast only — AniList's
+    // own ROLE,RELEVANCE sort already surfaces MAIN before
+    // SUPPORTING/BACKGROUND) plus a short list of key staff. Both come from
+    // the same anime-detail fetch (`characters`/`staff` on the existing
+    // Media query) — no extra requests per character/staff member.
+    const castAndStaffSection = (anime.characters.length > 0 ||
+        anime.staff.length > 0) && (
+        <div className="anime-detail-cast-section">
+            <div className="anime-detail-section-heading">
+                <span>PEOPLE</span>
+                <h3>Characters &amp; Staff</h3>
+            </div>
+
+            {anime.characters.length > 0 && (
+                <div className="anime-detail-cast-grid">
+                    {anime.characters.map((character) => (
+                        <div
+                            key={character.id}
+                            className="anime-detail-cast-item"
+                        >
+                            <div className="anime-detail-cast-person">
+                                {character.image && (
+                                    <img src={character.image} alt="" />
+                                )}
+
+                                <div className="anime-detail-cast-person-info">
+                                    <strong>{character.name}</strong>
+                                    <span>
+                                        {formatEnumLabel(character.role)}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {character.voiceActor && (
+                                <div className="anime-detail-cast-person is-va">
+                                    {character.voiceActor.image && (
+                                        <img
+                                            src={character.voiceActor.image}
+                                            alt=""
+                                        />
+                                    )}
+
+                                    <div className="anime-detail-cast-person-info">
+                                        <strong>
+                                            {character.voiceActor.name}
+                                        </strong>
+                                        {character.voiceActor.language && (
+                                            <span>
+                                                {character.voiceActor.language}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {anime.staff.length > 0 && (
+                <>
+                    <p className="anime-detail-staff-heading">Staff</p>
+
+                    <div className="anime-detail-staff-grid">
+                        {anime.staff.map((member, index) => (
+                            <div
+                                key={`${member.id}-${member.role}-${index}`}
+                                className="anime-detail-staff-item"
+                            >
+                                {member.image && (
+                                    <img src={member.image} alt="" />
+                                )}
+
+                                <div className="anime-detail-cast-person-info">
+                                    <strong>{member.name}</strong>
+                                    {member.role && (
+                                        <span>{member.role}</span>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </>
+            )}
+        </div>
+    );
+
     return (
         <>
             {!showProviderModal && <AnimeNavbar />}
@@ -782,6 +915,17 @@ export default function AnimeDetailPage() {
 
                                         {anime.type}
                                     </span>
+
+                                    {anime.status &&
+                                        STATUS_LABELS[anime.status] && (
+                                            <span>
+                                                <i
+                                                    className="anime-detail-status-dot"
+                                                    aria-hidden="true"
+                                                />
+                                                {STATUS_LABELS[anime.status]}
+                                            </span>
+                                        )}
                                 </div>
 
                                 <h1>{anime.title}</h1>
@@ -1155,10 +1299,59 @@ export default function AnimeDetailPage() {
                                 relatedMediaSection ? (
                                     <>
                                         {anime.recommendations.length > 0 && (
-                                            <div className="anime-detail-recommendations">
-                                                <h3>More Like This</h3>
-                                                {recommendationsList}
-                                            </div>
+                                            <section className="catalog-row anime-detail-more-like-this">
+                                                <div className="row-heading">
+                                                    <h2 className="row-title">
+                                                        More Like This
+                                                    </h2>
+
+                                                    <Link
+                                                        href={`/browse?genres=${encodeURIComponent(
+                                                            anime.genres.join(",")
+                                                        )}`}
+                                                        className="row-show-all"
+                                                        aria-label="Show all anime like this"
+                                                    >
+                                                        SHOW ALL
+                                                        <ChevronRight size={12} aria-hidden="true" />
+                                                    </Link>
+                                                </div>
+
+                                                <div className="row-rail">
+                                                    <button
+                                                        type="button"
+                                                        className="row-nav row-nav-left"
+                                                        onClick={() => scrollMoreLikeThis("left")}
+                                                        aria-label="Scroll More Like This left"
+                                                    >
+                                                        <ChevronLeft size={16} />
+                                                    </button>
+
+                                                    <div
+                                                        className="row-scroller"
+                                                        ref={moreLikeThisScrollerRef}
+                                                    >
+                                                        {anime.recommendations.map((item) => (
+                                                            <AnimeCard
+                                                                key={item.id}
+                                                                id={item.id}
+                                                                title={item.title}
+                                                                image={item.poster}
+                                                                format={item.type ?? undefined}
+                                                            />
+                                                        ))}
+                                                    </div>
+
+                                                    <button
+                                                        type="button"
+                                                        className="row-nav row-nav-right"
+                                                        onClick={() => scrollMoreLikeThis("right")}
+                                                        aria-label="Scroll More Like This right"
+                                                    >
+                                                        <ChevronRight size={16} />
+                                                    </button>
+                                                </div>
+                                            </section>
                                         )}
 
                                         {relatedMediaSection}
@@ -1209,6 +1402,8 @@ export default function AnimeDetailPage() {
                         </div>
 
                         {relatedMediaSection}
+
+                        {castAndStaffSection}
 
                         <div className="anime-detail-stats-section">
                             <div className="anime-detail-stats">
@@ -1267,8 +1462,8 @@ export default function AnimeDetailPage() {
                                 <div>
                                     <span>Studio</span>
                                     <strong>
-                                        {anime.studios.length
-                                            ? anime.studios.join(", ")
+                                        {displayStudios.length
+                                            ? displayStudios.join(", ")
                                             : "Unknown"}
                                     </strong>
                                 </div>
@@ -1359,6 +1554,60 @@ export default function AnimeDetailPage() {
                                         <strong>N/A</strong>
                                     )}
                                 </div>
+
+                                {/* New AniList-sourced fields below only ever
+                                    render when AniList actually returned a
+                                    value — no "Unknown"/"N/A" placeholders,
+                                    unlike the pre-existing rows above. */}
+
+                                {anime.producers.length > 0 && (
+                                    <div>
+                                        <span>Producers</span>
+                                        <strong>
+                                            {anime.producers
+                                                .slice(0, 4)
+                                                .join(", ")}
+                                        </strong>
+                                    </div>
+                                )}
+
+                                {anime.source && (
+                                    <div>
+                                        <span>Source</span>
+                                        <strong>
+                                            {formatEnumLabel(anime.source)}
+                                        </strong>
+                                    </div>
+                                )}
+
+                                {anime.countryOfOrigin && (
+                                    <div>
+                                        <span>Origin</span>
+                                        <strong>
+                                            {COUNTRY_NAMES[
+                                                anime.countryOfOrigin
+                                            ] ?? anime.countryOfOrigin}
+                                        </strong>
+                                    </div>
+                                )}
+
+                                {anime.isAdult && (
+                                    <div>
+                                        <span>Content Rating</span>
+                                        <strong>Mature (18+)</strong>
+                                    </div>
+                                )}
+
+                                {anime.synonyms.length > 0 && (
+                                    <div>
+                                        <span>Also Known As</span>
+                                        <strong>
+                                            {anime.synonyms
+                                                .slice(0, 3)
+                                                .join(", ")}
+                                        </strong>
+                                    </div>
+                                )}
 
                             </div>
                         </div>

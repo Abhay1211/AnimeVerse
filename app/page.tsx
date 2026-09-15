@@ -145,9 +145,13 @@ export default function Home() {
 
     const startVideo = async () => {
       try {
-        // Make sure the new source is loaded.
-        video.load();
-
+        // No explicit `video.load()` here — the element already has a
+        // fresh `src` (React just set/changed it, and `key={videos[scene]}`
+        // above forces a full remount whenever the scene itself changes),
+        // so the browser has already started loading on its own. Calling
+        // `.load()` on top of that aborts and restarts that same request —
+        // confirmed live: two separate `bytes=0-` requests for the same
+        // ~20-34MB file, a few ms apart, every time the video armed.
         await video.play();
       } catch {
         // Browser autoplay policy may block audio autoplay.

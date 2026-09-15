@@ -117,6 +117,8 @@ export default function TopTen({
                                     src={item.poster}
                                     alt=""
                                     className="top-ten-card-background"
+                                    loading="lazy"
+                                    decoding="async"
                                 />
 
                                 <div className="top-ten-card-overlay" />

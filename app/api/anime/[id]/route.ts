@@ -192,6 +192,11 @@ const query = `
             season
             seasonYear
 
+            synonyms
+            source
+            countryOfOrigin
+            isAdult
+
             coverImage {
                 large
             }
@@ -209,10 +214,72 @@ const query = `
                 }
             }
 
+            studioCredits: studios {
+                edges {
+                    isMain
+                    node {
+                        name
+                    }
+                }
+            }
+
             nextAiringEpisode {
                 episode
                 airingAt
                 timeUntilAiring
+            }
+
+            characters(sort: [ROLE, RELEVANCE], perPage: 8) {
+                edges {
+                    role
+
+                    node {
+                        id
+
+                        name {
+                            full
+                        }
+
+                        image {
+                            large
+                            medium
+                        }
+                    }
+
+                    voiceActors(language: JAPANESE) {
+                        id
+
+                        name {
+                            full
+                        }
+
+                        image {
+                            large
+                            medium
+                        }
+
+                        languageV2
+                    }
+                }
+            }
+
+            staff(sort: [RELEVANCE], perPage: 6) {
+                edges {
+                    role
+
+                    node {
+                        id
+
+                        name {
+                            full
+                        }
+
+                        image {
+                            large
+                            medium
+                        }
+                    }
+                }
             }
 
             streamingEpisodes {
@@ -251,7 +318,7 @@ const query = `
 
             recommendations(
                 sort: RATING_DESC
-                perPage: 6
+                perPage: 12
             ) {
                 nodes {
                     mediaRecommendation {

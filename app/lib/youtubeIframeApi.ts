@@ -20,6 +20,13 @@ type YouTubeIframeApi = {
                     data: number;
                 }) => void;
                 onError?: (event: { target: YouTubePlayer; data: number }) => void;
+                /**
+                 * Fires when the browser blocks a `playVideo()`/autoplay
+                 * attempt (Chrome's autoplay policy, most commonly). Official
+                 * YouTube IFrame API event — see
+                 * https://developers.google.com/youtube/iframe_api_reference#onAutoplayBlocked
+                 */
+                onAutoplayBlocked?: (event: { target: YouTubePlayer }) => void;
             };
         }
     ) => YouTubePlayer;

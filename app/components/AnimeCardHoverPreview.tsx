@@ -28,16 +28,18 @@ export type AnimeCardPreviewData = {
 type AnimeCardHoverPreviewProps = {
     anime: AnimeCardPreviewData;
     /**
-     * The card element that triggered this preview. Re-measured (via
-     * `getBoundingClientRect()`) on every reposition rather than captured
-     * once — a snapshot rect would go stale the moment the page scrolls,
-     * leaving the preview visually detached from the card it belongs to.
+     * Cursor position (`clientX`/`clientY`) at the moment hover began,
+     * captured from the real `onMouseEnter` event by the caller. Seeds the
+     * very first frame so the preview appears exactly where the pointer
+     * entered instead of jumping in from a default position.
      */
-    anchorElement: HTMLElement;
+    initialPointer: { x: number; y: number };
     reducedMotion: boolean;
 };
 
 const MARGIN = 12;
+/** Cursor-to-preview gap, per the 15–20px target. */
+const POINTER_OFFSET = 18;
 /** Used only for the very first paint, before the panel has ever rendered
  *  and its real height is known — corrected immediately by the layout
  *  effect below once it has. */
@@ -146,45 +148,81 @@ function plainDescription(description: string | undefined): string {
     return description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-type Position = { top: number; left: number; width: number };
+type Point = { x: number; y: number };
 
-/** Panel width + horizontal placement — prefers the hovered card's right
- *  side, falls back to its left, and always stays clamped inside the
- *  viewport. Purely a function of the card's rect and the viewport. */
-function computeLeftAndWidth(rect: DOMRect): { left: number; width: number } {
+/** Panel width — desktop vs. tablet, clamped to the viewport. Purely a
+ *  function of viewport width (unchanged from the previous card-anchored
+ *  sizing; only the left/top placement logic below moved from "relative to
+ *  the card" to "relative to the cursor"). */
+function computeWidth(): number {
     const vw = window.innerWidth;
-    const isTablet = vw < 900;
-    const width = Math.min(isTablet ? 310 : 400, vw - MARGIN * 2);
-
-    const cardCenterX = rect.left + rect.width / 2;
-    const leftThird = vw / 3;
-    const rightThirdStart = vw - vw / 3;
-    const spaceRight = vw - rect.right;
-    const spaceLeft = rect.left;
-
-    let left: number;
-
-    if (cardCenterX <= leftThird && spaceRight >= width + MARGIN) {
-        left = rect.right + MARGIN;
-    } else if (cardCenterX >= rightThirdStart && spaceLeft >= width + MARGIN) {
-        left = rect.left - width - MARGIN;
-    } else if (spaceRight >= width + MARGIN) {
-        left = rect.right + MARGIN;
-    } else if (spaceLeft >= width + MARGIN) {
-        left = rect.left - width - MARGIN;
-    } else {
-        left = cardCenterX - width / 2;
-    }
-
-    left = Math.max(MARGIN, Math.min(left, vw - width - MARGIN));
-    return { left, width };
+    const isTablet = vw <= 1023;
+    return Math.min(isTablet ? 310 : 360, vw - MARGIN * 2);
 }
 
-function computeTop(rect: DOMRect, height: number): number {
+/**
+ * Extra clearance required before flipping back to the default side, on top
+ * of the space merely being technically sufficient again. Without this, a
+ * cursor sitting near the flip threshold flickers the panel between the two
+ * sides every frame — confirmed live: with a cursor hovering a few pixels
+ * either side of the exact boundary, the panel visibly snapped between
+ * "below" and "above" repeatedly. A one-directional threshold (flip
+ * instantly, un-flip instantly) can't fix this on its own; the fix is
+ * classic UI hysteresis — cheap to fall into a flipped state, comparatively
+ * costly to leave it, exactly enough to absorb ordinary hand tremor.
+ */
+const FLIP_HYSTERESIS = 30;
+
+/** Mutable per-preview memory of which side each axis is currently flipped
+ *  to, so `computeTargetPosition` can apply hysteresis across calls. */
+type FlipState = { x: boolean; y: boolean };
+
+/**
+ * Cursor-relative placement, offset by `POINTER_OFFSET` so the panel never
+ * sits directly under the pointer. Defaults to the cursor's bottom-right;
+ * flips to the left when there's no room on the right, and above when
+ * there's no room below — then a hard clamp guarantees it never leaves the
+ * viewport regardless of how those flips land (e.g. a viewport narrower than
+ * the panel itself). `flipState` is read AND written here (hysteresis needs
+ * to remember the previous decision) — callers own the ref it lives in.
+ */
+function computeTargetPosition(
+    cursor: Point,
+    width: number,
+    height: number,
+    flipState: FlipState
+): Point {
+    const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let top = rect.top + rect.height / 2 - height / 2;
-    top = Math.max(MARGIN, Math.min(top, vh - height - MARGIN));
-    return top;
+
+    // Horizontal: default is to the right of the cursor.
+    if (!flipState.x) {
+        if (cursor.x + POINTER_OFFSET + width > vw - MARGIN) {
+            flipState.x = true;
+        }
+    } else if (cursor.x + POINTER_OFFSET + width <= vw - MARGIN - FLIP_HYSTERESIS) {
+        flipState.x = false;
+    }
+    const x = flipState.x
+        ? cursor.x - POINTER_OFFSET - width
+        : cursor.x + POINTER_OFFSET;
+
+    // Vertical: default is below the cursor.
+    if (!flipState.y) {
+        if (cursor.y + POINTER_OFFSET + height > vh - MARGIN) {
+            flipState.y = true;
+        }
+    } else if (cursor.y + POINTER_OFFSET + height <= vh - MARGIN - FLIP_HYSTERESIS) {
+        flipState.y = false;
+    }
+    const y = flipState.y
+        ? cursor.y - POINTER_OFFSET - height
+        : cursor.y + POINTER_OFFSET;
+
+    return {
+        x: Math.max(MARGIN, Math.min(x, vw - width - MARGIN)),
+        y: Math.max(MARGIN, Math.min(y, vh - height - MARGIN)),
+    };
 }
 
 /**
@@ -197,17 +235,53 @@ function computeTop(rect: DOMRect, height: number): number {
  */
 export default function AnimeCardHoverPreview({
     anime,
-    anchorElement,
+    initialPointer,
     reducedMotion,
 }: AnimeCardHoverPreviewProps) {
     const panelRef = useRef<HTMLDivElement>(null);
     const videoHostRef = useRef<HTMLDivElement>(null);
 
-    const [position, setPosition] = useState<Position>(() => {
-        const rect = anchorElement.getBoundingClientRect();
-        const { left, width } = computeLeftAndWidth(rect);
-        return { top: computeTop(rect, HEIGHT_ESTIMATE), left, width };
-    });
+    // High-frequency pointer position, tracked outside React state entirely
+    // (see the mousemove effect below) so cursor movement never triggers a
+    // rerender — only the rAF loop further down reads this, every frame.
+    const pointerRef = useRef<Point>(initialPointer);
+    // The panel's actual rendered height, refreshed only when its content
+    // shape actually changes (video block appearing/disappearing) rather
+    // than measured on every animation frame.
+    const panelHeightRef = useRef(HEIGHT_ESTIMATE);
+    // Which side each axis is currently flipped to — see `FLIP_HYSTERESIS`
+    // for why this needs to persist across frames rather than being
+    // recomputed from scratch every time.
+    const flipStateRef = useRef<FlipState>({ x: false, y: false });
+    // The currently-animated (LERPed) position — read and written only by
+    // the rAF loop; seeded synchronously below so the very first paint
+    // already sits at the real cursor position, not the origin. A fresh,
+    // throwaway flip-state (not `flipStateRef.current` — reading a ref
+    // during render is disallowed) is fine here: this one-time initial
+    // computation always starts unflipped regardless.
+    const animatedPosRef = useRef<Point>(
+        computeTargetPosition(initialPointer, computeWidth(), HEIGHT_ESTIMATE, {
+            x: false,
+            y: false,
+        })
+    );
+
+    const [width, setWidth] = useState(() => computeWidth());
+    const widthRef = useRef(width);
+
+    // Apply the seeded initial position synchronously, before the browser
+    // paints — otherwise the wrapper would flash at its CSS origin (top:0;
+    // left:0) for one frame until the rAF loop's first tick (which only
+    // runs after paint) catches up.
+    useLayoutEffect(() => {
+        const wrapper = panelRef.current;
+        if (!wrapper) return;
+        const { x, y } = animatedPosRef.current;
+        wrapper.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        // Mount-only: this is purely the pre-paint seed (refs, so exempt
+        // from the deps list) — the rAF loop takes over for every
+        // subsequent frame.
+    }, []);
 
     const [trailer, setTrailer] = useState<TrailerResolution>(() => {
         // Jikan goes first (see the resolution effect below), so even an
@@ -223,43 +297,89 @@ export default function AnimeCardHoverPreview({
         return { status: "checking" };
     });
 
-    const [playerReady, setPlayerReady] = useState(false);
+    // True only once the API reports real PLAYING/BUFFERING. Until then, the
+    // backdrop image stays opaque over the (already-mounted) iframe so the
+    // visitor never sees YouTube's own unstarted-video chrome (title,
+    // channel avatar, big play button, suggested-video thumbnail card) —
+    // legitimate purely because it's our own overlay's reveal timing based
+    // on the official IFrame API state, not anything done to YouTube's DOM.
+    const [playerPlaying, setPlayerPlaying] = useState(false);
     const [playerErrored, setPlayerErrored] = useState(false);
 
-    // Reposition on resize/scroll (row-scrollers scroll internally, so this
-    // is registered on the capture phase) by re-measuring the live card —
-    // never a stale rect — so the preview keeps following it.
+    // Track the live cursor position in a ref only — updating React state on
+    // every mousemove would rerender the whole preview (badges, genres,
+    // description, meta list) dozens of times a second for no reason. The
+    // rAF loop below is the only reader.
     useEffect(() => {
-        const recompute = () => {
-            const rect = anchorElement.getBoundingClientRect();
-            const { left, width } = computeLeftAndWidth(rect);
-            const height = panelRef.current?.getBoundingClientRect().height ?? HEIGHT_ESTIMATE;
-            setPosition({ top: computeTop(rect, height), left, width });
+        const handleMouseMove = (event: MouseEvent) => {
+            pointerRef.current = { x: event.clientX, y: event.clientY };
         };
 
-        recompute();
-        window.addEventListener("resize", recompute);
-        window.addEventListener("scroll", recompute, true);
+        window.addEventListener("mousemove", handleMouseMove);
+        return () => window.removeEventListener("mousemove", handleMouseMove);
+    }, []);
 
-        return () => {
-            window.removeEventListener("resize", recompute);
-            window.removeEventListener("scroll", recompute, true);
+    // Panel width only changes on an actual viewport resize (tablet/desktop
+    // breakpoint) — cheap enough to hold as real state so the CSS box itself
+    // updates, mirrored into a ref so the rAF loop always reads the latest
+    // value without needing to restart the animation loop on resize.
+    useEffect(() => {
+        const handleResize = () => {
+            const next = computeWidth();
+            widthRef.current = next;
+            setWidth(next);
         };
-    }, [anchorElement]);
+
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, []);
 
     // The panel's real height isn't known until it renders, and grows once
-    // a video block is added — re-clamp against the viewport whenever that
-    // happens (this also fixes the very first paint's HEIGHT_ESTIMATE guess).
+    // a video block is added — re-measure whenever that happens (this also
+    // corrects the very first paint's HEIGHT_ESTIMATE guess). Feeds the rAF
+    // loop below rather than triggering a reposition itself.
     useLayoutEffect(() => {
         if (!panelRef.current) return;
-
-        const rect = anchorElement.getBoundingClientRect();
-        const height = panelRef.current.getBoundingClientRect().height;
-        const top = computeTop(rect, height);
-
-        setPosition((prev) => (Math.abs(prev.top - top) > 1 ? { ...prev, top } : prev));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        panelHeightRef.current =
+            panelRef.current.getBoundingClientRect().height || HEIGHT_ESTIMATE;
     }, [trailer.status]);
+
+    // Smoothly follow the cursor: every frame, LERP the animated position a
+    // fraction of the way toward the current target (cursor + offset,
+    // viewport-clamped) and write it straight to the DOM via `transform` —
+    // no React state, no layout-triggering writes (`transform` is
+    // compositor-only), so this never causes a rerender or forces a reflow.
+    // Position lives on a dedicated wrapper (see the render below) so it
+    // never fights the panel's own CSS entrance animation, which also
+    // animates `transform`.
+    useEffect(() => {
+        let rafId: number;
+        const lerpFactor = reducedMotion ? 1 : 0.22;
+
+        const tick = () => {
+            const target = computeTargetPosition(
+                pointerRef.current,
+                widthRef.current,
+                panelHeightRef.current,
+                flipStateRef.current
+            );
+
+            const current = animatedPosRef.current;
+            const nextX = current.x + (target.x - current.x) * lerpFactor;
+            const nextY = current.y + (target.y - current.y) * lerpFactor;
+            animatedPosRef.current = { x: nextX, y: nextY };
+
+            const wrapper = panelRef.current;
+            if (wrapper) {
+                wrapper.style.transform = `translate3d(${nextX}px, ${nextY}px, 0)`;
+            }
+
+            rafId = requestAnimationFrame(tick);
+        };
+
+        rafId = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(rafId);
+    }, [reducedMotion]);
 
     // Resolve a trailer: Jikan (MAL) first, then AniList's own id (free —
     // no fetch), then a lazy TMDB lookup — the first one to produce a real
@@ -402,26 +522,39 @@ export default function AnimeCardHoverPreview({
     // no delay. Every trailer goes through the exact same state machine:
     //
     //   onReady -> unMute() + setVolume(100) + playVideo() (never mute() first)
+    //   onAutoplayBlocked -> the official IFrame API signal that the browser
+    //     rejected that unmuted attempt outright (Chrome's autoplay policy,
+    //     most commonly) — triggers the muted retry immediately, no need to
+    //     wait out the fallback timer below once we actually know.
     //   onStateChange -> the moment the player actually reports PLAYING or
     //     BUFFERING, that IS the browser's real decision — accept it as final
-    //     (whether that means audible or the browser/ad quietly muted it) and
-    //     cancel the fallback check immediately, with no added wait.
-    //   fallback timer -> the API has no "autoplay was blocked" event; a
-    //     blocked attempt just leaves the player sitting unstarted forever
-    //     with no event at all, so a bounded check is the only way to notice
-    //     that silence — but onStateChange (above) already resolves, and
-    //     cancels this, the moment real playback starts, so it only ever
-    //     fires for a genuinely stalled attempt. Measured against real
-    //     videos, ordinary buffering before the first PLAYING/BUFFERING
-    //     state reliably lands well under 500ms; a too-short bound here (an
-    //     earlier version used ~250ms) races that natural buffering time and
-    //     force-mutes videos that were about to play audibly on their own a
-    //     moment later — which is what actually caused "some trailers play
-    //     with sound, some don't": not a blocked attempt, but this timer
-    //     winning a race it should never have been close to.
+    //     (whether that means audible, or muted via the retry below) and
+    //     reveal the video. This is the ONLY place `resolved` is ever set —
+    //     see the bug note below for why.
+    //   fallback timer -> a second, time-based safety net for the (rarer)
+    //     case where the browser blocks playback without ever firing
+    //     onAutoplayBlocked at all (confirmed to happen on some
+    //     browser/extension combinations) — same muted retry, just later.
+    //     onStateChange already resolves, and cancels this, the moment real
+    //     playback starts, so it only ever fires for a genuinely stalled
+    //     attempt. Measured against real videos, ordinary buffering before
+    //     the first PLAYING/BUFFERING state reliably lands well under
+    //     500ms; a too-short bound here (an earlier version used ~250ms)
+    //     races that natural buffering time and force-mutes videos that
+    //     were about to play audibly on their own a moment later.
     //
-    // This one `resolved` flag guarantees the success path and the fallback
-    // path can't both fire (or fire twice) for the same player.
+    // BUG FIXED: the muted-retry path used to set `resolved = true` itself,
+    // the instant it fired — before the retry's `playVideo()` had produced
+    // any real result. That pre-emptively satisfied onStateChange's `if
+    // (resolved) return` guard, so the PLAYING/BUFFERING event the retry
+    // itself went on to produce was silently discarded — `setPlayerPlaying`
+    // never ran, the backdrop never faded out, and the preview sat on
+    // "Loading…" forever whenever the initial unmuted attempt was blocked
+    // (i.e. on essentially every hover with no prior page interaction).
+    // `resolved` now belongs exclusively to onStateChange; the retry paths
+    // only ever attempt playback, never claim success on its behalf.
+    // `fallbackAttempted` (a separate flag) just stops the retry itself from
+    // firing twice if both onAutoplayBlocked and the timer end up racing.
     //
     // The YT API replaces its target element with its own <iframe>, outside
     // React's knowledge — handing it `videoHostRef.current` directly would
@@ -440,7 +573,11 @@ export default function AnimeCardHoverPreview({
         host.appendChild(mountPoint);
 
         let cancelled = false;
+        // Set ONLY by onStateChange, on confirmed PLAYING/BUFFERING — see
+        // the block comment above this effect for why the retry paths below
+        // must never set this themselves.
         let resolved = false;
+        let fallbackAttempted = false;
         let player: YouTubePlayer | null = null;
         let fallbackTimer: number | null = null;
 
@@ -449,6 +586,30 @@ export default function AnimeCardHoverPreview({
                 window.clearTimeout(fallbackTimer);
                 fallbackTimer = null;
             }
+        };
+
+        // The unmuted attempt was rejected — retry muted (browsers
+        // universally allow muted autoplay). This only ATTEMPTS playback;
+        // onStateChange is still the sole authority on whether it worked.
+        // Guarded so onAutoplayBlocked and the fallback timer can't both
+        // trigger a second, redundant retry.
+        //
+        // Deliberately NOT guarded on `resolved`: BUFFERING can fire (and
+        // already has, by the time onAutoplayBlocked arrives) for an
+        // attempt the browser is about to block anyway — confirmed live,
+        // the player sat on YouTube's own paused/branded screen for several
+        // seconds after a BUFFERING blip before recovering on its own.
+        // `resolved` only means "we've shown the video once, not necessarily
+        // that it's actually sustaining playback" — onAutoplayBlocked is a
+        // stronger, later, more authoritative signal from YouTube itself
+        // and must still be able to trigger the real fix (mute + retry)
+        // even after an earlier blip already flipped `resolved`.
+        const attemptMutedFallback = () => {
+            if (cancelled || !player || fallbackAttempted) return;
+            fallbackAttempted = true;
+            clearFallbackTimer();
+            player.mute();
+            player.playVideo();
         };
 
         loadYouTubeIframeApi()
@@ -474,29 +635,33 @@ export default function AnimeCardHoverPreview({
                         onReady: (event) => {
                             if (cancelled) return;
 
-                            setPlayerReady(true);
-
                             // Keyboard/focus hygiene: the trailer is a
                             // passive backdrop, never a focus stop.
                             const iframe = event.target.getIframe();
                             iframe.tabIndex = -1;
                             iframe.setAttribute("aria-hidden", "true");
 
-                            // The one and only playback attempt: unmuted,
-                            // full volume, immediately. Never muted first.
+                            // The first playback attempt: unmuted, full
+                            // volume, immediately. Never muted first.
                             event.target.unMute();
                             event.target.setVolume(100);
                             event.target.playVideo();
 
-                            // Safety net only — see the block comment above
-                            // this effect for why this can't be much shorter
-                            // without misfiring on ordinary buffering.
+                            // Time-based safety net — see the block comment
+                            // above this effect for why this can't be much
+                            // shorter without misfiring on ordinary
+                            // buffering, and why it only ever ATTEMPTS a
+                            // retry rather than declaring success itself.
                             fallbackTimer = window.setTimeout(() => {
-                                if (resolved || cancelled || !player) return;
-                                resolved = true;
-                                player.mute();
-                                player.playVideo();
+                                attemptMutedFallback();
                             }, 1000);
+                        },
+                        onAutoplayBlocked: () => {
+                            if (cancelled) return;
+                            // Official signal the unmuted attempt was
+                            // rejected — retry muted right away instead of
+                            // waiting out the fallback timer above.
+                            attemptMutedFallback();
                         },
                         onStateChange: (event) => {
                             if (resolved || cancelled) return;
@@ -505,11 +670,14 @@ export default function AnimeCardHoverPreview({
                                 event.data === YT.PlayerState.PLAYING ||
                                 event.data === YT.PlayerState.BUFFERING
                             ) {
-                                // Real playback is underway — the browser's
-                                // autoplay decision (audible or not) is final;
-                                // stop waiting immediately.
+                                // Real playback is underway — whether from
+                                // the initial unmuted attempt or the muted
+                                // retry, this IS the browser's final
+                                // decision. This is the only place `resolved`
+                                // is ever set.
                                 resolved = true;
                                 clearFallbackTimer();
+                                setPlayerPlaying(true);
                             }
                         },
                         onError: () => {
@@ -543,19 +711,23 @@ export default function AnimeCardHoverPreview({
     const status = statusLabel(anime.status);
     const description = plainDescription(anime.description);
     const backdrop = anime.banner || anime.image;
-    const isLoadingVideo = showVideoBlock && mountVideo && !playerReady;
+    // See the `playerPlaying` state comment above for why this stays true
+    // until real playback starts, not just once the player object exists.
+    const isLoadingVideo = showVideoBlock && mountVideo && !playerPlaying;
     const genres = anime.genres?.slice(0, 5) ?? [];
 
     return createPortal(
+        // Positioning lives on this outer wrapper (imperative `transform`,
+        // written directly by the rAF loop above) so it never fights the
+        // inner `.anime-card-preview`'s own CSS entrance animation, which
+        // also animates `transform` (scale) — both need that property, so
+        // each owns its own element instead of racing on one.
         <div
             ref={panelRef}
-            className="anime-card-preview"
-            style={{
-                top: position.top,
-                left: position.left,
-                width: position.width,
-            }}
+            className="anime-card-preview-position"
+            style={{ width }}
         >
+            <div className="anime-card-preview">
             {showVideoBlock && (
                 <div className="anime-card-preview-video-block">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -567,7 +739,12 @@ export default function AnimeCardHoverPreview({
                     />
 
                     {mountVideo && (
-                        <div className="anime-card-preview-video" ref={videoHostRef} />
+                        <div
+                            className={`anime-card-preview-video${
+                                playerPlaying ? " is-visible" : ""
+                            }`}
+                            ref={videoHostRef}
+                        />
                     )}
 
                     {isLoadingVideo && (
@@ -648,6 +825,7 @@ export default function AnimeCardHoverPreview({
                         </div>
                     )}
                 </dl>
+            </div>
             </div>
         </div>,
         document.body

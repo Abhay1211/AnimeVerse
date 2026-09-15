@@ -10,6 +10,7 @@ import EpisodeRail, {
 import AnimeNavbar from "../../../components/AnimeNavbar";
 import {
     buildWatchStructure,
+    formatScore,
     type Anime,
 } from "../../../data/anime";
 import {
@@ -45,6 +46,12 @@ type WatchResponse = {
 type ProgressSnapshot = WatchProgressInput & { uid: string };
 
 const AUDIO_TYPES: AudioType[] = ["sub", "dub"];
+
+/** Strip HTML AniList sometimes leaves in `description` (e.g. `<br>`, `<i>`). */
+function plainDescription(description: string | undefined): string {
+    if (!description) return "";
+    return description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
 
 function Chevron({
     direction,
@@ -819,6 +826,119 @@ export default function WatchPage() {
                                     Back to anime
                                 </Link>
                             </div>
+                        )}
+
+                        {/* Compact anime info card — poster/rating/title,
+                            genres, synopsis, quick metadata. Reuses the same
+                            anime-detail fetch already on this page; no new
+                            request. */}
+                        {anime && (
+                            <section className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
+                                <div className="flex gap-3">
+                                    <Link
+                                        href={`/anime/${animeId}`}
+                                        className="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-neutral-900 sm:h-28 sm:w-20"
+                                    >
+                                        {anime.poster && (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={anime.poster}
+                                                alt=""
+                                                className="h-full w-full object-cover"
+                                            />
+                                        )}
+                                    </Link>
+
+                                    <div className="min-w-0 flex-1 pt-0.5">
+                                        {formatScore(anime.score) && (
+                                            <span className="mb-1.5 inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white/80">
+                                                <span
+                                                    className="text-amber-400"
+                                                    aria-hidden="true"
+                                                >
+                                                    ★
+                                                </span>
+                                                {formatScore(anime.score)}
+                                            </span>
+                                        )}
+
+                                        <Link
+                                            href={`/anime/${animeId}`}
+                                            className="line-clamp-2 block font-mono text-sm font-bold leading-snug text-white transition hover:text-white/80 sm:text-base"
+                                        >
+                                            {anime.title}
+                                        </Link>
+                                    </div>
+                                </div>
+
+                                {anime.genres.length > 0 && (
+                                    <div className="mt-3 flex flex-wrap gap-1.5">
+                                        {anime.genres.slice(0, 6).map((genre) => (
+                                            <span
+                                                key={genre}
+                                                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-white/60"
+                                            >
+                                                {genre}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {anime.description && (
+                                    <p className="mt-3 line-clamp-3 font-mono text-[11px] leading-relaxed text-white/50">
+                                        {plainDescription(anime.description)}
+                                    </p>
+                                )}
+
+                                <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-3">
+                                    <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-wider text-white/35">
+                                            Format
+                                        </p>
+                                        <p className="mt-0.5 font-mono text-xs font-semibold text-white/80">
+                                            {anime.type || "—"}
+                                        </p>
+                                    </div>
+
+                                    {anime.year && (
+                                        <div>
+                                            <p className="font-mono text-[9px] uppercase tracking-wider text-white/35">
+                                                Year
+                                            </p>
+                                            <p className="mt-0.5 font-mono text-xs font-semibold text-white/80">
+                                                {anime.year}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {anime.episodes != null &&
+                                        anime.type?.toUpperCase() !== "MOVIE" && (
+                                            <div>
+                                                <p className="font-mono text-[9px] uppercase tracking-wider text-white/35">
+                                                    Episodes
+                                                </p>
+                                                <p className="mt-0.5 font-mono text-xs font-semibold text-white/80">
+                                                    {anime.episodes} eps
+                                                </p>
+                                            </div>
+                                        )}
+
+                                    {/* `mainStudios` (edge-level isMain, see
+                                        app/data/anime.ts) excludes producers/
+                                        publishers; falls back to the older
+                                        full `studios` list if ever empty. */}
+                                    {(anime.mainStudios[0] ?? anime.studios[0]) && (
+                                        <div>
+                                            <p className="font-mono text-[9px] uppercase tracking-wider text-white/35">
+                                                Studio
+                                            </p>
+                                            <p className="mt-0.5 font-mono text-xs font-semibold text-white/80">
+                                                {anime.mainStudios[0] ?? anime.studios[0]}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
                         )}
 
                         {/* Video hosts / language / server */}

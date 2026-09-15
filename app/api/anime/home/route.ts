@@ -17,6 +17,45 @@ const ANILIST_API = "https://graphql.anilist.co";
 /** How many featured anime the home hero carousel cycles through. */
 const HERO_COUNT = 15;
 
+/*
+ * `getTmdbArtwork` (TMDB, falling back to TheTVDB when TMDB has no logo) can
+ * chain up to ~9 sequential external requests per title in the worst case —
+ * measured cold at 2s+ for a single anime. Every hero item runs this
+ * concurrently via `Promise.all` below, so the ENTIRE /api/anime/home
+ * response (all six rows, not just the hero) used to wait on whichever of
+ * the 15 chains was slowest, even though only the hero actually needs this
+ * data — the rows below already render straight from AniList's own
+ * `coverImage`/`bannerImage` (see `mapAniListAnime`), no TMDB/TVDB involved.
+ * Racing each lookup against a bound (falling back to AniList's own banner,
+ * exactly like the existing catch-based fallback already does on an outright
+ * failure) caps the worst case without touching the matching logic itself —
+ * a slow item just keeps resolving in the background, warming
+ * `artworkCache`/Next's fetch cache for the next load, same as any other
+ * request that finishes after this one has already returned.
+ */
+const HERO_ARTWORK_TIMEOUT_MS = 2500;
+
+function withTimeout<T>(
+    promise: Promise<T>,
+    ms: number,
+    fallback: T
+): Promise<T> {
+    return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(fallback), ms);
+
+        promise.then(
+            (value) => {
+                clearTimeout(timer);
+                resolve(value);
+            },
+            () => {
+                clearTimeout(timer);
+                resolve(fallback);
+            }
+        );
+    });
+}
+
 const query = `
     query {
         topAiring: Page(page: 1, perPage: 50) {
@@ -24,6 +63,7 @@ const query = `
                 type: ANIME
                 sort: POPULARITY_DESC
                 status: RELEASING
+                isAdult: false
             ) {
                 id
                 idMal
@@ -40,6 +80,11 @@ const query = `
                 format
                 averageScore
                 genres
+                studios {
+                    nodes {
+                        name
+                    }
+                }
                 coverImage {
                     extraLarge
                     large
@@ -59,6 +104,7 @@ const query = `
             media(
                 type: ANIME
                 sort: POPULARITY_DESC
+                isAdult: false
             ) {
                 id
                 idMal
@@ -75,6 +121,11 @@ const query = `
                 format
                 averageScore
                 genres
+                studios {
+                    nodes {
+                        name
+                    }
+                }
                 coverImage {
                     large
                 }
@@ -93,6 +144,7 @@ const query = `
             media(
                 type: ANIME
                 sort: FAVOURITES_DESC
+                isAdult: false
             ) {
                 id
                 idMal
@@ -109,6 +161,11 @@ const query = `
                 format
                 averageScore
                 genres
+                studios {
+                    nodes {
+                        name
+                    }
+                }
                 coverImage {
                     large
                 }
@@ -128,6 +185,7 @@ const query = `
                 type: ANIME
                 sort: START_DATE_DESC
                 status_in: [RELEASING, FINISHED, CANCELLED]
+                isAdult: false
             ) {
                 id
                 idMal
@@ -144,6 +202,11 @@ const query = `
                 format
                 averageScore
                 genres
+                studios {
+                    nodes {
+                        name
+                    }
+                }
                 coverImage {
                     large
                 }
@@ -163,6 +226,7 @@ const query = `
                 type: ANIME
                 sort: POPULARITY_DESC
                 status: NOT_YET_RELEASED
+                isAdult: false
             ) {
                 id
                 idMal
@@ -179,6 +243,11 @@ const query = `
                 format
                 averageScore
                 genres
+                studios {
+                    nodes {
+                        name
+                    }
+                }
                 coverImage {
                     large
                 }
@@ -198,6 +267,7 @@ const query = `
                 type: ANIME
                 sort: END_DATE_DESC
                 status: FINISHED
+                isAdult: false
             ) {
                 id
                 idMal
@@ -214,6 +284,11 @@ const query = `
                 format
                 averageScore
                 genres
+                studios {
+                    nodes {
+                        name
+                    }
+                }
                 coverImage {
                     large
                 }
@@ -252,6 +327,12 @@ const query = `
                     format
                     averageScore
                     genres
+                    isAdult
+                    studios {
+                        nodes {
+                            name
+                        }
+                    }
                     coverImage {
                         large
                     }
@@ -358,6 +439,12 @@ export async function GET() {
             } => {
                 if (!schedule.media) return false;
 
+                // `airingSchedules` has no `isAdult` filter argument (unlike
+                // the `media(...)` rows above), so this is filtered here
+                // instead — still zero extra requests, just discarding rows
+                // already returned by the one existing query.
+                if (schedule.media.isAdult) return false;
+
                 const id = String(schedule.media.id);
 
                 if (seenLatest.has(id)) return false;
@@ -393,9 +480,10 @@ export async function GET() {
         const heroAnime = await Promise.all(
             mappedTopAiring.slice(0, HERO_COUNT).map(async (anime) => {
                 try {
-                    const artwork = await getTmdbArtwork(
-                        anime.title,
-                        anime.year
+                    const artwork = await withTimeout(
+                        getTmdbArtwork(anime.title, anime.year),
+                        HERO_ARTWORK_TIMEOUT_MS,
+                        null
                     );
 
                     if (!artwork) {

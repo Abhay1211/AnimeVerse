@@ -38,6 +38,25 @@ export type Anime = {
 
     studios: string[];
 
+    /**
+     * Same underlying AniList `studios` connection as `studios`, split by
+     * its edge-level `isMain` flag — only populated by the anime-detail
+     * route (list/browse/search queries don't request the edges shape, so
+     * this stays `[]` there). `studios` above is left untouched (still every
+     * company AniList lists, main or not) so nothing that already reads it
+     * (AnimeCard, AnimeRow, the hover preview) is affected.
+     */
+    mainStudios: string[];
+    producers: string[];
+
+    synonyms: string[];
+    source: string | null;
+    countryOfOrigin: string | null;
+    isAdult: boolean;
+
+    characters: AnimeCharacter[];
+    staff: AnimeStaffMember[];
+
     nextAiringEpisode: {
         episode: number;
         airingAt: number;
@@ -103,6 +122,28 @@ export type AnimeRecommendation = {
     type: string | null;
 };
 
+export type AnimeCharacter = {
+    id: string;
+    name: string;
+    image: string | null;
+    /** AniList `MediaCharacter.role`: MAIN / SUPPORTING / BACKGROUND. */
+    role: string;
+    voiceActor: {
+        id: string;
+        name: string;
+        image: string | null;
+        /** e.g. "Japanese" — omitted when AniList doesn't report one. */
+        language: string | null;
+    } | null;
+};
+
+export type AnimeStaffMember = {
+    id: string;
+    name: string;
+    image: string | null;
+    role: string;
+};
+
 export type AnimeRelatedMedia = {
     id: string;
     title: string;
@@ -156,6 +197,11 @@ export type AniListAnime = {
 
     duration: number | null;
 
+    synonyms?: string[];
+    source?: string | null;
+    countryOfOrigin?: string | null;
+    isAdult?: boolean | null;
+
     coverImage: {
         large: string;
         extraLarge?: string | null;
@@ -171,6 +217,50 @@ export type AniListAnime = {
     studios: {
         nodes: {
             name: string;
+        }[];
+    };
+
+    /**
+     * Same `studios` connection, requested a second time (aliased) with its
+     * edge-level `isMain` flag — only present on the anime-detail route's
+     * query. `studios` above stays the plain `nodes` shape every other route
+     * already requests, untouched.
+     */
+    studioCredits?: {
+        edges: {
+            isMain: boolean;
+            node: { name: string };
+        }[];
+    };
+
+    characters?: {
+        edges: {
+            role: string;
+
+            node: {
+                id: number;
+                name: { full: string | null };
+                image: { large: string | null; medium: string | null };
+            };
+
+            voiceActors: {
+                id: number;
+                name: { full: string | null };
+                image: { large: string | null; medium: string | null };
+                languageV2: string | null;
+            }[];
+        }[];
+    };
+
+    staff?: {
+        edges: {
+            role: string | null;
+
+            node: {
+                id: number;
+                name: { full: string | null };
+                image: { large: string | null; medium: string | null };
+            };
         }[];
     };
 
@@ -330,6 +420,63 @@ export function mapAniListAnime(anime: AniListAnime): Anime {
             anime.studios?.nodes.map(
                 (studio) => studio.name
             ) ?? [],
+
+        mainStudios:
+            anime.studioCredits?.edges
+                .filter((edge) => edge.isMain)
+                .map((edge) => edge.node.name) ?? [],
+
+        producers:
+            anime.studioCredits?.edges
+                .filter((edge) => !edge.isMain)
+                .map((edge) => edge.node.name) ?? [],
+
+        synonyms: anime.synonyms ?? [],
+
+        source: anime.source ?? null,
+
+        countryOfOrigin: anime.countryOfOrigin ?? null,
+
+        isAdult: anime.isAdult ?? false,
+
+        characters:
+            anime.characters?.edges.map((edge) => {
+                const voiceActor = edge.voiceActors?.[0];
+
+                return {
+                    id: String(edge.node.id),
+                    name: edge.node.name.full || "Unknown",
+                    image:
+                        edge.node.image.large ||
+                        edge.node.image.medium ||
+                        null,
+                    role: edge.role,
+                    voiceActor: voiceActor
+                        ? {
+                              id: String(voiceActor.id),
+                              name: voiceActor.name.full || "Unknown",
+                              image:
+                                  voiceActor.image.large ||
+                                  voiceActor.image.medium ||
+                                  null,
+                              language: voiceActor.languageV2 ?? null,
+                          }
+                        : null,
+                };
+            }) ?? [],
+
+        staff:
+            anime.staff?.edges
+                .filter((edge) => edge.node.name.full)
+                .map((edge) => ({
+                    id: String(edge.node.id),
+                    name: edge.node.name.full as string,
+                    image:
+                        edge.node.image.large ||
+                        edge.node.image.medium ||
+                        null,
+                    role: edge.role || "",
+                })) ?? [],
 
         recommendations:
             anime.recommendations?.nodes

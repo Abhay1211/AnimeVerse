@@ -37,6 +37,7 @@ const countQuery = `
         $statusIn: [MediaStatus]
         $season: MediaSeason
         $seasonYear: Int
+        $isAdult: Boolean
     ) {
         ${Array.from(
             { length: COUNT_PROBE_PAGES },
@@ -51,6 +52,7 @@ const countQuery = `
                 status_in: $statusIn
                 season: $season
                 seasonYear: $seasonYear
+                isAdult: $isAdult
                 sort: POPULARITY_DESC
             ) {
                 id
@@ -108,6 +110,7 @@ const query = `
         $statusIn: [MediaStatus]
         $season: MediaSeason
         $seasonYear: Int
+        $isAdult: Boolean
         $sort: [MediaSort] = [POPULARITY_DESC]
     ) {
         Page(
@@ -130,6 +133,7 @@ const query = `
                 status_in: $statusIn
                 season: $season
                 seasonYear: $seasonYear
+                isAdult: $isAdult
                 sort: $sort
             ) {
                 id
@@ -222,6 +226,14 @@ export async function GET(request: Request) {
             .map((value) => value.trim())
             .filter(Boolean);
 
+        // Dedicated 18+ filter (`?adult=true`) — the ONLY way to reach
+        // AniList's `isAdult: true` media. Deliberately explicit rather than
+        // omitted-by-default: AniList's own API does not exclude adult
+        // media on its own when this argument is left out, so every other
+        // Browse/genre request must pass `isAdult: false` itself to keep
+        // the normal catalog adult-free.
+        const isAdult = searchParams.get("adult") === "true";
+
         const format = searchParams.get("format")?.trim();
         const season = searchParams.get("season")?.trim();
 
@@ -272,6 +284,11 @@ export async function GET(request: Request) {
         const variables: Record<string, unknown> = {
             page,
             perPage,
+            // Always explicit (never conditionally omitted like the filters
+            // below) — this is the catalog's actual adult-content gate, not
+            // just an optional filter, so it must never silently fall back
+            // to AniList's own (adult-inclusive) default.
+            isAdult,
         };
 
         if (search) {

@@ -25,6 +25,7 @@ const query = (
             media(
                 type: ANIME
                 sort: ${sort}
+                isAdult: false
                 ${status ? `status: ${status}` : ""}
                 ${excludeUpcoming ? "status_not: NOT_YET_RELEASED" : ""}
             ) {

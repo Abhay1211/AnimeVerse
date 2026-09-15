@@ -73,6 +73,14 @@ export default function AnimeCard({
     // Mirrors `cardRef` into state — refs can't be read during render, but
     // the preview needs the live element to decide whether/what to render.
     const [cardElement, setCardElement] = useState<HTMLElement | null>(null);
+    // Captured from the real onMouseEnter event (same reasoning as
+    // `cardElement` above — refs can't be read during render) so the
+    // cursor-following preview (AnimeCardHoverPreview) can seed its position
+    // from exactly where the pointer actually entered, instead of a
+    // default/origin position that would otherwise jump into place on the
+    // first frame. Set alongside `previewOpen` in the same handler, so both
+    // land in the same batched rerender — no extra render cost.
+    const [initialPointer, setInitialPointer] = useState({ x: 0, y: 0 });
 
     const setCardRef = useCallback((node: HTMLElement | null) => {
         cardRef.current = node;
@@ -108,7 +116,7 @@ export default function AnimeCard({
         router.push(`/anime/${id}`);
     };
 
-    const handlePointerEnter = () => {
+    const handlePointerEnter = (event: React.MouseEvent<HTMLElement>) => {
         if (!canPreview()) return;
 
         if (closeTimer.current) {
@@ -117,6 +125,8 @@ export default function AnimeCard({
         }
 
         if (previewOpen || !cardRef.current) return;
+
+        setInitialPointer({ x: event.clientX, y: event.clientY });
 
         // Instant — the preview's own content (poster/title/etc.) renders
         // immediately; only the trailer itself has an internal loading state.
@@ -163,7 +173,12 @@ export default function AnimeCard({
                 <span className="anime-card-frame-corner bottom-right">+</span>
 
                 <div className="anime-card-image">
-                    <img src={image} alt={title} />
+                    {/* Every row renders up to 20 of these at once, most
+                        below the fold — native lazy-loading (already the
+                        established pattern for images on this page, see
+                        AnimeHero's carousel) defers the ones not yet in view
+                        instead of competing with the page's initial requests. */}
+                    <img src={image} alt={title} loading="lazy" decoding="async" />
 
                     {rating && (
                         <span className="anime-card-badge anime-card-score">
@@ -233,7 +248,7 @@ export default function AnimeCard({
                         trailerId,
                         idMal,
                     }}
-                    anchorElement={cardElement}
+                    initialPointer={initialPointer}
                     reducedMotion={
                         typeof window !== "undefined" &&
                         Boolean(
