@@ -24,6 +24,7 @@ import {
     recordWatchProgress,
     type WatchProgressInput,
 } from "../../../lib/watchProgress";
+import { recordRecentlyViewed } from "../../../lib/recentlyViewed";
 import { useAuthUser } from "../../../lib/useAuthUser";
 
 type AudioType = "sub" | "dub";
@@ -627,6 +628,13 @@ export default function WatchPage() {
 
         let cancelled = false;
 
+        // Record anime in Recently Viewed
+        recordRecentlyViewed({
+            animeId: anime.id,
+            title: anime.title,
+            poster: anime.poster ?? "",
+        });
+
         getWatchProgress(user.uid, anime.id)
             .then((progress) => {
                 if (cancelled) return;
@@ -638,13 +646,14 @@ export default function WatchPage() {
                 const savedDuration = progress?.duration;
                 const validPosition =
                     sameEpisode &&
+                    !progress?.completed &&
                     savedPosition !== null &&
                     savedPosition !== undefined &&
                     Number.isFinite(savedPosition) &&
                     savedPosition >= 0 &&
                     (!savedDuration ||
                         (savedPosition < savedDuration &&
-                            savedDuration - savedPosition > 10));
+                            savedDuration - savedPosition > 15));
 
                 setResumeState({
                     key: resumeIdentity,
@@ -675,18 +684,46 @@ export default function WatchPage() {
     const resumeTime =
         resumeState.key === resumeIdentity ? resumeState.position : null;
 
+    const [isPlayingSession, setIsPlayingSession] = useState(false);
+
     const handlePlaybackReady = useCallback(
-        (duration: number) => queueProgress(0, duration),
-        [queueProgress]
+        (duration: number) => {
+            setIsPlayingSession(true);
+            const currentPosition =
+                latestProgressRef.current?.currentTime ?? resumeTime ?? 0;
+            queueProgress(currentPosition, duration > 0 ? duration : 1440);
+        },
+        [queueProgress, resumeTime]
     );
     const handlePlaybackTimeUpdate = useCallback(
-        (currentTime: number, duration: number) => queueProgress(currentTime, duration),
+        (currentTime: number, duration: number) => {
+            setIsPlayingSession(true);
+            queueProgress(currentTime, duration);
+        },
         [queueProgress]
     );
     const handlePlaybackPause = useCallback(
-        (currentTime: number, duration: number) => saveProgressNow(currentTime, duration),
+        (currentTime: number, duration: number) => {
+            setIsPlayingSession(false);
+            saveProgressNow(currentTime, duration);
+        },
         [saveProgressNow]
     );
+
+    // Heartbeat ticker: keeps progress alive while video is playing even for cross-origin embeds
+    useEffect(() => {
+        if (!isPlayingSession || !progressContext) return;
+
+        const interval = setInterval(() => {
+            if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+            const snapshot = latestProgressRef.current;
+            if (snapshot) {
+                queueProgress(snapshot.currentTime + 10, snapshot.duration);
+            }
+        }, 10_000);
+
+        return () => clearInterval(interval);
+    }, [isPlayingSession, progressContext, queueProgress]);
 
     // The player started but the iframe never actually came up (see
     // VideoPlayer's `onSourceUnavailable` — its native load failed, a

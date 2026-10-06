@@ -1,464 +1,638 @@
 "use client";
 
 import {
-    ArrowRight, Bookmark, Clock3, Crown, Heart,
-    LayoutDashboard, LogOut, PlayCircle, Settings, UserRound, X,
+    AlertCircle,
+    Camera,
+    CheckCircle2,
+    Clock,
+    Image as ImageIcon,
+    Info,
+    LogOut,
+    RefreshCw,
+    Shield,
+    Sparkles,
+    Trash2,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { changePassword, signOutUser, updateDisplayName } from "../auth/authActions";
-import AnimeNavbar from "../components/AnimeNavbar";
+import { signOutUser } from "../auth/authActions";
 import ConfirmModal from "../components/ConfirmModal";
-import { PROVIDERS } from "../components/ProviderModal";
-import { useHomeAnime } from "../components/useHomeAnime";
-import { fetchFavorites, type FavoriteAnimeItem } from "../lib/favorites";
-import { fetchSavedAnime, type SavedAnimeItem } from "../lib/saved";
-import { fetchWatchProgress, removeWatchProgress, type WatchProgressItem } from "../lib/watchProgress";
-import { fetchRecentlyViewed, type RecentlyViewedItem } from "../lib/recentlyViewed";
+import { initialsFor } from "../lib/initials";
+import {
+    exchangeAniListCode,
+    saveAniListConnection,
+} from "../lib/anilistAuth";
+import {
+    fetchUserProfileData,
+    removeProfileBanner,
+    uploadProfileAvatar,
+    uploadProfileBanner,
+    validateImageFile,
+    type UserProfileData,
+} from "../lib/profileStorage";
+import { fetchSavedAnime } from "../lib/saved";
 import { useAuthUser } from "../lib/useAuthUser";
+import { fetchWatchProgress } from "../lib/watchProgress";
 
-type DashboardData = {
-    watchProgress: WatchProgressItem[];
-    saved: SavedAnimeItem[];
-    favorites: FavoriteAnimeItem[];
-    recentlyViewed: RecentlyViewedItem[];
-};
+function ProfileContent() {
+    const { user } = useAuthUser();
+    const router = useRouter();
+    const searchParams = useSearchParams();
 
-const EMPTY_DATA: DashboardData = { watchProgress: [], saved: [], favorites: [], recentlyViewed: [] };
+    // Profile metadata
+    const [profileDoc, setProfileDoc] = useState<UserProfileData | null>(null);
+    const [savedCount, setSavedCount] = useState<number | null>(null);
+    const [inProgressCount, setInProgressCount] = useState<number | null>(null);
+    const [dataLoading, setDataLoading] = useState(true);
 
-// In-page dashboard sections. The sidebar scrolls between these on /profile
-// rather than routing away to /library, /recently-viewed, etc.
-const SECTIONS = [
-    { id: "overview", label: "OVERVIEW", icon: LayoutDashboard },
-    { id: "my-list", label: "MY LIST", icon: Bookmark },
-    { id: "continue-watching", label: "CONTINUE WATCHING", icon: PlayCircle },
-    { id: "recent-activity", label: "RECENT ACTIVITY", icon: Clock3 },
-    { id: "account", label: "ACCOUNT", icon: UserRound },
-    { id: "settings", label: "SETTINGS", icon: Settings },
-] as const;
-// Index of the first "account" group item — a divider is drawn before it.
-const ACCOUNT_GROUP_START = SECTIONS.findIndex((section) => section.id === "account");
+    // Avatar upload
+    const avatarInputRef = useRef<HTMLInputElement>(null);
+    const [uploadingAvatar, setUploadingAvatar] = useState(false);
+    const [avatarError, setAvatarError] = useState<string | null>(null);
+    const [avatarSuccess, setAvatarSuccess] = useState(false);
 
-const MAX_NAME_LENGTH = 40;
-const MIN_PASSWORD_LENGTH = 6;
+    // Banner upload
+    const bannerInputRef = useRef<HTMLInputElement>(null);
+    const [uploadingBanner, setUploadingBanner] = useState(false);
+    const [bannerError, setBannerError] = useState<string | null>(null);
+    const [bannerSuccess, setBannerSuccess] = useState(false);
+    const [confirmRemoveBanner, setConfirmRemoveBanner] = useState(false);
 
-function initialsFor(name: string): string {
-    return name.split(/\s+/).filter(Boolean).slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() || "").join("") || "AV";
-}
+    // AniList OAuth exchange status
+    const [exchangingAniList, setExchangingAniList] = useState(false);
 
-function relativeTime(timestamp: number | null): string {
-    if (!timestamp) return "RECENTLY";
-    const minutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60000);
-    if (minutes < 1) return "JUST NOW";
-    if (minutes < 60) return `${minutes}M AGO`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}H AGO`;
-    const days = Math.floor(hours / 24);
-    return days === 1 ? "YESTERDAY" : `${days}D AGO`;
-}
+    // Sign out modal
+    const [confirmSignOut, setConfirmSignOut] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
 
-// Smooth-scroll to an in-page dashboard section (respects reduced motion) and
-// sync the hash. Client-only; called from click handlers. The Intersection
-// observer below updates the active sidebar item as the scroll lands.
-function smoothScrollToSection(id: string): void {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    window.history.replaceState(null, "", `#${id}`);
-}
+    const displayName = user?.displayName?.trim() || "AnimeVerse User";
+    const email = user?.email?.trim() || profileDoc?.email?.trim() || "No email on file";
+    const initials = useMemo(() => initialsFor(displayName), [displayName]);
+    const photoURL = user?.photoURL || profileDoc?.photoURL || null;
+    const bannerURL = profileDoc?.bannerURL || null;
 
-function SectionHeading({ icon: Icon, title, targetId, href }: {
-    icon: typeof Bookmark;
-    title: string;
-    /** In-page section to scroll to (preferred — keeps the user on /profile). */
-    targetId?: string;
-    /** Fallback external destination when there is no in-page section. */
-    href?: string;
-}) {
+    const joinDate = useMemo(() => {
+        const created = user?.metadata.creationTime;
+        if (!created) return null;
+        const d = new Date(created);
+        return Number.isNaN(d.getTime())
+            ? null
+            : d.toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "short",
+              });
+    }, [user]);
+
+    const signInProvider = useMemo(() => {
+        if (!user) return "Email";
+        const providers = user.providerData.map((p) =>
+            p.providerId === "password" ? "Email / Password" : p.providerId
+        );
+        return providers.join(", ") || "Email";
+    }, [user]);
+
+    // Load user metadata and profile document
+    const loadProfileData = useCallback(async (uid: string) => {
+        try {
+            const [docData, savedList, progressList] = await Promise.all([
+                fetchUserProfileData(uid),
+                fetchSavedAnime(uid),
+                fetchWatchProgress(uid),
+            ]);
+            setProfileDoc(docData);
+            setSavedCount(savedList.length);
+            setInProgressCount(progressList.length);
+        } catch {
+            // Keep existing state on error
+        } finally {
+            setDataLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+
+        Promise.resolve().then(async () => {
+            if (cancelled) return;
+            await loadProfileData(user.uid);
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user, loadProfileData]);
+
+    // Handle incoming AniList OAuth callback if query parameter ?code=... or ?anilist_code=... is present
+    // Retains the registered redirect URI (window.location.origin + "/profile") and forwards to /profile/anilist
+    const oauthCode = searchParams.get("code") || searchParams.get("anilist_code");
+    const processedCodeRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!oauthCode || !user || processedCodeRef.current === oauthCode) return;
+        processedCodeRef.current = oauthCode;
+
+        const redirectUri = window.location.origin + window.location.pathname;
+
+        // Clean URL query params to prevent duplicate requests
+        if (typeof window !== "undefined") {
+            window.history.replaceState(null, "", window.location.pathname);
+        }
+
+        setExchangingAniList(true);
+
+        (async () => {
+            try {
+                // 1. Exchange authorization code with AniList
+                const connection = await exchangeAniListCode(oauthCode, redirectUri);
+
+                // 2. Persist connection to Firestore users/{uid}.anilist
+                await saveAniListConnection(user.uid, connection);
+
+                // 3. Seamlessly navigate to dedicated AniList section
+                router.replace("/profile/anilist?connected=1");
+            } catch (err) {
+                const message =
+                    err instanceof Error ? err.message : "Failed to connect AniList account.";
+                router.replace(`/profile/anilist?error=${encodeURIComponent(message)}`);
+            } finally {
+                setExchangingAniList(false);
+            }
+        })();
+    }, [oauthCode, user, router]);
+
+    // Handle Avatar Upload
+    const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !user) return;
+
+        const validation = validateImageFile(file);
+        if (!validation.ok) {
+            setAvatarError(validation.error || "Invalid image.");
+            return;
+        }
+
+        setUploadingAvatar(true);
+        setAvatarError(null);
+        setAvatarSuccess(false);
+
+        try {
+            const downloadUrl = await uploadProfileAvatar(user.uid, file);
+            setProfileDoc((curr) => ({ ...curr, photoURL: downloadUrl }));
+            setAvatarSuccess(true);
+            setTimeout(() => setAvatarSuccess(false), 3000);
+        } catch (err) {
+            setAvatarError(
+                err instanceof Error ? err.message : "Failed to upload avatar."
+            );
+        } finally {
+            setUploadingAvatar(false);
+            if (avatarInputRef.current) avatarInputRef.current.value = "";
+        }
+    };
+
+    // Handle Banner Upload
+    const handleBannerSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !user) return;
+
+        const validation = validateImageFile(file);
+        if (!validation.ok) {
+            setBannerError(validation.error || "Invalid image.");
+            return;
+        }
+
+        setUploadingBanner(true);
+        setBannerError(null);
+        setBannerSuccess(false);
+
+        try {
+            const downloadUrl = await uploadProfileBanner(user.uid, file);
+            setProfileDoc((curr) => ({ ...curr, bannerURL: downloadUrl }));
+            setBannerSuccess(true);
+            setTimeout(() => setBannerSuccess(false), 3000);
+        } catch (err) {
+            setBannerError(
+                err instanceof Error ? err.message : "Failed to upload banner."
+            );
+        } finally {
+            setUploadingBanner(false);
+            if (bannerInputRef.current) bannerInputRef.current.value = "";
+        }
+    };
+
+    const handleRemoveBanner = async () => {
+        if (!user) return;
+        try {
+            await removeProfileBanner(user.uid);
+            setProfileDoc((curr) => ({ ...curr, bannerURL: "" }));
+            setConfirmRemoveBanner(false);
+            setBannerSuccess(true);
+            setTimeout(() => setBannerSuccess(false), 3000);
+        } catch (err) {
+            setBannerError(
+                err instanceof Error ? err.message : "Failed to remove banner. Please try again."
+            );
+            setConfirmRemoveBanner(false);
+        }
+    };
+
+    const handleSignOut = async () => {
+        if (signingOut) return;
+        setSigningOut(true);
+        const res = await signOutUser();
+        if (res.status === "ok") {
+            router.replace("/auth");
+            return;
+        }
+        setSigningOut(false);
+    };
+
     return (
-        <div className="profile-section-heading">
-            <h2><Icon size={17} aria-hidden="true" />{title}</h2>
-            {targetId ? (
-                <button type="button" className="profile-view-all" onClick={() => smoothScrollToSection(targetId)}>
-                    VIEW ALL <ArrowRight size={14} />
-                </button>
-            ) : href ? (
-                <Link href={href} className="profile-view-all">VIEW ALL <ArrowRight size={14} /></Link>
-            ) : null}
+        <div className="space-y-6">
+            {/* Cinematic Profile Banner Layer */}
+            <div className="relative w-full h-44 sm:h-56 md:h-64 rounded-2xl overflow-hidden border border-white/10 bg-neutral-950 shadow-2xl">
+                {bannerURL ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        src={bannerURL}
+                        alt="Profile Banner"
+                        className="w-full h-full object-cover transition duration-700"
+                    />
+                ) : (
+                    <div className="w-full h-full bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900">
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/25 via-neutral-950/60 to-black/90" />
+                        <div className="absolute inset-0 flex items-center justify-center opacity-10">
+                            <ImageIcon size={100} className="text-white" />
+                        </div>
+                    </div>
+                )}
+
+                {/* Subtle gradient overlays so text and cards blend seamlessly */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/40 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#050505]/60 via-transparent to-[#050505]/60" />
+
+                {/* Banner quick indicator */}
+                <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => bannerInputRef.current?.click()}
+                        disabled={uploadingBanner}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 bg-black/60 text-white/80 hover:text-white hover:bg-black/85 backdrop-blur-md font-mono text-xs transition cursor-pointer"
+                        title="Upload a custom profile banner"
+                    >
+                        <Camera size={13} />
+                        <span>{bannerURL ? "Edit Banner" : "Add Banner"}</span>
+                    </button>
+                    {bannerURL && (
+                        <button
+                            type="button"
+                            onClick={() => setConfirmRemoveBanner(true)}
+                            className="flex items-center justify-center h-8 w-8 rounded-lg border border-red-500/30 bg-black/60 text-red-400 hover:text-red-300 hover:bg-red-500/20 backdrop-blur-md transition cursor-pointer"
+                            title="Remove banner"
+                            aria-label="Remove banner"
+                        >
+                            <Trash2 size={13} />
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {/* Hidden file inputs */}
+            <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleAvatarSelect}
+            />
+            <input
+                ref={bannerInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleBannerSelect}
+            />
+
+            {/* AniList OAuth Exchanging banner */}
+            {exchangingAniList && (
+                <div className="flex items-center gap-3 p-4 rounded-xl border border-[#02A9FF]/30 bg-[#02A9FF]/10 text-[#02A9FF] font-mono text-xs">
+                    <RefreshCw size={16} className="animate-spin shrink-0" />
+                    <span>Connecting AniList account and redirecting to AniList section…</span>
+                </div>
+            )}
+
+            {/* Main Profile Grid: LEFT PROFILE CARD + RIGHT CUSTOMIZATION PANEL */}
+            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] gap-6 items-start">
+                {/* ========================================================
+                    LEFT: COMPACT PROFILE CARD
+                    ======================================================== */}
+                <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 shadow-xl space-y-6">
+                    {/* Centered Avatar */}
+                    <div className="flex flex-col items-center text-center">
+                        <div className="relative group">
+                            <div className="h-28 w-28 rounded-full border-2 border-white/20 bg-neutral-900 overflow-hidden shadow-2xl flex items-center justify-center">
+                                {photoURL ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={photoURL}
+                                        alt={displayName}
+                                        className="h-full w-full object-cover"
+                                    />
+                                ) : (
+                                    <span className="font-mono text-2xl font-bold text-white tracking-widest">
+                                        {initials}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Camera overlay hover button */}
+                            <button
+                                type="button"
+                                onClick={() => avatarInputRef.current?.click()}
+                                disabled={uploadingAvatar}
+                                className="absolute inset-0 rounded-full bg-black/60 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer backdrop-blur-[2px]"
+                                title="Change profile picture"
+                                aria-label="Change profile picture"
+                            >
+                                <Camera size={20} className="mb-0.5" />
+                                <span className="font-mono text-[9px] uppercase font-bold tracking-wider">
+                                    Change
+                                </span>
+                            </button>
+
+                            {/* Upload spinner */}
+                            {uploadingAvatar && (
+                                <div className="absolute inset-0 rounded-full bg-black/75 flex items-center justify-center">
+                                    <RefreshCw
+                                        size={22}
+                                        className="animate-spin text-white/80"
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Name and Handle */}
+                        <div className="mt-4 space-y-1">
+                            <h2 className="font-mono text-lg font-bold text-white tracking-tight">
+                                {displayName}
+                            </h2>
+                            <p className="font-mono text-xs text-white/45 truncate max-w-[240px]">
+                                {email}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="h-px bg-white/10" />
+
+                    {/* Metadata items */}
+                    <div className="space-y-3 font-mono text-xs">
+                        {joinDate && (
+                            <div className="flex items-center justify-between py-1">
+                                <span className="text-white/40 flex items-center gap-1.5">
+                                    <Clock size={13} />
+                                    <span>Joined</span>
+                                </span>
+                                <span className="font-medium text-white/85">
+                                    {joinDate}
+                                </span>
+                            </div>
+                        )}
+
+                        <div className="flex items-center justify-between py-1">
+                            <span className="text-white/40">Watch List</span>
+                            <span className="font-medium text-white/85">
+                                {dataLoading
+                                    ? "…"
+                                    : savedCount != null
+                                      ? `${savedCount} titles`
+                                      : "0 titles"}
+                            </span>
+                        </div>
+
+                        <div className="flex items-center justify-between py-1">
+                            <span className="text-white/40">In Progress</span>
+                            <span className="font-medium text-white/85">
+                                {dataLoading
+                                    ? "…"
+                                    : inProgressCount != null
+                                      ? `${inProgressCount} shows`
+                                      : "0 shows"}
+                            </span>
+                        </div>
+
+                        <div className="flex items-center justify-between py-1">
+                            <span className="text-white/40 flex items-center gap-1.5">
+                                <Shield size={13} />
+                                <span>Auth Provider</span>
+                            </span>
+                            <span className="font-medium text-white/85">
+                                {signInProvider}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="h-px bg-white/10" />
+
+                    {/* Logout Button */}
+                    <button
+                        type="button"
+                        onClick={() => setConfirmSignOut(true)}
+                        className="w-full py-2.5 px-4 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 hover:text-red-300 hover:bg-red-500/20 hover:border-red-500/40 font-mono text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <LogOut size={14} />
+                        <span>LOG OUT</span>
+                    </button>
+                </div>
+
+                {/* ========================================================
+                    RIGHT: PROFILE CUSTOMIZATION PANEL
+                    ======================================================== */}
+                <div className="space-y-6">
+                    {/* General Profile Customization Card */}
+                    <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 sm:p-7 shadow-xl space-y-6">
+                        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                            <div>
+                                <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
+                                    Profile Customization
+                                </h3>
+                                <p className="font-mono text-xs text-white/45 mt-0.5">
+                                    Customize your avatar and profile banner images.
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Avatar & Banner upload feedback */}
+                        {avatarError && (
+                            <div className="flex items-center gap-2 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 font-mono text-xs">
+                                <AlertCircle size={15} />
+                                <span>{avatarError}</span>
+                            </div>
+                        )}
+                        {avatarSuccess && (
+                            <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-mono text-xs">
+                                <CheckCircle2 size={15} />
+                                <span>Profile picture updated successfully.</span>
+                            </div>
+                        )}
+                        {bannerError && (
+                            <div className="flex items-center gap-2 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 font-mono text-xs">
+                                <AlertCircle size={15} />
+                                <span>{bannerError}</span>
+                            </div>
+                        )}
+                        {bannerSuccess && (
+                            <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-mono text-xs">
+                                <CheckCircle2 size={15} />
+                                <span>Profile banner updated successfully.</span>
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {/* Avatar control card */}
+                            <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-12 w-12 rounded-full border border-white/20 bg-neutral-900 overflow-hidden flex items-center justify-center shrink-0">
+                                        {photoURL ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={photoURL}
+                                                alt=""
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <span className="font-mono text-xs font-bold text-white">
+                                                {initials}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <strong className="block font-mono text-xs text-white">
+                                            Avatar
+                                        </strong>
+                                        <span className="font-mono text-[11px] text-white/40">
+                                            JPG, PNG, WebP (Max 5MB)
+                                        </span>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => avatarInputRef.current?.click()}
+                                    disabled={uploadingAvatar}
+                                    className="px-3.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-semibold hover:bg-white/20 transition cursor-pointer"
+                                >
+                                    {uploadingAvatar ? "Uploading…" : "Upload"}
+                                </button>
+                            </div>
+
+                            {/* Banner control card */}
+                            <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="h-12 w-20 rounded-lg border border-white/20 bg-neutral-900 overflow-hidden shrink-0 flex items-center justify-center">
+                                        {bannerURL ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={bannerURL}
+                                                alt=""
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <ImageIcon size={18} className="text-white/30" />
+                                        )}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <strong className="block font-mono text-xs text-white">
+                                            Header Banner
+                                        </strong>
+                                        <span className="font-mono text-[11px] text-white/40 truncate block">
+                                            {bannerURL ? "Custom banner set" : "Default cinematic art"}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => bannerInputRef.current?.click()}
+                                        disabled={uploadingBanner}
+                                        className="px-3.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-semibold hover:bg-white/20 transition cursor-pointer"
+                                    >
+                                        {uploadingBanner ? "Uploading…" : "Change"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Image Guidelines / Recommendations Card */}
+                    <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 sm:p-7 shadow-xl space-y-4">
+                        <div className="flex items-center gap-2 text-white/80">
+                            <Sparkles size={16} className="text-purple-400" />
+                            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+                                Recommended Specifications
+                            </h4>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs text-white/60">
+                            <div className="p-3.5 rounded-xl border border-white/5 bg-white/[0.02] space-y-1">
+                                <span className="text-white font-semibold flex items-center gap-1.5">
+                                    <Info size={13} className="text-white/40" />
+                                    Avatar
+                                </span>
+                                <p className="text-[11px] text-white/45 leading-relaxed">
+                                    Square 1:1 ratio, recommended 400×400px or higher. PNG, JPG, or WebP. Max 5MB.
+                                </p>
+                            </div>
+                            <div className="p-3.5 rounded-xl border border-white/5 bg-white/[0.02] space-y-1">
+                                <span className="text-white font-semibold flex items-center gap-1.5">
+                                    <Info size={13} className="text-white/40" />
+                                    Header Banner
+                                </span>
+                                <p className="text-[11px] text-white/45 leading-relaxed">
+                                    Widescreen landscape, recommended 1920×450px or 16:9 ratio. High-resolution art recommended.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Remove Banner Modal */}
+            <ConfirmModal
+                open={confirmRemoveBanner}
+                tone="danger"
+                title="Remove Custom Banner?"
+                description="Your custom profile banner will be removed and reset to the default AnimeVerse background."
+                confirmLabel="Remove Banner"
+                busyLabel="Removing…"
+                onConfirm={handleRemoveBanner}
+                onClose={() => setConfirmRemoveBanner(false)}
+            />
+
+            {/* Sign Out Modal */}
+            <ConfirmModal
+                open={confirmSignOut}
+                tone="danger"
+                title="Sign Out of AnimeVerse?"
+                description="Are you sure you want to sign out of your account on this device?"
+                confirmLabel="Sign Out"
+                busyLabel="Signing Out…"
+                onConfirm={handleSignOut}
+                onClose={() => setConfirmSignOut(false)}
+            />
         </div>
     );
 }
 
-function LibraryRow({ item, addedAt }: {
-    item: SavedAnimeItem | FavoriteAnimeItem;
-    addedAt: number | null;
-}) {
-    return (
-        <Link href={`/anime/${encodeURIComponent(item.animeId)}`} className="profile-library-row">
-            {item.poster
-                ? <img src={item.poster} alt="" loading="lazy" decoding="async" className="profile-library-poster" />
-                : <div className="profile-library-poster profile-library-poster-empty" />}
-            <span className="profile-library-copy">
-                <strong>{item.title}</strong>
-                <small>ADDED {relativeTime(addedAt)}</small>
-            </span>
-            <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-    );
-}
-
-function EmptyPanel({ children }: { children: ReactNode }) {
-    return <p className="profile-panel-empty">{children}</p>;
-}
-
 export default function ProfilePage() {
-    const router = useRouter();
-    const { user, loading: authLoading } = useAuthUser();
-    const [loggingOut, setLoggingOut] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [data, setData] = useState<DashboardData>(EMPTY_DATA);
-    const [dataLoading, setDataLoading] = useState(true);
-    const [pendingRemoval, setPendingRemoval] = useState<WatchProgressItem | null>(null);
-    // Held separately so the modal keeps its text through the exit animation.
-    const [removalTitle, setRemovalTitle] = useState("");
-    const { heroAnime } = useHomeAnime();
-
-    useEffect(() => {
-        if (authLoading) return;
-        if (!user) {
-            router.replace("/auth");
-            return;
-        }
-        let cancelled = false;
-        Promise.all([
-            fetchWatchProgress(user.uid), fetchSavedAnime(user.uid),
-            fetchFavorites(user.uid), fetchRecentlyViewed(user.uid),
-        ]).then(([watchProgress, saved, favorites, recentlyViewed]) => {
-            if (!cancelled) {
-                setData({ watchProgress, saved, favorites, recentlyViewed });
-                setDataLoading(false);
-            }
-        }).catch((loadError) => {
-            if (cancelled) return;
-            if (process.env.NODE_ENV !== "production") console.error("Failed to load profile dashboard:", loadError);
-            setError("Couldn’t load some account data. Please try again later.");
-            setDataLoading(false);
-        });
-        return () => { cancelled = true; };
-    }, [authLoading, router, user]);
-
-    // --- In-page section navigation -------------------------------------
-    const [activeSection, setActiveSection] = useState<string>("overview");
-
-    const scrollToSection = (id: string) => {
-        smoothScrollToSection(id);
-        setActiveSection(id);
-    };
-
-    // Highlight the sidebar item for whichever section is currently in view.
-    // Re-runs once data loads because section heights change.
-    useEffect(() => {
-        const els = SECTIONS
-            .map((section) => document.getElementById(section.id))
-            .filter((el): el is HTMLElement => el !== null);
-        if (els.length === 0) return;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const top = entries
-                    .filter((entry) => entry.isIntersecting)
-                    .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-                if (top) setActiveSection(top.target.id);
-            },
-            { rootMargin: "-15% 0px -75% 0px" }
-        );
-        els.forEach((el) => observer.observe(el));
-        return () => observer.disconnect();
-    }, [dataLoading]);
-
-    const displayName = user?.displayName?.trim() || "AnimeVerse User";
-    const email = user?.email?.trim() || "No email on file";
-    const initials = useMemo(() => initialsFor(displayName), [displayName]);
-    const signInMethod = useMemo(
-        () => user?.providerData
-            .map((provider) => provider.providerId === "password" ? "Email / Password" : provider.providerId)
-            .join(", ") || "Unknown",
-        [user]
-    );
-    const canChangePassword = useMemo(
-        () => Boolean(user?.providerData.some((provider) => provider.providerId === "password")),
-        [user]
-    );
-    // Firebase Auth exposes the account creation time client-side — no extra read.
-    const memberSince = useMemo(() => {
-        const created = user?.metadata.creationTime;
-        if (!created) return null;
-        const date = new Date(created);
-        return Number.isNaN(date.getTime())
-            ? null
-            : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-    }, [user]);
-
-    // High-resolution TMDB backdrop (w1280) for whichever anime currently tops
-    // the airing schedule — the same artwork the /anime hero uses. Stable per
-    // page load; the CSS ::after gradient keeps the copy readable. Falls back to
-    // the plain dark hero background when no backdrop is available.
-    const heroBanner = useMemo(
-        () => heroAnime.find((anime) => anime.banner)?.banner ?? null,
-        [heroAnime]
-    );
-
-    // --- Account section: edit display name -------------------------------
-    // Draft tracks the *raw* Firebase displayName (not the "AnimeVerse User"
-    // display fallback) so an unset name starts blank. Re-syncs via the
-    // adjust-state-during-render pattern whenever the stored name changes.
-    const storedName = user?.displayName ?? "";
-    const [nameDraft, setNameDraft] = useState(storedName);
-    const [nameSynced, setNameSynced] = useState(storedName);
-    if (nameSynced !== storedName) {
-        setNameSynced(storedName);
-        setNameDraft(storedName);
-    }
-    const [savingName, setSavingName] = useState(false);
-    const [nameMsg, setNameMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-    const trimmedName = nameDraft.trim();
-    const nameError =
-        trimmedName.length === 0
-            ? "Display name is required."
-            : trimmedName.length > MAX_NAME_LENGTH
-              ? `Keep it under ${MAX_NAME_LENGTH} characters.`
-              : null;
-    const nameDirty = trimmedName !== storedName.trim();
-
-    const handleSaveProfile = async (event: React.FormEvent) => {
-        event.preventDefault();
-        if (savingName || nameError || !nameDirty) return;
-        setSavingName(true);
-        setNameMsg(null);
-        const result = await updateDisplayName(trimmedName);
-        setSavingName(false);
-        setNameMsg(
-            result.status === "ok"
-                ? { ok: true, text: "Profile updated." }
-                : { ok: false, text: result.message }
-        );
-    };
-
-    // --- Account section: change password ---------------------------------
-    const [pwCurrent, setPwCurrent] = useState("");
-    const [pwNext, setPwNext] = useState("");
-    const [pwConfirm, setPwConfirm] = useState("");
-    const [savingPw, setSavingPw] = useState(false);
-    const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-    const pwError =
-        pwNext.length > 0 && pwNext.length < MIN_PASSWORD_LENGTH
-            ? `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`
-            : pwConfirm.length > 0 && pwNext !== pwConfirm
-              ? "New passwords don’t match."
-              : pwNext.length > 0 && pwNext === pwCurrent
-                ? "New password must be different from the current one."
-                : null;
-    const pwReady =
-        pwCurrent.length > 0 &&
-        pwNext.length >= MIN_PASSWORD_LENGTH &&
-        pwNext === pwConfirm &&
-        pwNext !== pwCurrent;
-
-    const handleChangePassword = async (event: React.FormEvent) => {
-        event.preventDefault();
-        if (savingPw || !pwReady) return;
-        setSavingPw(true);
-        setPwMsg(null);
-        const result = await changePassword(pwCurrent, pwNext);
-        setSavingPw(false);
-        if (result.status === "ok") {
-            setPwCurrent(""); setPwNext(""); setPwConfirm("");
-            setPwMsg({ ok: true, text: "Password updated." });
-        } else {
-            setPwMsg({ ok: false, text: result.message });
-        }
-    };
-
-    const handleLogout = async () => {
-        if (loggingOut) return;
-        setLoggingOut(true); setError(null);
-        const result = await signOutUser();
-        if (result.status === "ok") { router.replace("/auth"); return; }
-        setLoggingOut(false); setError(result.message);
-    };
-
-    const confirmRemoveProgress = async () => {
-        const item = pendingRemoval;
-        if (!user || !item) return;
-        try {
-            await removeWatchProgress(user.uid, item.animeId);
-        } catch (removeError) {
-            if (process.env.NODE_ENV !== "production") console.error("Failed to remove profile watch progress:", removeError);
-            throw new Error("Couldn’t remove this item. Please try again.");
-        }
-        setData((current) => ({
-            ...current,
-            watchProgress: current.watchProgress.filter((entry) => entry.animeId !== item.animeId),
-        }));
-        setPendingRemoval(null);
-    };
-
-    if (authLoading || !user) {
-        return <><AnimeNavbar /><main className="profile-dashboard-page"><div className="anime-browse-loading">{authLoading ? "LOADING…" : "REDIRECTING…"}</div></main></>;
-    }
-
     return (
-        <>
-            <AnimeNavbar />
-            <main className="profile-dashboard-page">
-                <aside className="profile-sidebar" aria-label="Profile dashboard navigation">
-                    <div className="profile-sidebar-identity">
-                        <div className="profile-avatar-wrap">
-                            {user.photoURL
-                                ? <img src={user.photoURL} alt="" className="profile-avatar" />
-                                : <div className="profile-avatar profile-avatar-fallback" aria-hidden="true">{initials}</div>}
-                        </div>
-                        <div className="profile-sidebar-user"><strong>{displayName}</strong><span>{email}</span><small>{signInMethod}</small></div>
-                    </div>
-
-                    <nav className="profile-sidebar-nav" aria-label="Profile sections">
-                        {SECTIONS.map((section, index) => {
-                            const Icon = section.icon;
-                            return (
-                                <Fragment key={section.id}>
-                                    {index === ACCOUNT_GROUP_START && <span className="profile-sidebar-divider" />}
-                                    <a
-                                        href={`#${section.id}`}
-                                        className={activeSection === section.id ? "is-active" : ""}
-                                        aria-current={activeSection === section.id ? "true" : undefined}
-                                        onClick={(event) => { event.preventDefault(); scrollToSection(section.id); }}
-                                    >
-                                        <Icon size={16} /> {section.label}
-                                    </a>
-                                </Fragment>
-                            );
-                        })}
-                        <button type="button" onClick={handleLogout} disabled={loggingOut}><LogOut size={16} /> {loggingOut ? "SIGNING OUT…" : "SIGN OUT"}</button>
-                    </nav>
-
-                    <span className="profile-sidebar-divider profile-sidebar-divider-foot" />
-                    <div className="profile-premium-card">
-                        <Crown size={20} />
-                        <strong>ANIMEVERSE PREMIUM</strong>
-                        <p>Unlock exclusive features and support AnimeVerse.</p>
-                        <button type="button" disabled title="AnimeVerse Premium is coming soon">COMING SOON</button>
-                    </div>
-                </aside>
-
-                <section className="profile-dashboard-main">
-                    <section id="overview" className="profile-dashboard-hero" aria-label="AnimeVerse overview">
-                        <div className="profile-dashboard-hero-art is-ready" aria-hidden="true">
-                            {heroBanner && (
-                                <div
-                                    className="profile-dashboard-hero-image is-active"
-                                    style={{ backgroundImage: `url("${heroBanner}")` }}
-                                />
-                            )}
-                        </div>
-                        <div className="profile-dashboard-hero-content">
-                            <header className="profile-dashboard-hero-header"><span className="anime-browse-label">{"/// YOUR ANIME HUB"}</span><h1>WELCOME BACK, {displayName.toUpperCase()}! <span aria-hidden="true">👋</span></h1><p>Track, manage and continue your anime journey.</p></header>
-                            <div className="profile-stat-grid profile-hero-stats">
-                                <div className="profile-stat-card"><PlayCircle size={19} /><strong>{data.watchProgress.length}</strong><span>IN PROGRESS</span></div>
-                                <div className="profile-stat-card"><Bookmark size={19} /><strong>{data.saved.length}</strong><span>SAVED</span></div>
-                                <div className="profile-stat-card"><Heart size={19} /><strong>{data.favorites.length}</strong><span>FAVORITES</span></div>
-                                <div className="profile-stat-card"><Clock3 size={19} /><strong>{data.recentlyViewed.length}</strong><span>VIEWED</span></div>
-                            </div>
-                        </div>
-                    </section>
-
-                    {error && <p className="profile-dashboard-error" role="alert">{error}</p>}
-
-                    <section id="continue-watching" className="profile-dashboard-panel profile-continue-panel">
-                        <SectionHeading icon={PlayCircle} title="CONTINUE WATCHING" targetId="continue-watching" />
-                        {dataLoading ? <div className="profile-panel-loading">LOADING…</div> : data.watchProgress.length === 0 ? <EmptyPanel>No watch progress yet. <Link href="/anime" className="profile-panel-inline-link">Browse anime →</Link></EmptyPanel> : <div className="profile-continue-list">{data.watchProgress.slice(0, 4).map((item) => { const percent = item.duration && item.duration > 0 && item.currentTime !== null ? Math.min(100, Math.max(0, Math.round((item.currentTime / item.duration) * 100))) : 0; return <div key={item.animeId} className="profile-continue-item"><Link href={`/anime/${encodeURIComponent(item.animeId)}/watch?episode=${item.episode}&type=sub&provider=${PROVIDERS[0].id}`} className="profile-continue-card">{item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" /> : <div className="profile-continue-poster-empty" />}<span className="profile-continue-copy"><strong>{item.title}</strong><span>Episode {item.episode}</span><span className="profile-continue-progress"><span style={{ width: `${percent}%` }} /></span><small>{percent}% watched · {relativeTime(item.updatedAt)}</small></span><span className="profile-continue-arrow"><PlayCircle size={16} /></span></Link><button type="button" onClick={() => { setPendingRemoval(item); setRemovalTitle(item.title); }} disabled={pendingRemoval !== null} className="profile-continue-remove" aria-label={`Remove ${item.title} from Continue Watching`} title="Remove from Continue Watching"><X size={14} /></button></div>; })}</div>}
-                    </section>
-
-                    <div className="profile-lower-grid">
-                        <section id="my-list" className="profile-dashboard-panel"><SectionHeading icon={Bookmark} title="MY LIST" targetId="my-list" />{dataLoading ? <div className="profile-panel-loading">LOADING…</div> : data.saved.length === 0 ? <EmptyPanel>No saved anime yet.</EmptyPanel> : <div className="profile-library-list">{data.saved.slice(0, 4).map((item) => <LibraryRow key={item.animeId} item={item} addedAt={item.savedAt} />)}</div>}<Link href="/library" className="profile-panel-action">OPEN FULL LIBRARY <ArrowRight size={14} /></Link></section>
-                        <section className="profile-dashboard-panel"><SectionHeading icon={Heart} title="FAVORITES" href="/library" />{dataLoading ? <div className="profile-panel-loading">LOADING…</div> : data.favorites.length === 0 ? <EmptyPanel>No favorites yet.</EmptyPanel> : <div className="profile-library-list">{data.favorites.slice(0, 4).map((item) => <LibraryRow key={item.animeId} item={item} addedAt={item.favoritedAt} />)}</div>}<Link href="/library" className="profile-panel-action">OPEN FULL LIBRARY <ArrowRight size={14} /></Link></section>
-                        <section id="recent-activity" className="profile-dashboard-panel"><SectionHeading icon={Clock3} title="RECENT ACTIVITY" targetId="recent-activity" />{dataLoading ? <div className="profile-panel-loading">LOADING…</div> : data.recentlyViewed.length === 0 ? <EmptyPanel>No recent activity yet.</EmptyPanel> : <div className="profile-activity-list">{data.recentlyViewed.slice(0, 5).map((item) => <Link key={item.animeId} href={`/anime/${encodeURIComponent(item.animeId)}`} className="profile-activity-row">{item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" /> : <div />}<span><strong>{item.title}</strong><small>VIEWED ANIME</small></span><time>{relativeTime(item.watchedAt)}</time></Link>)}</div>}<Link href="/recently-viewed" className="profile-panel-action">OPEN FULL HISTORY <ArrowRight size={14} /></Link></section>
-                    </div>
-
-                    <section id="account" className="profile-dashboard-panel profile-account-panel">
-                        <div className="profile-section-heading"><h2><UserRound size={17} aria-hidden="true" />ACCOUNT</h2></div>
-
-                        <dl className="profile-account-info">
-                            <div><dt>USERNAME</dt><dd>{displayName}</dd></div>
-                            <div><dt>EMAIL</dt><dd>{email}</dd></div>
-                            <div><dt>SIGN-IN METHOD</dt><dd>{signInMethod}</dd></div>
-                            {memberSince && <div><dt>MEMBER SINCE</dt><dd>{memberSince}</dd></div>}
-                        </dl>
-
-                        <form className="profile-account-form" onSubmit={handleSaveProfile} noValidate>
-                            <h3>EDIT PROFILE</h3>
-                            <label htmlFor="profile-username">USERNAME</label>
-                            <input
-                                id="profile-username"
-                                type="text"
-                                className="profile-account-input font-mono"
-                                value={nameDraft}
-                                maxLength={MAX_NAME_LENGTH + 10}
-                                autoComplete="nickname"
-                                spellCheck={false}
-                                onChange={(event) => { setNameDraft(event.target.value); setNameMsg(null); }}
-                            />
-                            {nameError && nameDirty && <p className="profile-form-msg is-error">{nameError}</p>}
-                            {nameMsg && <p className={`profile-form-msg ${nameMsg.ok ? "is-ok" : "is-error"}`} role="status">{nameMsg.text}</p>}
-                            <button type="submit" className="profile-account-submit font-mono" disabled={savingName || !nameDirty || Boolean(nameError)} aria-busy={savingName}>
-                                {savingName ? "SAVING…" : "SAVE CHANGES"}
-                            </button>
-                        </form>
-
-                        {canChangePassword ? (
-                            <form className="profile-account-form" onSubmit={handleChangePassword} noValidate>
-                                <h3>CHANGE PASSWORD</h3>
-                                <label htmlFor="profile-pw-current">CURRENT PASSWORD</label>
-                                <input id="profile-pw-current" type="password" className="profile-account-input font-mono" value={pwCurrent} autoComplete="current-password" onChange={(event) => { setPwCurrent(event.target.value); setPwMsg(null); }} />
-                                <label htmlFor="profile-pw-new">NEW PASSWORD</label>
-                                <input id="profile-pw-new" type="password" className="profile-account-input font-mono" value={pwNext} autoComplete="new-password" onChange={(event) => { setPwNext(event.target.value); setPwMsg(null); }} />
-                                <label htmlFor="profile-pw-confirm">CONFIRM NEW PASSWORD</label>
-                                <input id="profile-pw-confirm" type="password" className="profile-account-input font-mono" value={pwConfirm} autoComplete="new-password" onChange={(event) => { setPwConfirm(event.target.value); setPwMsg(null); }} />
-                                {pwError && <p className="profile-form-msg is-error">{pwError}</p>}
-                                {pwMsg && <p className={`profile-form-msg ${pwMsg.ok ? "is-ok" : "is-error"}`} role="status">{pwMsg.text}</p>}
-                                <button type="submit" className="profile-account-submit font-mono" disabled={savingPw || !pwReady} aria-busy={savingPw}>
-                                    {savingPw ? "UPDATING…" : "UPDATE PASSWORD"}
-                                </button>
-                            </form>
-                        ) : (
-                            <p className="profile-account-note">Password changes are managed by your sign-in provider ({signInMethod}).</p>
-                        )}
-                    </section>
-
-                    <section id="settings" className="profile-dashboard-panel profile-settings-panel">
-                        <div className="profile-section-heading"><h2><Settings size={17} aria-hidden="true" />SETTINGS</h2></div>
-                        <p className="profile-settings-note">Playback and display preferences are coming in a future update. Your display name and password are managed under Account.</p>
-                        <button type="button" className="profile-settings-signout font-mono" onClick={handleLogout} disabled={loggingOut}>
-                            <LogOut size={14} aria-hidden="true" /> {loggingOut ? "SIGNING OUT…" : "SIGN OUT"}
-                        </button>
-                    </section>
-                </section>
-            </main>
-
-            <ConfirmModal
-                open={pendingRemoval !== null}
-                tone="danger"
-                title="Remove from Continue Watching?"
-                description={`${removalTitle ? `"${removalTitle}"` : "This title"} will be removed from Continue Watching. Your saved and favorite lists aren't affected.`}
-                confirmLabel="Remove"
-                busyLabel="Removing…"
-                onConfirm={confirmRemoveProgress}
-                onClose={() => setPendingRemoval(null)}
-            />
-        </>
+        <Suspense
+            fallback={
+                <div className="py-20 text-center font-mono text-xs text-white/40">
+                    LOADING PROFILE…
+                </div>
+            }
+        >
+            <ProfileContent />
+        </Suspense>
     );
 }

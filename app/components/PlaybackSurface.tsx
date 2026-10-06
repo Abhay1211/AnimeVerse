@@ -163,29 +163,74 @@ export default function PlaybackSurface({
 }: PlaybackSurfaceProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const onErrorRef = useRef(onError);
+    const onPlaybackReadyRef = useRef(onPlaybackReady);
+    const onPlaybackTimeUpdateRef = useRef(onPlaybackTimeUpdate);
+    const onPlaybackPauseRef = useRef(onPlaybackPause);
 
     useEffect(() => {
         onErrorRef.current = onError;
-    }, [onError]);
+        onPlaybackReadyRef.current = onPlaybackReady;
+        onPlaybackTimeUpdateRef.current = onPlaybackTimeUpdate;
+        onPlaybackPauseRef.current = onPlaybackPause;
+    }, [onError, onPlaybackReady, onPlaybackTimeUpdate, onPlaybackPause]);
 
-    // Some providers (confirmed live for VidHawk) post a structured
-    // `message` event to the embedding window when the stream genuinely
-    // can't play — see `isProviderUnavailableMessage` above. This is the
-    // one legitimate, provider-exposed signal for a content-level failure a
-    // cross-origin iframe would otherwise hide completely: its `onLoad`
-    // still fires normally (the page genuinely loaded), it just refuses to
-    // serve this specific embed. `event.source` is checked against the
-    // CURRENTLY MOUNTED iframe's own window, so a message from a stale
-    // iframe (a previous episode, a previous reload) can never misfire for
-    // the wrong attempt.
+    // Handle provider-sent messages:
+    // 1. Error signals (e.g. EMBED_BLOCKED) -> trigger onError
+    // 2. Playback progress events (time, progress, pause, ready) -> forward to callbacks
     useEffect(() => {
         if (implementation !== "iframe") return;
 
         const handleMessage = (event: MessageEvent) => {
             if (event.source !== iframeRef.current?.contentWindow) return;
-            if (!isProviderUnavailableMessage(event.data)) return;
 
-            onErrorRef.current?.();
+            if (isProviderUnavailableMessage(event.data)) {
+                onErrorRef.current?.();
+                return;
+            }
+
+            const record = asRecord(event.data);
+            if (!record) return;
+
+            const payload = asRecord(record.data) ?? record;
+            const eventType = String(
+                payload.event || payload.type || record.type || ""
+            ).toLowerCase();
+
+            const currentTime =
+                typeof payload.currentTime === "number"
+                    ? payload.currentTime
+                    : typeof payload.time === "number"
+                      ? payload.time
+                      : typeof payload.seconds === "number"
+                        ? payload.seconds
+                        : typeof record.currentTime === "number"
+                          ? record.currentTime
+                          : null;
+
+            const duration =
+                typeof payload.duration === "number"
+                    ? payload.duration
+                    : typeof record.duration === "number"
+                      ? record.duration
+                      : null;
+
+            if (eventType === "ready" || eventType === "loadedmetadata") {
+                if (duration !== null && duration > 0) {
+                    onPlaybackReadyRef.current?.(duration);
+                }
+            } else if (
+                eventType === "time" ||
+                eventType === "timeupdate" ||
+                eventType === "progress"
+            ) {
+                if (currentTime !== null && duration !== null && duration > 0) {
+                    onPlaybackTimeUpdateRef.current?.(currentTime, duration);
+                }
+            } else if (eventType === "pause" || eventType === "ended") {
+                if (currentTime !== null && duration !== null && duration > 0) {
+                    onPlaybackPauseRef.current?.(currentTime, duration);
+                }
+            }
         };
 
         window.addEventListener("message", handleMessage);
@@ -200,11 +245,34 @@ export default function PlaybackSurface({
                 ? undefined
                 : iframeSandbox ?? DEFAULT_IFRAME_SANDBOX;
 
+        const effectiveUrl =
+            resumeTime && resumeTime > 0 && !url.includes("#")
+                ? `${url}#t=${Math.floor(resumeTime)}`
+                : url;
+
+        const handleIframeLoad = () => {
+            onReady?.();
+            if (resumeTime && resumeTime > 0 && iframeRef.current?.contentWindow) {
+                try {
+                    iframeRef.current.contentWindow.postMessage(
+                        { type: "SEEK", time: resumeTime },
+                        "*"
+                    );
+                    iframeRef.current.contentWindow.postMessage(
+                        { event: "seek", time: resumeTime },
+                        "*"
+                    );
+                } catch {
+                    // Ignore cross-origin error
+                }
+            }
+        };
+
         return (
             <iframe
                 ref={iframeRef}
                 key={reloadToken}
-                src={url}
+                src={effectiveUrl}
                 title={title ?? "Video player"}
                 width="100%"
                 height="100%"
@@ -214,7 +282,7 @@ export default function PlaybackSurface({
                 sandbox={sandboxAttr}
                 allowFullScreen
                 referrerPolicy="origin"
-                onLoad={onReady}
+                onLoad={handleIframeLoad}
                 onError={onError}
             />
         );

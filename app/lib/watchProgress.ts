@@ -31,12 +31,14 @@ export interface WatchProgressInput {
     episode: number;
     currentTime: number;
     duration: number;
+    completed?: boolean;
 }
 
 export interface WatchProgressItem
     extends Omit<WatchProgressInput, "currentTime" | "duration"> {
     currentTime: number | null;
     duration: number | null;
+    completed?: boolean;
     updatedAt: number | null;
 }
 
@@ -71,9 +73,9 @@ export async function recordWatchProgress(
         entry.duration > 0
             ? Math.min(entry.currentTime, entry.duration)
             : entry.currentTime;
-    const completed =
-        entry.duration > 0 &&
-        entry.duration - safeCurrentTime <= 10;
+    const isCompleted =
+        entry.completed === true ||
+        (entry.duration > 0 && entry.duration - safeCurrentTime <= 15);
 
     await setDoc(
         progressDoc(uid, entry.animeId),
@@ -83,10 +85,9 @@ export async function recordWatchProgress(
             poster: entry.poster,
             season: entry.season,
             episode: entry.episode,
-            // A completed episode should reopen from the beginning rather
-            // than resume on its final frame.
-            currentTime: completed ? 0 : safeCurrentTime,
+            currentTime: safeCurrentTime,
             duration: entry.duration,
+            completed: isCompleted,
             updatedAt: serverTimestamp(),
         },
         { merge: true }
@@ -109,6 +110,7 @@ function mapProgress(
     const season = data.season;
     const currentTime = data.currentTime;
     const duration = data.duration;
+    const completed = typeof data.completed === "boolean" ? data.completed : false;
 
     const updatedAt = data.updatedAt;
 
@@ -130,6 +132,7 @@ function mapProgress(
             typeof duration === "number" && Number.isFinite(duration) && duration > 0
                 ? duration
                 : null,
+        completed,
         updatedAt: updatedAt instanceof Timestamp ? updatedAt.toMillis() : null,
     };
 }

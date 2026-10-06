@@ -138,3 +138,17 @@ export async function clearRecentlyViewed(uid: string): Promise<void> {
         throw error;
     }
 }
+
+/**
+ * Delete a single "recently viewed" record for the current user.
+ */
+export async function removeRecentlyViewed(
+    uid: string,
+    animeId: string
+): Promise<void> {
+    if (!animeId || getFirebaseAuth().currentUser?.uid !== uid) return;
+    await deleteDoc(
+        doc(getFirebaseDb(), "users", uid, "recentlyViewed", animeId)
+    );
+}
+

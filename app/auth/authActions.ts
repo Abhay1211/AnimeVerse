@@ -22,8 +22,10 @@ import {
     reauthenticateWithCredential,
     signInWithEmailAndPassword,
     signOut,
+    updateEmail,
     updatePassword,
     updateProfile,
+    verifyBeforeUpdateEmail,
 } from "firebase/auth";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 
@@ -40,7 +42,7 @@ export interface SignUpInput extends SignInInput {
 }
 
 export type AuthResult =
-    | { status: "ok" }
+    | { status: "ok"; message?: string }
     | { status: "error"; message: string };
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
@@ -191,6 +193,96 @@ export async function updateDisplayName(
 }
 
 /**
+ * Change the signed-in user's email address. Re-authenticates with the current
+ * password first (Firebase recent-login requirement), then updates Firebase Auth
+ * and mirrors the new email to `users/{uid}` in Firestore.
+ */
+export async function changeEmail(
+    currentPassword: string,
+    newEmail: string
+): Promise<AuthResult> {
+    const trimmedEmail = newEmail.trim().toLowerCase();
+    if (!trimmedEmail) {
+        return { status: "error", message: "Email address cannot be empty." };
+    }
+
+    try {
+        const auth = getFirebaseAuth();
+        const user = auth.currentUser;
+        if (!user || !user.email) {
+            return { status: "error", message: "You are not signed in." };
+        }
+
+        if (trimmedEmail === user.email.toLowerCase()) {
+            return {
+                status: "error",
+                message: "New email must be different from your current email.",
+            };
+        }
+
+        const credential = EmailAuthProvider.credential(
+            user.email,
+            currentPassword
+        );
+
+        try {
+            await reauthenticateWithCredential(user, credential);
+        } catch (error) {
+            if (
+                error instanceof FirebaseError &&
+                (error.code === "auth/wrong-password" ||
+                    error.code === "auth/invalid-credential" ||
+                    error.code === "auth/missing-password")
+            ) {
+                return {
+                    status: "error",
+                    message: "Your current password is incorrect.",
+                };
+            }
+            return toResult(error);
+        }
+
+        try {
+            await updateEmail(user, trimmedEmail);
+        } catch (error) {
+            if (
+                error instanceof FirebaseError &&
+                (error.code === "auth/operation-not-allowed" ||
+                    error.code === "auth/requires-recent-login")
+            ) {
+                // If direct email update is restricted, fall back to verification link
+                try {
+                    await verifyBeforeUpdateEmail(user, trimmedEmail);
+                    return {
+                        status: "ok",
+                        message: `A verification link was sent to ${trimmedEmail}. Please check your inbox to complete the update.`,
+                    };
+                } catch (verifyErr) {
+                    return toResult(verifyErr);
+                }
+            }
+            return toResult(error);
+        }
+
+        // Mirror to Firestore user document
+        try {
+            await setDoc(
+                doc(getFirebaseDb(), "users", user.uid),
+                { email: trimmedEmail },
+                { merge: true }
+            );
+        } catch {
+            // Firestore mirror is non-fatal
+        }
+
+        refreshAuthUser();
+        return { status: "ok" };
+    } catch (error) {
+        return toResult(error);
+    }
+}
+
+/**
  * Change the signed-in user's password. Firebase requires a recent login for
  * this, so the current password is re-verified via
  * `reauthenticateWithCredential` first. Only email/password accounts can use
@@ -201,6 +293,13 @@ export async function changePassword(
     currentPassword: string,
     newPassword: string
 ): Promise<AuthResult> {
+    if (!newPassword || newPassword.length < 6) {
+        return {
+            status: "error",
+            message: "New password must be at least 6 characters.",
+        };
+    }
+
     try {
         const user = getFirebaseAuth().currentUser;
         if (!user || !user.email) {

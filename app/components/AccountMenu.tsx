@@ -41,8 +41,7 @@ export default function AccountMenu({
     const email = user.email?.trim() || "No email on file";
     const initials = initialsFor(displayName);
 
-    // Pin the popover below the anchored trigger button, opening downward.
-    // The trigger is `position: fixed`, so the anchor only moves on resize.
+    // Pin the popover above the anchored bottom navigation trigger.
     useEffect(() => {
         const anchor = anchorRef.current;
         if (!anchor) return;
@@ -50,7 +49,7 @@ export default function AccountMenu({
         const place = () => {
             const rect = anchor.getBoundingClientRect();
             setPos({
-                top: rect.bottom + 10,
+                top: rect.top - 10,
                 right: Math.max(12, window.innerWidth - rect.right),
             });
         };
@@ -153,7 +152,7 @@ export default function AccountMenu({
             </Link>
 
             <Link
-                href="/library?filter=watching"
+                href="/profile/continue-watching"
                 role="menuitem"
                 className="account-menu-item"
                 onClick={onClose}
@@ -163,19 +162,19 @@ export default function AccountMenu({
             </Link>
 
             <Link
-                href="/library"
+                href="/profile/my-list"
                 role="menuitem"
                 className="account-menu-item"
                 onClick={onClose}
             >
                 <Bookmark size={15} aria-hidden="true" />
-                Watch List
+                My List
             </Link>
 
             <div className="account-menu-divider" role="separator" />
 
             <Link
-                href="/profile#settings"
+                href="/profile/settings"
                 role="menuitem"
                 className="account-menu-item"
                 onClick={onClose}

@@ -397,6 +397,11 @@ export default function VideoPlayer({
         reportedUnavailableRef.current = false;
     }, []);
 
+    const handleStartPlayback = useCallback(() => {
+        setStarted(true);
+        onPlaybackReady?.(0);
+    }, [onPlaybackReady]);
+
     const shellClassName = isFullscreen
         ? "group relative w-full h-screen overflow-hidden bg-black"
         : "group relative w-full aspect-video overflow-hidden rounded-xl border border-white/10 bg-black";
@@ -488,18 +493,11 @@ export default function VideoPlayer({
                 </div>
             )}
 
-            {/* Poster / play gate — the only moment VideoPlayer draws real
-                transport controls: once `started` becomes true, an iframe
-                source's own embed takes over completely (see the module
-                comment above), so a fake overlaid play/pause here would do
-                nothing once tapped. Previous/Next are real regardless of
-                source kind — they're page-level episode navigation, not
-                playback control, so they work the same for every provider. */}
             {!started && (
                 <div className="absolute inset-0">
                     <button
                         type="button"
-                        onClick={() => setStarted(true)}
+                        onClick={handleStartPlayback}
                         className="absolute inset-0 flex cursor-pointer items-center justify-center"
                         aria-label={title ? `Play ${title}` : "Play episode"}
                     >
@@ -534,7 +532,7 @@ export default function VideoPlayer({
 
                         <button
                             type="button"
-                            onClick={() => setStarted(true)}
+                            onClick={handleStartPlayback}
                             aria-label={title ? `Play ${title}` : "Play episode"}
                             className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-white/25 md:h-20 md:w-20"
                         >

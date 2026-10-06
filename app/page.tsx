@@ -72,6 +72,7 @@ export default function Home() {
       }
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setScene(nextScene);
     sessionStorage.setItem(
       "anime-verse-scene",
