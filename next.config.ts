@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
         destination: "/library?filter=watching",
         permanent: false,
       },
+      // Recently viewed redirects to the profile recently watched tab.
+      {
+        source: "/recently-viewed",
+        destination: "/profile/recently-watched",
+        permanent: false,
+      },
     ];
   },
 };

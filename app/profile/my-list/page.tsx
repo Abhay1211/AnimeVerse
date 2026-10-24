@@ -2,7 +2,7 @@
 
 import { Bookmark } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import LibraryCard from "../../components/LibraryCard";
 import { fetchFavorites, type FavoriteAnimeItem } from "../../lib/favorites";
@@ -18,6 +18,7 @@ import {
 import {
     fetchSavedAnime,
     setLibraryStatus,
+    unsaveAnime,
     type LibraryStatus,
     type SavedAnimeItem,
 } from "../../lib/saved";
@@ -42,7 +43,25 @@ export default function MyListPage() {
 
     const [overrides, setOverrides] = useState<Record<string, LibraryStatus>>({});
     const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+    const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
     const [actionError, setActionError] = useState<string | null>(null);
+    const [toast, setToast] = useState<string | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const showToast = useCallback((message: string) => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast(message);
+        toastTimerRef.current = setTimeout(() => {
+            setToast(null);
+            toastTimerRef.current = null;
+        }, 2500);
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         if (!user) return;
@@ -76,8 +95,9 @@ export default function MyListPage() {
 
     const entries = useMemo<LibraryEntry[]>(() => {
         if (!raw) return [];
-        return buildLibrary(raw.saved, raw.favorites, raw.watchProgress).map(
-            (entry) =>
+        return buildLibrary(raw.saved, raw.favorites, raw.watchProgress)
+            .filter((entry) => !removedIds.has(entry.animeId))
+            .map((entry) =>
                 overrides[entry.animeId]
                     ? {
                           ...entry,
@@ -85,8 +105,8 @@ export default function MyListPage() {
                           statusPinned: true,
                       }
                     : entry
-        );
-    }, [raw, overrides]);
+            );
+    }, [raw, overrides, removedIds]);
 
     const counts = useMemo(() => countByFilter(entries), [entries]);
     const visible = useMemo(
@@ -133,6 +153,50 @@ export default function MyListPage() {
             }
         },
         [overrides, user]
+    );
+
+    const handleRemove = useCallback(
+        async (entry: LibraryEntry) => {
+            if (!user) return;
+
+            setActionError(null);
+            setPendingIds((curr) => new Set(curr).add(entry.animeId));
+
+            try {
+                await unsaveAnime(user.uid, entry.animeId);
+
+                setRaw((curr) => {
+                    if (!curr) return null;
+                    return {
+                        ...curr,
+                        saved: curr.saved.filter(
+                            (item) => item.animeId !== entry.animeId
+                        ),
+                    };
+                });
+
+                setOverrides((curr) => {
+                    const next = { ...curr };
+                    delete next[entry.animeId];
+                    return next;
+                });
+
+                setRemovedIds((curr) => new Set(curr).add(entry.animeId));
+                showToast(`Removed "${entry.title}" from your list`);
+            } catch (err) {
+                if (process.env.NODE_ENV !== "production") {
+                    console.error("Failed to remove anime from list:", err);
+                }
+                setActionError("Couldn’t remove that title. Please try again.");
+            } finally {
+                setPendingIds((curr) => {
+                    const next = new Set(curr);
+                    next.delete(entry.animeId);
+                    return next;
+                });
+            }
+        },
+        [showToast, user]
     );
 
     return (
@@ -250,8 +314,15 @@ export default function MyListPage() {
                             entry={entry}
                             pending={pendingIds.has(entry.animeId)}
                             onStatusChange={handleStatusChange}
+                            onRemove={handleRemove}
                         />
                     ))}
+                </div>
+            )}
+
+            {toast && (
+                <div className="anime-detail-toast" role="status">
+                    {toast}
                 </div>
             )}
         </div>

@@ -30,6 +30,15 @@ export async function GET(request: Request) {
         return NextResponse.json({ trailerId });
     } catch (error) {
         console.error("Trailer fallback lookup failed:", error);
-        return NextResponse.json({ trailerId: null });
+        return NextResponse.json(
+            {
+                trailerId: null,
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to resolve trailer",
+            },
+            { status: 500 }
+        );
     }
 }

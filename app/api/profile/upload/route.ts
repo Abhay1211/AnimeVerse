@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { verifyFirebaseUser } from "../../../lib/server/crypto";
 
 export const runtime = "nodejs";
 
@@ -12,12 +13,25 @@ const ALLOWED_IMAGE_TYPES = [
 
 export async function POST(request: Request) {
     try {
-        // Validate server-only Cloudinary credentials
-        const cloudName = process.env.CLOUDINARY_CLOUD_NAME || "w6bdrirj";
+        // 1. Authenticate caller using Firebase ID token
+        try {
+            await verifyFirebaseUser(request);
+        } catch {
+            return NextResponse.json(
+                {
+                    error: "UNAUTHORIZED",
+                    message: "Authentication required to upload images.",
+                },
+                { status: 401 }
+            );
+        }
+
+        // 2. Validate server-only Cloudinary credentials
+        const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
         const apiKey = process.env.CLOUDINARY_API_KEY;
         const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
-        if (!apiKey || !apiSecret) {
+        if (!cloudName || !apiKey || !apiSecret) {
             return NextResponse.json(
                 {
                     error: "SERVER_CONFIG_ERROR",

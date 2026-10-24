@@ -127,6 +127,7 @@ function ProfileContent() {
     // Handle incoming AniList OAuth callback if query parameter ?code=... or ?anilist_code=... is present
     // Retains the registered redirect URI (window.location.origin + "/profile") and forwards to /profile/anilist
     const oauthCode = searchParams.get("code") || searchParams.get("anilist_code");
+    const oauthState = searchParams.get("state") || "";
     const processedCodeRef = useRef<string | null>(null);
 
     useEffect(() => {
@@ -145,7 +146,11 @@ function ProfileContent() {
         (async () => {
             try {
                 // 1. Exchange authorization code with AniList
-                const connection = await exchangeAniListCode(oauthCode, redirectUri);
+                const connection = await exchangeAniListCode(
+                    oauthCode,
+                    oauthState,
+                    redirectUri
+                );
 
                 // 2. Persist connection to Firestore users/{uid}.anilist
                 await saveAniListConnection(user.uid, connection);
@@ -160,7 +165,7 @@ function ProfileContent() {
                 setExchangingAniList(false);
             }
         })();
-    }, [oauthCode, user, router]);
+    }, [oauthCode, oauthState, user, router]);
 
     // Handle Avatar Upload
     const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -1,6 +1,16 @@
-export default function AnimeVerseLogo() {
+type AnimeVerseLogoProps = {
+  className?: string;
+  subtitle?: string;
+  showDivider?: boolean;
+};
+
+export default function AnimeVerseLogo({
+  className = "",
+  subtitle = "WATCH • EXPLORE • IMMERSE",
+  showDivider = true,
+}: AnimeVerseLogoProps = {}) {
   return (
-    <div className="anime-verse-logo">
+    <div className={`anime-verse-logo ${className}`.trim()}>
       <svg
         viewBox="0 0 1000 180"
         role="img"
@@ -47,15 +57,19 @@ export default function AnimeVerseLogo() {
         </text>
       </svg>
 
-      <div className="logo-divider">
-        <span />
-        <b>✦</b>
-        <span />
-      </div>
+      {showDivider && (
+        <div className="logo-divider">
+          <span />
+          <b>✦</b>
+          <span />
+        </div>
+      )}
 
-      <div className="logo-subtitle eyebrow-glow">
-        WATCH <i>•</i> EXPLORE <i>•</i> IMMERSE
-      </div>
+      {subtitle && (
+        <div className="logo-subtitle eyebrow-glow">
+          {subtitle}
+        </div>
+      )}
     </div>
   );
 }

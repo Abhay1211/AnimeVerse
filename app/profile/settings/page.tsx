@@ -1,11 +1,15 @@
 "use client";
 
-import { Check, Headphones, LogOut, Play, Settings } from "lucide-react";
+import { BookmarkCheck, Check, Headphones, LogOut, Play, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { signOutUser } from "../../auth/authActions";
 import ConfirmModal from "../../components/ConfirmModal";
+import {
+    getAniListResumePausedDropped,
+    setAniListResumePausedDropped,
+} from "../../lib/anilistAuth";
 
 export default function SettingsPage() {
     const router = useRouter();
@@ -38,6 +42,10 @@ export default function SettingsPage() {
         } catch {
             return false;
         }
+    });
+
+    const [resumePausedDropped, setResumePausedDropped] = useState<boolean>(() => {
+        return getAniListResumePausedDropped();
     });
 
     const [savedNotice, setSavedNotice] = useState(false);
@@ -80,6 +88,13 @@ export default function SettingsPage() {
         } catch {
             /* ignore */
         }
+    };
+
+    const handleResumePausedDroppedToggle = () => {
+        const next = !resumePausedDropped;
+        setResumePausedDropped(next);
+        setAniListResumePausedDropped(next);
+        flashSavedNotice();
     };
 
     const handleSignOut = async () => {
@@ -251,6 +266,44 @@ export default function SettingsPage() {
                             <span
                                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow ring-0 transition duration-200 ease-in-out ${
                                     autoSkipIntro ? "translate-x-5" : "translate-x-0"
+                                }`}
+                            />
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* AniList Automation */}
+            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
+                    <BookmarkCheck size={17} className="text-[#02A9FF]" />
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+                        AniList Automation
+                    </h2>
+                </div>
+
+                <div className="space-y-4 max-w-xl">
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-black/30">
+                        <div>
+                            <strong className="block font-mono text-xs text-white">
+                                Resume Paused & Dropped Anime
+                            </strong>
+                            <span className="font-mono text-[11px] text-white/40">
+                                Automatically transition Paused or Dropped titles back to Watching when you resume playback. When disabled, your paused and dropped statuses are strictly preserved.
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={resumePausedDropped}
+                            onClick={handleResumePausedDroppedToggle}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                resumePausedDropped ? "bg-[#02A9FF]" : "bg-neutral-800"
+                            }`}
+                        >
+                            <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                    resumePausedDropped ? "translate-x-5" : "translate-x-0"
                                 }`}
                             />
                         </button>

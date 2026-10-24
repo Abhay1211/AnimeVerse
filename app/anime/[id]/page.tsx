@@ -2,102 +2,33 @@
 
 import Link from "next/link";
 import {
-    ChevronDown,
     ChevronLeft,
     ChevronRight,
-    ChevronUp,
-    Heart,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import AnimeCard from "../../components/AnimeCard";
 import AnimeNavbar from "../../components/AnimeNavbar";
 import ProviderModal, { PROVIDERS } from "../../components/ProviderModal";
+import AnimeDetailCastAndStaff from "../../components/anime-detail/AnimeDetailCastAndStaff";
+import AnimeDetailEpisodesTab from "../../components/anime-detail/AnimeDetailEpisodesTab";
+import AnimeDetailHero from "../../components/anime-detail/AnimeDetailHero";
+import AnimeDetailRelatedMedia from "../../components/anime-detail/AnimeDetailRelatedMedia";
+import AnimeDetailStats from "../../components/anime-detail/AnimeDetailStats";
 
 import {
     buildWatchStructure,
-    formatScore,
     type Anime,
 } from "../../data/anime";
-import {
-    addFavorite,
-    isAnimeFavorited,
-    removeFavorite,
-} from "../../lib/favorites";
-import { recordRecentlyViewed } from "../../lib/recentlyViewed";
-import {
-    isAnimeSaved,
-    saveAnime,
-    unsaveAnime,
-} from "../../lib/saved";
-import { getWatchProgress } from "../../lib/watchProgress";
+import { useAnimeInteractions } from "../../hooks/useAnimeInteractions";
 import { useAuthUser } from "../../lib/useAuthUser";
 
 const EPISODE_PAGE_SIZE = 9;
 
-function formatTimeLeft(seconds: number) {
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const remainingSeconds = seconds % 60;
 
-    return `${days}d ${hours}h ${minutes}m ${remainingSeconds}s`;
-}
 
-const RELATION_LABELS: Record<string, string> = {
-    ADAPTATION: "Adaptation",
-    PREQUEL: "Prequel",
-    SEQUEL: "Sequel",
-    PARENT: "Parent",
-    SIDE_STORY: "Side Story",
-    CHARACTER: "Character",
-    SUMMARY: "Summary",
-    ALTERNATIVE: "Alternative",
-    SPIN_OFF: "Spin Off",
-    SOURCE: "Source",
-    COMPILATION: "Compilation",
-    CONTAINS: "Contains",
-    OTHER: "Other",
-};
 
-/** AniList SCREAMING_SNAKE enum value -> "Screaming Snake". */
-function formatEnumLabel(value: string): string {
-    return value
-        .toLowerCase()
-        .split("_")
-        .filter(Boolean)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
-}
 
-function formatRelationType(relationType: string) {
-    return RELATION_LABELS[relationType] ?? formatEnumLabel(relationType);
-}
-
-/** AniList `Media.status` (MediaStatus) -> the hero pill's display label.
- *  Deliberately explicit (not `formatEnumLabel`) since a couple of these
- *  read nothing like their raw enum — e.g. RELEASING -> "Currently Airing",
- *  NOT_YET_RELEASED -> "Upcoming". Anything outside this exact set (a
- *  missing value, or a future AniList status this list doesn't know yet)
- *  has no entry here on purpose, so the caller can omit the pill instead of
- *  showing a raw/broken enum. */
-const STATUS_LABELS: Record<string, string> = {
-    FINISHED: "FINISHED",
-    RELEASING: "CURRENTLY AIRING",
-    NOT_YET_RELEASED: "UPCOMING",
-    HIATUS: "ON HIATUS",
-    CANCELLED: "CANCELLED",
-};
-
-/** AniList `countryOfOrigin` (ISO 3166-1 alpha-2) for the handful of
- *  countries anime/manga adaptations actually originate from — anything
- *  else just falls back to showing the raw code. */
-const COUNTRY_NAMES: Record<string, string> = {
-    JP: "Japan",
-    KR: "South Korea",
-    CN: "China",
-    TW: "Taiwan",
-};
 
 export default function AnimeDetailPage() {
     const params = useParams();
@@ -116,16 +47,6 @@ export default function AnimeDetailPage() {
     const [selectedProvider, setSelectedProvider] =
         useState<string>(PROVIDERS[0].id);
 
-    const [favoriteState, setFavoriteState] = useState<{
-        key: string | null;
-        value: boolean;
-    }>({ key: null, value: false });
-    const [favoritePending, setFavoritePending] = useState(false);
-    const [savedState, setSavedState] = useState<{
-        key: string | null;
-        value: boolean;
-    }>({ key: null, value: false });
-    const [savedPending, setSavedPending] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<
         "overview" | "episodes" | "more"
@@ -133,10 +54,6 @@ export default function AnimeDetailPage() {
     const [visibleEpisodeCount, setVisibleEpisodeCount] =
         useState(EPISODE_PAGE_SIZE);
     const [selectedEpisode, setSelectedEpisode] = useState(1);
-    const [watchProgressState, setWatchProgressState] = useState<{
-        key: string | null;
-        episode: number | null;
-    }>({ key: null, episode: null });
     const [tmdbEpisodes, setTmdbEpisodes] = useState<{
         animeId: string;
         /** TMDB metadata keyed by ABSOLUTE (franchise-wide) episode number. */
@@ -325,175 +242,22 @@ export default function AnimeDetailPage() {
         visibleEpisodeCount > EPISODE_PAGE_SIZE &&
         visibleEpisodes.length > EPISODE_PAGE_SIZE;
 
-    useEffect(() => {
-        if (authLoading || !anime) return;
-
-        if (!user) {
-            return;
-        }
-
-        let cancelled = false;
-        const key = `${user.uid}:${anime.id}`;
-
-        isAnimeSaved(user.uid, anime.id)
-            .then((value) => {
-                if (!cancelled) setSavedState({ key, value });
-            })
-            .catch((error) => {
-                if (!cancelled && process.env.NODE_ENV !== "production") {
-                    console.error("Failed to check saved anime:", error);
-                }
-                if (!cancelled) setSavedState({ key, value: false });
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [anime, authLoading, user]);
-
-    const savedKey = user && anime ? `${user.uid}:${anime.id}` : null;
-    const savedLoading =
-        authLoading ||
-        (savedKey !== null && savedState.key !== savedKey);
-    const saved =
-        savedKey !== null &&
-        savedState.key === savedKey &&
-        savedState.value;
-
-    useEffect(() => {
-        if (authLoading || !anime || !user) return;
-
-        let cancelled = false;
-        const key = `${user.uid}:${anime.id}`;
-
-        getWatchProgress(user.uid, anime.id)
-            .then((progress) => {
-                if (!cancelled) {
-                    setWatchProgressState({
-                        key,
-                        episode: progress?.episode ?? null,
-                    });
-                }
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setWatchProgressState({ key, episode: null });
-                }
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [anime, authLoading, user]);
-
-    const watchProgressKey = user && anime ? `${user.uid}:${anime.id}` : null;
-    const continueEpisode =
-        watchProgressKey !== null && watchProgressState.key === watchProgressKey
-            ? watchProgressState.episode
-            : null;
-
-    useEffect(() => {
-        if (authLoading || !anime || !user) return;
-
-        let cancelled = false;
-        const key = `${user.uid}:${anime.id}`;
-
-        isAnimeFavorited(user.uid, anime.id)
-            .then((value) => {
-                if (!cancelled) setFavoriteState({ key, value });
-            })
-            .catch((error) => {
-                if (!cancelled && process.env.NODE_ENV !== "production") {
-                    console.error("Failed to check favorite anime:", error);
-                }
-                if (!cancelled) setFavoriteState({ key, value: false });
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [anime, authLoading, user]);
-
-    const favoriteKey = user && anime ? `${user.uid}:${anime.id}` : null;
-    const favoriteLoading =
-        authLoading ||
-        (favoriteKey !== null && favoriteState.key !== favoriteKey);
-    const favorite =
-        favoriteKey !== null &&
-        favoriteState.key === favoriteKey &&
-        favoriteState.value;
-
-    const toggleFavorite = async () => {
-        if (favoritePending || favoriteLoading || authLoading || !anime) {
-            return;
-        }
-
-        if (!user) {
-            router.push("/auth");
-            return;
-        }
-
-        setFavoritePending(true);
-        const wasFavorite = favorite;
-
-        try {
-            if (wasFavorite) {
-                await removeFavorite(user.uid, anime.id);
-                setFavoriteState({ key: favoriteKey, value: false });
-                showToast("Removed from Favorites");
-            } else {
-                await addFavorite(user.uid, {
-                    animeId: anime.id,
-                    title: anime.title,
-                    poster: anime.poster,
-                });
-                setFavoriteState({ key: favoriteKey, value: true });
-                showToast("Added to Favorites");
-            }
-        } catch (error) {
-            if (process.env.NODE_ENV !== "production") {
-                console.error("Failed to update favorite anime:", error);
-            }
-            showToast("Couldn\u2019t update Favorites");
-        } finally {
-            setFavoritePending(false);
-        }
-    };
-
-    const toggleSaved = async () => {
-        if (savedPending || savedLoading || authLoading || !anime) return;
-
-        if (!user) {
-            router.push("/auth");
-            return;
-        }
-
-        setSavedPending(true);
-        const wasSaved = saved;
-
-        try {
-            if (wasSaved) {
-                await unsaveAnime(user.uid, anime.id);
-                setSavedState({ key: savedKey, value: false });
-                showToast("Removed from Saved");
-            } else {
-                await saveAnime(user.uid, {
-                    animeId: anime.id,
-                    title: anime.title,
-                    poster: anime.poster,
-                });
-                setSavedState({ key: savedKey, value: true });
-                showToast("Added to Saved");
-            }
-        } catch (error) {
-            if (process.env.NODE_ENV !== "production") {
-                console.error("Failed to update saved anime:", error);
-            }
-            showToast("Couldn\u2019t update Saved");
-        } finally {
-            setSavedPending(false);
-        }
-    };
+    const {
+        saved,
+        savedLoading,
+        savedPending,
+        toggleSaved,
+        favorite,
+        favoriteLoading,
+        favoritePending,
+        toggleFavorite,
+        continueEpisode,
+    } = useAnimeInteractions({
+        anime,
+        user,
+        authLoading,
+        onNotify: showToast,
+    });
 
     const shareAnime = async () => {
         const url = window.location.href;
@@ -545,21 +309,6 @@ export default function AnimeDetailPage() {
         loadAnime();
     }, [id]);
 
-    // Record this anime in the signed-in user's "Recently Viewed" list once its
-    // detail data is available. Fire-and-forget — it never blocks or breaks the
-    // page, does nothing when signed out, and the ref keeps React Strict Mode's
-    // double-invoke (and any re-render) to a single Firestore write per anime.
-    const recordedIdRef = useRef<string | null>(null);
-    useEffect(() => {
-        if (!anime || recordedIdRef.current === anime.id) return;
-        recordedIdRef.current = anime.id;
-
-        void recordRecentlyViewed({
-            animeId: anime.id,
-            title: anime.title,
-            poster: anime.poster,
-        });
-    }, [anime]);
 
     // Clear the countdown when the current title has no upcoming episode — the
     // same reset the airing effect used to do inline, moved to an
@@ -674,407 +423,29 @@ export default function AnimeDetailPage() {
         </div>
     );
 
-    const relatedMediaSection = anime.relatedMedia.length > 0 && (
-        <div className="anime-detail-related-media">
-            <div className="anime-detail-section-heading">
-                <span>RELATIONS</span>
-                <h3>Related Media</h3>
-            </div>
-
-            <div className="anime-related-media-grid">
-                {anime.relatedMedia.slice(0, 6).map((item) => {
-                    const isUnsupportedFormat =
-                        item.type === "MANGA" || item.type === "NOVEL";
-
-                    const cardBody = (
-                        <>
-                            <img src={item.poster} alt={item.title} />
-
-                            <div className="anime-related-media-info">
-                                <span className="anime-related-media-relation">
-                                    {formatRelationType(item.relationType)}
-                                </span>
-
-                                <strong>{item.title}</strong>
-
-                                <div className="anime-related-media-meta">
-                                    <span>{item.type}</span>
-
-                                    {item.episodes && (
-                                        <span>EP {item.episodes}</span>
-                                    )}
-
-                                    {item.duration && (
-                                        <span>{item.duration}</span>
-                                    )}
-                                </div>
-                            </div>
-                        </>
-                    );
-
-                    // Manga/Novel entries have no reader implemented yet —
-                    // keep the card visible (same markup/data) but not a
-                    // link, so it can't navigate anywhere. Every other
-                    // related-media format keeps its existing click-through
-                    // behavior.
-                    if (isUnsupportedFormat) {
-                        return (
-                            <div
-                                key={`${item.id}-${item.relationType}`}
-                                className="anime-related-media-card is-disabled"
-                                aria-disabled="true"
-                            >
-                                {cardBody}
-                            </div>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${item.id}-${item.relationType}`}
-                            href={`/anime/${item.id}`}
-                            className="anime-related-media-card"
-                        >
-                            {cardBody}
-                        </Link>
-                    );
-                })}
-            </div>
-        </div>
-    );
-
-    // Compact "Character & Voice Actor" pairing (main cast only — AniList's
-    // own ROLE,RELEVANCE sort already surfaces MAIN before
-    // SUPPORTING/BACKGROUND) plus a short list of key staff. Both come from
-    // the same anime-detail fetch (`characters`/`staff` on the existing
-    // Media query) — no extra requests per character/staff member.
-    const castAndStaffSection = (anime.characters.length > 0 ||
-        anime.staff.length > 0) && (
-        <div className="anime-detail-cast-section">
-            <div className="anime-detail-section-heading">
-                <span>PEOPLE</span>
-                <h3>Characters &amp; Staff</h3>
-            </div>
-
-            {anime.characters.length > 0 && (
-                <div className="anime-detail-cast-grid">
-                    {anime.characters.map((character) => (
-                        <div
-                            key={character.id}
-                            className="anime-detail-cast-item"
-                        >
-                            <div className="anime-detail-cast-person">
-                                {character.image && (
-                                    <img src={character.image} alt="" />
-                                )}
-
-                                <div className="anime-detail-cast-person-info">
-                                    <strong>{character.name}</strong>
-                                    <span>
-                                        {formatEnumLabel(character.role)}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {character.voiceActor && (
-                                <div className="anime-detail-cast-person is-va">
-                                    {character.voiceActor.image && (
-                                        <img
-                                            src={character.voiceActor.image}
-                                            alt=""
-                                        />
-                                    )}
-
-                                    <div className="anime-detail-cast-person-info">
-                                        <strong>
-                                            {character.voiceActor.name}
-                                        </strong>
-                                        {character.voiceActor.language && (
-                                            <span>
-                                                {character.voiceActor.language}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {anime.staff.length > 0 && (
-                <>
-                    <p className="anime-detail-staff-heading">Staff</p>
-
-                    <div className="anime-detail-staff-grid">
-                        {anime.staff.map((member, index) => (
-                            <div
-                                key={`${member.id}-${member.role}-${index}`}
-                                className="anime-detail-staff-item"
-                            >
-                                {member.image && (
-                                    <img src={member.image} alt="" />
-                                )}
-
-                                <div className="anime-detail-cast-person-info">
-                                    <strong>{member.name}</strong>
-                                    {member.role && (
-                                        <span>{member.role}</span>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </>
-            )}
-        </div>
-    );
-
     return (
         <>
             {!showProviderModal && <AnimeNavbar />}
 
             <main className="anime-detail-page">
                 {/* HERO */}
-                <section
-                    className="anime-detail-hero"
-                    style={{
-                        backgroundImage: `
-                            linear-gradient(
-                                to right,
-                                rgba(0,0,0,0.95) 0%,
-                                rgba(0,0,0,0.75) 45%,
-                                rgba(0,0,0,0.25) 100%
-                            ),
-                            linear-gradient(
-                                to top,
-                                #000 0%,
-                                transparent 60%
-                            ),
-                            url("${anime.banner || anime.poster}")
-                        `,
+                <AnimeDetailHero
+                    anime={anime}
+                    totalSeasons={totalSeasons}
+                    continueEpisode={continueEpisode}
+                    saved={saved}
+                    savedLoading={savedLoading}
+                    savedPending={savedPending}
+                    favorite={favorite}
+                    favoriteLoading={favoriteLoading}
+                    favoritePending={favoritePending}
+                    onWatch={() => {
+                        setSelectedEpisode(continueEpisode ?? 1);
+                        setShowProviderModal(true);
                     }}
-                >
-                    <div className="anime-detail-container">
-                        <div className="anime-detail-hero-inner">
-
-                            {/* LEFT CONTENT */}
-                            <div className="anime-detail-hero-content">
-
-                                <div className="anime-detail-meta">
-                                    {anime.year && (
-                                        <span>
-                                            <svg
-                                                xmlns="http://www.w3.org/2000/svg"
-                                                width="12"
-                                                height="12"
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                strokeWidth="2"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                            >
-                                                <path d="M8 2v4" />
-                                                <path d="M16 2v4" />
-                                                <rect
-                                                    width="18"
-                                                    height="18"
-                                                    x="3"
-                                                    y="4"
-                                                    rx="2"
-                                                />
-                                                <path d="M3 10h18" />
-                                            </svg>
-
-                                            {anime.year}
-                                        </span>
-                                    )}
-
-                                    <span>
-                                        <svg
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="12"
-                                            height="12"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <rect
-                                                width="20"
-                                                height="15"
-                                                x="2"
-                                                y="7"
-                                                rx="2"
-                                            />
-                                            <polyline points="17 2 12 7 7 2" />
-                                        </svg>
-
-                                        {anime.type}
-                                    </span>
-
-                                    {anime.status &&
-                                        STATUS_LABELS[anime.status] && (
-                                            <span>
-                                                <i
-                                                    className="anime-detail-status-dot"
-                                                    aria-hidden="true"
-                                                />
-                                                {STATUS_LABELS[anime.status]}
-                                            </span>
-                                        )}
-                                </div>
-
-                                <h1>{anime.title}</h1>
-
-                                {anime.nativeTitle && (
-                                    <p className="anime-detail-native-title">
-                                        {anime.nativeTitle}
-                                    </p>
-                                )}
-
-                                <div className="anime-detail-genres">
-                                    {anime.genres.map((genre) => (
-                                        <Link
-                                            key={genre}
-                                            href={`/genre/${encodeURIComponent(
-                                                genre
-                                            )}`}
-                                        >
-                                            {genre}
-                                        </Link>
-                                    ))}
-                                </div>
-
-                                <div className="anime-detail-actions">
-                                    <button
-                                        type="button"
-                                        className="anime-detail-watch"
-                                        onClick={() => {
-                                            setSelectedEpisode(continueEpisode ?? 1);
-                                            setShowProviderModal(true);
-                                        }}
-                                    >
-                                        <svg
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="14"
-                                            height="14"
-                                            viewBox="0 0 24 24"
-                                            fill="currentColor"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <polygon points="6 3 20 12 6 21 6 3" />
-                                        </svg>
-
-                                        {continueEpisode
-                                            ? `Continue Episode ${continueEpisode}`
-                                            : "Watch Now"}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        className={`anime-detail-secondary${
-                                            saved ? " is-active" : ""
-                                        }`}
-                                        aria-pressed={saved}
-                                        onClick={toggleSaved}
-                                        disabled={savedLoading || savedPending}
-                                    >
-                                        <svg
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="14"
-                                            height="14"
-                                            viewBox="0 0 24 24"
-                                            fill={saved ? "currentColor" : "none"}
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
-                                        </svg>
-
-                                        {savedPending
-                                            ? "Saving…"
-                                            : savedLoading
-                                              ? "Loading…"
-                                              : saved
-                                                ? "Unsave"
-                                                : "Save"}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        className="anime-detail-secondary"
-                                        aria-label={
-                                            favorite
-                                                ? "Remove from favorites"
-                                                : "Add to favorites"
-                                        }
-                                        aria-pressed={favorite}
-                                        onClick={toggleFavorite}
-                                        disabled={
-                                            favoriteLoading || favoritePending
-                                        }
-                                    >
-                                        <Heart
-                                            size={16}
-                                            fill={
-                                                favorite
-                                                    ? "#ff4d67"
-                                                    : "none"
-                                            }
-                                            color={
-                                                favorite
-                                                    ? "#ff4d67"
-                                                    : "currentColor"
-                                            }
-                                            aria-hidden="true"
-                                        />
-                                        Favorite
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* RIGHT POSTER */}
-                            <div className="anime-detail-poster">
-                                <img
-                                    src={anime.poster}
-                                    alt={anime.title}
-                                />
-
-                                <div className="anime-detail-poster-overlay">
-                                    <div>
-                                        <p>Seasons</p>
-                                        <strong>
-                                            {anime.type?.toUpperCase() ===
-                                            "MOVIE"
-                                                ? "—"
-                                                : totalSeasons ?? "—"}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <p>Episodes</p>
-                                        <strong>
-                                            {anime.type?.toUpperCase() ===
-                                            "MOVIE"
-                                                ? "—"
-                                                : anime.episodes ?? "Unknown"}
-                                        </strong>
-                                    </div>
-
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                    onToggleSaved={toggleSaved}
+                    onToggleFavorite={toggleFavorite}
+                />
 
                 {/* DETAILS */}
                 <div className="anime-detail-page-container">
@@ -1157,146 +528,38 @@ export default function AnimeDetailPage() {
                         </div>
 
                         {activeTab === "episodes" && (
-                            <div className="mt-6 pb-28">
-                                {detailEpisodes.length === 0 ? (
-                                    <p className="py-12 text-center font-mono text-[13px] text-white/40">
-                                        No episodes available yet.
-                                    </p>
-                                ) : (
-                                    <>
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                            {visibleEpisodes.map((episode) => {
-                                                const heading = episode.title
-                                                    ? `Episode ${episode.number} - ${episode.title}`
-                                                    : `Episode ${episode.number}`;
-
-                                                return (
-                                                    <button
-                                                        key={episode.number}
-                                                        type="button"
-                                                        title={heading}
-                                                        className="latest-episode-card w-full cursor-pointer appearance-none p-0 text-left"
-                                                        onClick={() => {
-                                                            setSelectedEpisode(
-                                                                episode.number
-                                                            );
-                                                            setShowProviderModal(
-                                                                true
-                                                            );
-                                                        }}
-                                                    >
-                                                        {episode.thumbnail && (
-                                                            // eslint-disable-next-line @next/next/no-img-element
-                                                            <img
-                                                                className="latest-episode-card-bg"
-                                                                src={
-                                                                    episode.thumbnail
-                                                                }
-                                                                alt=""
-                                                                loading="lazy"
-                                                                draggable={false}
-                                                            />
-                                                        )}
-
-                                                        <div className="latest-episode-card-shade" />
-
-                                                        <div className="latest-episode-card-body">
-                                                            <p className="latest-episode-card-title">
-                                                                <span>
-                                                                    {heading}
-                                                                </span>
-                                                                <ChevronRight
-                                                                    size={14}
-                                                                    aria-hidden="true"
-                                                                />
-                                                            </p>
-
-                                                            <p className="latest-episode-card-sub">
-                                                                Episode{" "}
-                                                                {episode.number}
-                                                                <span> · </span>
-                                                                English Sub
-                                                            </p>
-
-                                                            {episode.title && (
-                                                                <p className="latest-episode-card-native">
-                                                                    {episode.title}
-                                                                </p>
-                                                            )}
-                                                        </div>
-
-                                                        <div className="latest-episode-card-pills">
-                                                            <span className="latest-episode-pill">
-                                                                {PROVIDERS.length}{" "}
-                                                                {PROVIDERS.length === 1
-                                                                    ? "Provider"
-                                                                    : "Providers"}
-                                                            </span>
-                                                        </div>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-
-                                        {(canLoadMoreEpisodes ||
-                                            canShowLessEpisodes) && (
-                                            <div className="mt-4 flex justify-center gap-3">
-                                                {canLoadMoreEpisodes && (
-                                                    <button
-                                                        type="button"
-                                                        className="latest-episodes-toggle"
-                                                        onClick={() =>
-                                                            setVisibleEpisodeCount(
-                                                                (current) =>
-                                                                    Math.min(
-                                                                        current +
-                                                                            EPISODE_PAGE_SIZE,
-                                                                        episodeTotal
-                                                                    )
-                                                            )
-                                                        }
-                                                    >
-                                                        <ChevronDown
-                                                            size={13}
-                                                            aria-hidden="true"
-                                                        />
-                                                        LOAD MORE
-                                                    </button>
-                                                )}
-
-                                                {canShowLessEpisodes && (
-                                                    <button
-                                                        type="button"
-                                                        className="latest-episodes-toggle"
-                                                        onClick={() =>
-                                                            setVisibleEpisodeCount(
-                                                                (current) =>
-                                                                    Math.max(
-                                                                        current -
-                                                                            EPISODE_PAGE_SIZE,
-                                                                        EPISODE_PAGE_SIZE
-                                                                    )
-                                                            )
-                                                        }
-                                                    >
-                                                        <ChevronUp
-                                                            size={13}
-                                                            aria-hidden="true"
-                                                        />
-                                                        SHOW LESS
-                                                    </button>
-                                                )}
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                            </div>
+                            <AnimeDetailEpisodesTab
+                                episodes={visibleEpisodes}
+                                totalEpisodes={detailEpisodes.length}
+                                canLoadMore={canLoadMoreEpisodes}
+                                canShowLess={canShowLessEpisodes}
+                                onSelectEpisode={(episodeNumber) => {
+                                    setSelectedEpisode(episodeNumber);
+                                    setShowProviderModal(true);
+                                }}
+                                onLoadMore={() =>
+                                    setVisibleEpisodeCount((current) =>
+                                        Math.min(
+                                            current + EPISODE_PAGE_SIZE,
+                                            episodeTotal
+                                        )
+                                    )
+                                }
+                                onShowLess={() =>
+                                    setVisibleEpisodeCount((current) =>
+                                        Math.max(
+                                            current - EPISODE_PAGE_SIZE,
+                                            EPISODE_PAGE_SIZE
+                                        )
+                                    )
+                                }
+                            />
                         )}
 
                         {activeTab === "more" && (
                             <div className="anime-detail-body mt-6 pb-28">
                                 {anime.recommendations.length > 0 ||
-                                relatedMediaSection ? (
+                                anime.relatedMedia.length > 0 ? (
                                     <>
                                         {anime.recommendations.length > 0 && (
                                             <section className="catalog-row anime-detail-more-like-this">
@@ -1354,7 +617,9 @@ export default function AnimeDetailPage() {
                                             </section>
                                         )}
 
-                                        {relatedMediaSection}
+                                        <AnimeDetailRelatedMedia
+                                            relatedMedia={anime.relatedMedia}
+                                        />
                                     </>
                                 ) : (
                                     <p className="py-12 text-center font-mono text-[13px] text-white/40">
@@ -1401,216 +666,21 @@ export default function AnimeDetailPage() {
                             </div>
                         </div>
 
-                        {relatedMediaSection}
+                        <AnimeDetailRelatedMedia
+                            relatedMedia={anime.relatedMedia}
+                        />
 
-                        {castAndStaffSection}
+                        <AnimeDetailCastAndStaff
+                            characters={anime.characters}
+                            staff={anime.staff}
+                        />
 
-                        <div className="anime-detail-stats-section">
-                            <div className="anime-detail-stats">
-
-                                <div>
-                                    <span>Format</span>
-                                    <strong>{anime.type}</strong>
-                                </div>
-
-                                <div>
-                                    <span>Episodes</span>
-                                    <strong>
-                                        {anime.type?.toUpperCase() ===
-                                        "MOVIE"
-                                            ? "—"
-                                            : anime.episodes ??
-                                              "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Seasons</span>
-                                    <strong>
-                                        {anime.type?.toUpperCase() ===
-                                        "MOVIE"
-                                            ? "—"
-                                            : totalSeasons ??
-                                              "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Duration</span>
-                                    <strong>
-                                        {anime.duration
-                                            ? `${anime.duration} min`
-                                            : "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Score</span>
-                                    <strong>
-                                        {formatScore(anime.score) ??
-                                            "N/A"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Status</span>
-                                    <strong>
-                                        {anime.status || "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Studio</span>
-                                    <strong>
-                                        {displayStudios.length
-                                            ? displayStudios.join(", ")
-                                            : "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Season</span>
-                                    <strong>
-                                        {anime.season &&
-                                            anime.seasonYear
-                                            ? `${anime.season} ${anime.seasonYear}`
-                                            : "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Popularity</span>
-                                    <strong>
-                                        {anime.popularity
-                                            ? anime.popularity.toLocaleString()
-                                            : "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>MAL ID</span>
-                                    <strong>
-                                        {anime.idMal ?? "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Aired</span>
-                                    <strong>
-                                        {anime.startDate?.year
-                                            ? `${anime.startDate.year}-${String(
-                                                anime.startDate.month ?? 1
-                                            ).padStart(
-                                                2,
-                                                "0"
-                                            )}-${String(
-                                                anime.startDate.day ?? 1
-                                            ).padStart(
-                                                2,
-                                                "0"
-                                            )}${anime.endDate?.year
-                                                ? ` → ${anime.endDate.year}-${String(
-                                                    anime.endDate
-                                                        .month ?? 1
-                                                ).padStart(
-                                                    2,
-                                                    "0"
-                                                )}-${String(
-                                                    anime.endDate
-                                                        .day ?? 1
-                                                ).padStart(
-                                                    2,
-                                                    "0"
-                                                )}`
-                                                : " → Present"
-                                            }`
-                                            : "Unknown"}
-                                    </strong>
-                                </div>
-
-                                <div>
-                                    <span>Next Episode</span>
-
-                                    {anime.nextAiringEpisode ? (
-                                        <>
-                                            <strong>
-                                                Episode{" "}
-                                                {
-                                                    anime
-                                                        .nextAiringEpisode
-                                                        .episode
-                                                }
-                                            </strong>
-
-                                            <small>
-                                                {timeLeft !== null
-                                                    ? formatTimeLeft(
-                                                        timeLeft
-                                                    )
-                                                    : "Calculating..."}
-                                            </small>
-                                        </>
-                                    ) : (
-                                        <strong>N/A</strong>
-                                    )}
-                                </div>
-
-                                {/* New AniList-sourced fields below only ever
-                                    render when AniList actually returned a
-                                    value — no "Unknown"/"N/A" placeholders,
-                                    unlike the pre-existing rows above. */}
-
-                                {anime.producers.length > 0 && (
-                                    <div>
-                                        <span>Producers</span>
-                                        <strong>
-                                            {anime.producers
-                                                .slice(0, 4)
-                                                .join(", ")}
-                                        </strong>
-                                    </div>
-                                )}
-
-                                {anime.source && (
-                                    <div>
-                                        <span>Source</span>
-                                        <strong>
-                                            {formatEnumLabel(anime.source)}
-                                        </strong>
-                                    </div>
-                                )}
-
-                                {anime.countryOfOrigin && (
-                                    <div>
-                                        <span>Origin</span>
-                                        <strong>
-                                            {COUNTRY_NAMES[
-                                                anime.countryOfOrigin
-                                            ] ?? anime.countryOfOrigin}
-                                        </strong>
-                                    </div>
-                                )}
-
-                                {anime.isAdult && (
-                                    <div>
-                                        <span>Content Rating</span>
-                                        <strong>Mature (18+)</strong>
-                                    </div>
-                                )}
-
-                                {anime.synonyms.length > 0 && (
-                                    <div>
-                                        <span>Also Known As</span>
-                                        <strong>
-                                            {anime.synonyms
-                                                .slice(0, 3)
-                                                .join(", ")}
-                                        </strong>
-                                    </div>
-                                )}
-
-                            </div>
-                        </div>
+                        <AnimeDetailStats
+                            anime={anime}
+                            totalSeasons={totalSeasons}
+                            displayStudios={displayStudios}
+                            timeLeft={timeLeft}
+                        />
                             </>
                         )}
 

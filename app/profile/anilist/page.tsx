@@ -16,7 +16,9 @@ import {
     disconnectAniList,
     exchangeAniListCode,
     getAniListAuthUrl,
+    getAniListResumePausedDropped,
     saveAniListConnection,
+    setAniListResumePausedDropped,
 } from "../../lib/anilistAuth";
 import {
     fetchUserProfileData,
@@ -41,6 +43,15 @@ function AniListContent() {
     });
     const [confirmDisconnectAniList, setConfirmDisconnectAniList] = useState(false);
     const [aniListEnvConfigured, setAniListEnvConfigured] = useState<boolean | null>(null);
+    const [resumePausedDropped, setResumePausedDropped] = useState<boolean>(() => {
+        return getAniListResumePausedDropped();
+    });
+
+    const handleResumePausedDroppedToggle = () => {
+        const next = !resumePausedDropped;
+        setResumePausedDropped(next);
+        setAniListResumePausedDropped(next);
+    };
 
     const loadProfileData = useCallback(async (uid: string) => {
         try {
@@ -86,6 +97,7 @@ function AniListContent() {
 
     // Fallback: in case AniList redirect is registered directly to /profile/anilist
     const oauthCode = searchParams.get("code") || searchParams.get("anilist_code");
+    const oauthState = searchParams.get("state") || "";
     const processedCodeRef = useRef<string | null>(null);
 
     useEffect(() => {
@@ -103,7 +115,11 @@ function AniListContent() {
 
         (async () => {
             try {
-                const connection = await exchangeAniListCode(oauthCode, redirectUri);
+                const connection = await exchangeAniListCode(
+                    oauthCode,
+                    oauthState,
+                    redirectUri
+                );
                 await saveAniListConnection(user.uid, connection);
                 setProfileDoc((curr) => (curr ? { ...curr, anilist: connection } : null));
                 setAniListSuccess(`Connected to AniList as @${connection.username}!`);
@@ -116,7 +132,7 @@ function AniListContent() {
                 setConnectingAniList(false);
             }
         })();
-    }, [oauthCode, user, loadProfileData]);
+    }, [oauthCode, oauthState, user, loadProfileData]);
 
     const anilistConnection =
         profileDoc?.anilist &&
@@ -228,7 +244,8 @@ function AniListContent() {
                         LOADING ANILIST STATUS…
                     </div>
                 ) : isAniListConnected && anilistConnection ? (
-                    /* Connected State */
+                    <>
+                    {/* Connected State */}
                     <div className="p-5 sm:p-6 rounded-xl border border-white/10 bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                         <div className="flex items-center gap-4 min-w-0">
                             <div className="h-14 w-14 rounded-full border border-white/20 bg-neutral-900 overflow-hidden shrink-0 flex items-center justify-center">
@@ -280,6 +297,34 @@ function AniListContent() {
                             {disconnecting ? "Disconnecting…" : "Disconnect AniList"}
                         </button>
                     </div>
+
+                    {/* Sync Preference: Resume Paused / Dropped */}
+                    <div className="p-4 sm:p-5 rounded-xl border border-white/10 bg-white/[0.02] flex items-center justify-between gap-4">
+                        <div className="space-y-1 max-w-xl">
+                            <strong className="block font-mono text-xs text-white">
+                                Auto-Resume Paused & Dropped Anime
+                            </strong>
+                            <span className="font-mono text-[11px] text-white/50 leading-relaxed block">
+                                When enabled, watching an anime marked as Paused or Dropped on AniList will automatically transition its status back to Watching (Current). When disabled, Paused and Dropped entries are strictly preserved.
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={resumePausedDropped}
+                            onClick={handleResumePausedDroppedToggle}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                resumePausedDropped ? "bg-[#02A9FF]" : "bg-neutral-800"
+                            }`}
+                        >
+                            <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                    resumePausedDropped ? "translate-x-5" : "translate-x-0"
+                                }`}
+                            />
+                        </button>
+                    </div>
+                    </>
                 ) : (
                     /* Disconnected State */
                     <div className="p-6 rounded-xl border border-white/10 bg-white/[0.02] space-y-4">

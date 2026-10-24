@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { encryptToken, verifyFirebaseUser } from "../../../../lib/server/crypto";
+import { getAdminDb } from "../../../../lib/server/firebaseAdmin";
 
 export async function POST(request: Request) {
     try {
-        const clientId = process.env.ANILIST_CLIENT_ID || process.env.NEXT_PUBLIC_ANILIST_CLIENT_ID;
+        const clientId =
+            process.env.ANILIST_CLIENT_ID || process.env.NEXT_PUBLIC_ANILIST_CLIENT_ID;
         const clientSecret = process.env.ANILIST_CLIENT_SECRET;
 
         if (!clientId || !clientSecret) {
@@ -16,8 +19,26 @@ export async function POST(request: Request) {
             );
         }
 
+        // 1. Verify caller's Firebase identity
+        let verifiedUid: string;
+        try {
+            verifiedUid = await verifyFirebaseUser(request);
+        } catch (authErr) {
+            return NextResponse.json(
+                {
+                    error: "UNAUTHORIZED",
+                    message:
+                        authErr instanceof Error
+                            ? authErr.message
+                            : "Authentication required to exchange AniList authorization code.",
+                },
+                { status: 401 }
+            );
+        }
+
         const body = await request.json().catch(() => ({}));
         const code = typeof body.code === "string" ? body.code.trim() : "";
+        const state = typeof body.state === "string" ? body.state.trim() : "";
         const redirectUri =
             typeof body.redirectUri === "string" ? body.redirectUri.trim() : "";
 
@@ -28,7 +49,75 @@ export async function POST(request: Request) {
             );
         }
 
-        // Exchange authorization code for token with AniList
+        if (!state) {
+            return NextResponse.json(
+                {
+                    error: "MISSING_STATE",
+                    message: "OAuth state parameter is required for CSRF protection.",
+                },
+                { status: 400 }
+            );
+        }
+
+        // 2. Validate session-bound state cookie
+        const isProduction = process.env.NODE_ENV === "production";
+        const cookieHeader = request.headers.get("cookie") || "";
+        const cookieName = isProduction
+            ? "__Host-anilist-oauth-state"
+            : "anilist_oauth_state";
+
+        const cookieRegex = new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`);
+        const cookieMatch = cookieHeader.match(cookieRegex);
+        const cookieState = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
+
+        if (!cookieState || cookieState !== state) {
+            return NextResponse.json(
+                {
+                    error: "INVALID_OAUTH_SESSION",
+                    message:
+                        "OAuth state does not match the initiating browser session.",
+                },
+                { status: 403 }
+            );
+        }
+
+        // 3. Atomically consume server-side single-use state record
+        const adminDb = getAdminDb();
+        const stateDocRef = adminDb.collection("oauth_states").doc(state);
+
+        try {
+            await adminDb.runTransaction(async (tx) => {
+                const snap = await tx.get(stateDocRef);
+                if (!snap.exists) {
+                    throw new Error("OAuth state invalid or already consumed.");
+                }
+                const data = snap.data();
+                if (!data || data.uid !== verifiedUid) {
+                    throw new Error(
+                        "OAuth state does not match the authenticated user."
+                    );
+                }
+                if (Date.now() - (data.createdAt || 0) > 15 * 60 * 1000) {
+                    throw new Error("OAuth state has expired. Please try connecting again.");
+                }
+
+                // Single-use: delete immediately in transaction
+                tx.delete(stateDocRef);
+            });
+        } catch (txErr) {
+            return NextResponse.json(
+                {
+                    error: "STATE_CONSUME_FAILED",
+                    message:
+                        txErr instanceof Error
+                            ? txErr.message
+                            : "Invalid or expired OAuth state.",
+                },
+                { status: 403 }
+            );
+        }
+
+        // 4. Exchange authorization code for access token with AniList
         const tokenResponse = await fetch("https://anilist.co/api/v2/oauth/token", {
             method: "POST",
             headers: {
@@ -46,7 +135,11 @@ export async function POST(request: Request) {
 
         if (!tokenResponse.ok) {
             const errorBody = await tokenResponse.text();
-            console.error("AniList token exchange failed:", tokenResponse.status, errorBody);
+            console.error(
+                "AniList token exchange failed:",
+                tokenResponse.status,
+                errorBody
+            );
             return NextResponse.json(
                 {
                     error: "TOKEN_EXCHANGE_FAILED",
@@ -61,12 +154,24 @@ export async function POST(request: Request) {
 
         if (!accessToken) {
             return NextResponse.json(
-                { error: "NO_ACCESS_TOKEN", message: "No access token received from AniList." },
+                {
+                    error: "NO_ACCESS_TOKEN",
+                    message: "No access token received from AniList.",
+                },
                 { status: 400 }
             );
         }
 
-        // Fetch viewer identity from AniList GraphQL
+        // 5. Encrypt access token with dedicated AES-256-GCM key and vault in server-only collection
+        const encryptedToken = encryptToken(accessToken);
+        await adminDb.collection("user_secrets").doc(verifiedUid).set({
+            ciphertext: encryptedToken.ciphertext,
+            iv: encryptedToken.iv,
+            tag: encryptedToken.tag,
+            updatedAt: Date.now(),
+        });
+
+        // 6. Fetch viewer identity from AniList GraphQL
         const viewerQuery = `
             query {
                 Viewer {
@@ -93,7 +198,10 @@ export async function POST(request: Request) {
 
         if (!viewerResponse.ok) {
             return NextResponse.json(
-                { error: "VIEWER_QUERY_FAILED", message: "Failed to fetch AniList viewer profile." },
+                {
+                    error: "VIEWER_QUERY_FAILED",
+                    message: "Failed to fetch AniList viewer profile.",
+                },
                 { status: 400 }
             );
         }
@@ -103,26 +211,52 @@ export async function POST(request: Request) {
 
         if (!viewer) {
             return NextResponse.json(
-                { error: "NO_VIEWER_DATA", message: "AniList user profile not found." },
+                {
+                    error: "NO_VIEWER_DATA",
+                    message: "AniList user profile not found.",
+                },
                 { status: 404 }
             );
         }
 
-        // Return only safe, non-sensitive profile information. Access token is NOT returned.
-        return NextResponse.json({
+        const connectionData = {
+            id: viewer.id,
+            username: viewer.name,
+            avatar: viewer.avatar?.large || viewer.avatar?.medium || "",
+            siteUrl: viewer.siteUrl || `https://anilist.co/user/${viewer.name}`,
+            connectedAt: Date.now(),
+        };
+
+        // 7. Persist public connection metadata in users/{uid} via Admin SDK
+        await adminDb.collection("users").doc(verifiedUid).set(
+            { anilist: connectionData },
+            { merge: true }
+        );
+
+        // 8. Return response and clear single-use cookie
+        const response = NextResponse.json({
             success: true,
-            anilist: {
-                id: viewer.id,
-                username: viewer.name,
-                avatar: viewer.avatar?.large || viewer.avatar?.medium || "",
-                siteUrl: viewer.siteUrl || `https://anilist.co/user/${viewer.name}`,
-                connectedAt: Date.now(),
-            },
+            anilist: connectionData,
         });
+
+        response.cookies.set({
+            name: cookieName,
+            value: "",
+            httpOnly: true,
+            secure: isProduction,
+            sameSite: "lax",
+            path: "/",
+            maxAge: 0,
+        });
+
+        return response;
     } catch (error) {
         console.error("AniList exchange error:", error);
         return NextResponse.json(
-            { error: "INTERNAL_ERROR", message: "Internal error processing AniList connection." },
+            {
+                error: "INTERNAL_ERROR",
+                message: "Internal error processing AniList connection.",
+            },
             { status: 500 }
         );
     }

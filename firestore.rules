@@ -3,6 +3,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Server-only vaults: Web client SDK is completely denied.
+    // Accessible only by the Firebase Admin SDK on the server.
+    match /user_secrets/{uid} {
+      allow read, write: if false;
+    }
+
+    match /oauth_states/{stateId} {
+      allow read, write: if false;
+    }
+
     // users/{uid} — one profile document per Firebase Auth user.
     // A user may read/create/update only their own document. No cross-user
     // access; unauthenticated requests are denied. Deletes are not allowed.
@@ -48,6 +58,33 @@ service cloud.firestore {
         allow create: if request.auth != null && request.auth.uid == uid;
         allow update: if request.auth != null && request.auth.uid == uid;
         allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // anime_comments/{scopeId} — Discussion and comments per anime episode or movie.
+    // Publicly readable so all visitors (logged-in and logged-out) can view comments.
+    match /anime_comments/{scopeId} {
+      allow read: if true;
+      allow write: if false;
+
+      // anime_comments/{scopeId}/comments/{commentId}
+      // Individual user comments within an episode or movie discussion.
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if request.auth != null
+                      && request.resource.data.userId == request.auth.uid
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 1000
+                      && !request.resource.data.text.matches('^[ \\t\\r\\n]*$')
+                      && request.resource.data.username is string
+                      && request.resource.data.username.size() > 0
+                      && request.resource.data.username.size() <= 100
+                      && request.resource.data.animeId is string
+                      && request.resource.data.episode is int;
+        allow delete: if request.auth != null
+                      && resource.data.userId == request.auth.uid;
+        allow update: if false;
       }
     }
 

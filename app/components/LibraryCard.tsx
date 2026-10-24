@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart } from "lucide-react";
+import { Heart, Trash2 } from "lucide-react";
 
 import { LIBRARY_STATUSES, type LibraryStatus } from "../lib/saved";
 import { STATUS_LABELS, type LibraryEntry } from "../lib/library";
@@ -10,17 +10,20 @@ type LibraryCardProps = {
     entry: LibraryEntry;
     pending: boolean;
     onStatusChange: (entry: LibraryEntry, status: LibraryStatus) => void;
+    onRemove?: (entry: LibraryEntry) => void;
 };
 
 /**
  * A Library grid item: the shared <AnimeCard> poster plus the Library-only
  * overlays — a favourite marker, a watch-progress bar and the shelf selector.
- * The selector stops click propagation so changing status never opens the card.
+ * The selector and remove button stop click propagation so changing status
+ * or removing never opens the card.
  */
 export default function LibraryCard({
     entry,
     pending,
     onStatusChange,
+    onRemove,
 }: LibraryCardProps) {
     return (
         <div className="library-card">
@@ -50,22 +53,52 @@ export default function LibraryCard({
                 </span>
             )}
 
-            <div className="library-card-status">
+            <div className="library-card-status flex items-center gap-1.5">
                 <select
                     aria-label={`Shelf for ${entry.title}`}
                     value={entry.status}
                     disabled={pending}
                     onClick={(event) => event.stopPropagation()}
-                    onChange={(event) =>
-                        onStatusChange(entry, event.target.value as LibraryStatus)
-                    }
+                    onChange={(event) => {
+                        const val = event.target.value;
+                        if (val === "__remove__") {
+                            onRemove?.(entry);
+                        } else {
+                            onStatusChange(
+                                entry,
+                                val as LibraryStatus
+                            );
+                        }
+                    }}
                 >
                     {LIBRARY_STATUSES.map((status) => (
                         <option key={status} value={status}>
                             {STATUS_LABELS[status]}
                         </option>
                     ))}
+                    {onRemove && (
+                        <option value="__remove__">
+                            ✕ Remove from list
+                        </option>
+                    )}
                 </select>
+
+                {onRemove && (
+                    <button
+                        type="button"
+                        aria-label={`Remove ${entry.title} from list`}
+                        title="Remove from list"
+                        disabled={pending}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            event.preventDefault();
+                            onRemove(entry);
+                        }}
+                        className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md border border-white/20 bg-[rgba(5,5,5,0.82)] text-white/60 transition hover:border-rose-500/50 hover:bg-black hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                        <Trash2 size={12} aria-hidden="true" />
+                    </button>
+                )}
             </div>
         </div>
     );
