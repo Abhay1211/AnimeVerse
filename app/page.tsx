@@ -54,7 +54,7 @@ const scenes = [
 
 const creator = {
   name: "Sayonarc",
-  url: "https://www.youtube.com/sayonarc",
+  url: "https://www.youtube.com/@Sayonarc-u2k",
   icon: "/images/sayonarc.jpg",
 };
 
@@ -229,7 +229,7 @@ export default function Home() {
             mutedRef.current = true;
             video.muted = true;
             setMuted(true);
-            video.play().catch(() => {});
+            video.play().catch(() => { });
           });
         }}
         onEnded={() => changeScene(1)}
@@ -313,15 +313,15 @@ export default function Home() {
               </span>
             </button>
 
-            {/* Reel Credit */}
+            {/* Video Credit */}
             <a
               href={creator.url}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] hover:border-white/20 text-white/60 hover:text-white font-mono text-xs transition"
-              title="Cinematic reel credit"
+              title="Video credit"
             >
-              <span className="text-white/40">Reel:</span>
+              <span className="text-white/40">Video Credit:</span>
               <span className="font-medium text-white/80">{creator.name}</span>
               <ExternalLink size={12} className="text-white/40" />
             </a>
@@ -421,19 +421,16 @@ export default function Home() {
                 title="Cinematic audio status"
               >
                 <span
-                  className={`w-1 rounded-full bg-cyan-400 transition-all duration-300 ${
-                    !muted ? "h-4 animate-pulse" : "h-1.5 opacity-40"
-                  }`}
+                  className={`w-1 rounded-full bg-cyan-400 transition-all duration-300 ${!muted ? "h-4 animate-pulse" : "h-1.5 opacity-40"
+                    }`}
                 />
                 <span
-                  className={`w-1 rounded-full bg-cyan-400 transition-all duration-300 ${
-                    !muted ? "h-3 animate-pulse delay-75" : "h-2 opacity-40"
-                  }`}
+                  className={`w-1 rounded-full bg-cyan-400 transition-all duration-300 ${!muted ? "h-3 animate-pulse delay-75" : "h-2 opacity-40"
+                    }`}
                 />
                 <span
-                  className={`w-1 rounded-full bg-cyan-400 transition-all duration-300 ${
-                    !muted ? "h-4 animate-pulse delay-150" : "h-1 opacity-40"
-                  }`}
+                  className={`w-1 rounded-full bg-cyan-400 transition-all duration-300 ${!muted ? "h-4 animate-pulse delay-150" : "h-1 opacity-40"
+                    }`}
                 />
               </div>
 
@@ -462,11 +459,10 @@ export default function Home() {
                     role="tab"
                     aria-selected={isActive}
                     aria-label={`Switch to ${item.descriptor} (Scene ${index + 1})`}
-                    className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
-                      isActive
-                        ? "w-8 sm:w-10 bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.9)]"
-                        : "w-3 sm:w-4 bg-white/20 hover:bg-white/50 hover:w-6"
-                    }`}
+                    className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${isActive
+                      ? "w-8 sm:w-10 bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.9)]"
+                      : "w-3 sm:w-4 bg-white/20 hover:bg-white/50 hover:w-6"
+                      }`}
                   />
                 );
               })}
@@ -632,11 +628,10 @@ export default function Home() {
                     key={tab}
                     type="button"
                     onClick={() => setActiveFeature(index)}
-                    className={`px-4 py-2 rounded-lg font-mono text-xs font-semibold transition cursor-pointer ${
-                      activeFeature === index
-                        ? "bg-white text-black shadow-md"
-                        : "text-white/60 hover:text-white hover:bg-white/5"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-mono text-xs font-semibold transition cursor-pointer ${activeFeature === index
+                      ? "bg-white text-black shadow-md"
+                      : "text-white/60 hover:text-white hover:bg-white/5"
+                      }`}
                   >
                     {tab}
                   </button>
