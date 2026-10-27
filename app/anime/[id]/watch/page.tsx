@@ -9,6 +9,7 @@ import EpisodeRail, {
 } from "../../../components/EpisodeRail";
 import AnimeNavbar from "../../../components/AnimeNavbar";
 import WatchBreadcrumbs from "../../../components/anime-watch/WatchBreadcrumbs";
+import WatchEpisodeHeader from "../../../components/anime-watch/WatchEpisodeHeader";
 import WatchAnimeInfo from "../../../components/anime-watch/WatchAnimeInfo";
 import CommentsSection from "../../../components/CommentsSection";
 import WatchControlsBar from "../../../components/anime-watch/WatchControlsBar";
@@ -17,6 +18,7 @@ import {
     type Anime,
 } from "../../../data/anime";
 import { useAuthUser } from "../../../lib/useAuthUser";
+import { useAnimeInteractions } from "../../../hooks/useAnimeInteractions";
 import {
     useWatchSources,
     type AudioType,
@@ -360,26 +362,61 @@ export default function WatchPage() {
             ? [{ id: selectedProvider, name: selectedProvider }]
             : [];
 
+    const [toast, setToast] = useState<string | null>(null);
+    const showToast = useCallback((message: string) => {
+        setToast(message);
+        window.setTimeout(() => setToast(null), 2400);
+    }, []);
+
+    const {
+        saved,
+        savedLoading,
+        savedPending,
+        toggleSaved,
+        favorite,
+        favoriteLoading,
+        favoritePending,
+        toggleFavorite,
+    } = useAnimeInteractions({
+        anime,
+        user,
+        authLoading,
+        onNotify: showToast,
+    });
+
+    const currentEpisodeMeta = railEpisodes.find((e) => e.number === episode);
+    const currentEpisodeTitle = currentEpisodeMeta?.title;
+
     return (
-        <main className="min-h-screen bg-black pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-4 text-white">
-            <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8">
+        <main className="min-h-screen bg-[#030712] pb-[calc(7.5rem+env(safe-area-inset-bottom,24px))] pt-3 sm:pt-4 text-white">
+            <div className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-8">
+                {/* Toast feedback notification */}
+                {toast && (
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-cyan-400/30 bg-[#070b16] px-4 py-2 text-xs font-medium text-cyan-200 shadow-2xl transition"
+                    >
+                        {toast}
+                    </div>
+                )}
+
                 {/* Ad notice — visible for every provider (manual selection or
                     automatic failover), not just VidNest. Sits above the
-                    breadcrumb/player, never overlaps either. Text/styling
-                    unchanged; only the provider restriction was removed. */}
+                    breadcrumb/player, never overlaps either. */}
                 {selectedProvider && (
                     <div
                         role="status"
                         aria-live="polite"
-                        className="mb-1 overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]"
+                        className="mb-1 overflow-hidden rounded-xl border border-white/[0.06] bg-[#070b16]"
                     >
                         <div className="vidnest-notice-track">
-                            <span className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/50">
+                            <span className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/45">
                                 VidNest notice: One ad may open per episode when playback is started. This ad is provided by VidNest and is not controlled by AnimeVerse.
                             </span>
                             <span
                                 aria-hidden="true"
-                                className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/50"
+                                className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/45"
                             >
                                 VidNest notice: One ad may open per episode when playback is started. This ad is provided by VidNest and is not controlled by AnimeVerse.
                             </span>
@@ -400,12 +437,13 @@ export default function WatchPage() {
                     onNextEpisode={() => goToEpisode(episode + 1)}
                 />
 
-                {/* Main grid — desktop: ~2/3 player, ~1/3 episode sidebar.
-                    The sidebar stays a narrow fixed column; the player fills
-                    whatever's left (never the full width). */}
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
-                    {/* LEFT */}
-                    <div className="min-w-0">
+                {/* Main grid — desktop: 2-column with sticky episode sidebar.
+                    Mobile: single-column stacked in natural priority sequence:
+                    Player -> Episode Header & Actions -> Playback Controls ->
+                    Episode Rail -> Anime Info Card -> Comments. */}
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_400px] items-start">
+                    {/* 1. Video Player */}
+                    <div className="min-w-0 lg:col-start-1 lg:row-start-1 space-y-3">
                         <VideoPlayer
                             src={source?.url ?? null}
                             sessionKey={providerSessionKey}
@@ -431,62 +469,95 @@ export default function WatchPage() {
                             onPlaybackPause={handlePlaybackPause}
                         />
 
+                        {/* Playback recovery & server switcher helper when stream issue or error occurs */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#070b16] px-3.5 py-2.5 text-xs text-white/60">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-semibold text-cyan-400 shrink-0 text-xs">Server hint:</span>
+                                <span className="truncate text-xs text-white/60">
+                                    If playback fails or shows Error 224003, switch server:
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {servers
+                                    .filter((s) => s.id !== selectedProvider)
+                                    .map((s) => (
+                                        <button
+                                            key={s.id}
+                                            type="button"
+                                            onClick={() => goToProvider(s.id)}
+                                            className="cursor-pointer rounded-md border border-cyan-400/30 bg-cyan-950/30 px-2.5 py-1 font-mono text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400 hover:bg-cyan-900/40"
+                                        >
+                                            Switch to {s.name}
+                                        </button>
+                                    ))}
+                            </div>
+                        </div>
+
                         {displayError && (
-                            <div className="mt-3 text-center">
-                                <Link
-                                    href={`/anime/${animeId}`}
-                                    className="inline-block rounded-md border border-white/12 px-3.5 py-1.5 font-mono text-[11px] text-white/60 transition hover:border-white/30 hover:text-white"
-                                >
-                                    Back to anime
-                                </Link>
+                            <div className="rounded-xl border border-red-500/20 bg-red-950/20 p-4 text-center space-y-3">
+                                <p className="font-mono text-xs text-red-300">{displayError}</p>
+                                <div className="flex flex-wrap items-center justify-center gap-2">
+                                    {servers
+                                        .filter((s) => s.id !== selectedProvider)
+                                        .map((s) => (
+                                            <button
+                                                key={s.id}
+                                                type="button"
+                                                onClick={() => goToProvider(s.id)}
+                                                className="cursor-pointer rounded-lg border border-cyan-400/40 bg-cyan-950/40 px-3.5 py-2 font-mono text-xs font-semibold text-cyan-300 transition hover:bg-cyan-900/50"
+                                            >
+                                                Try {s.name}
+                                            </button>
+                                        ))}
+                                    <Link
+                                        href={`/anime/${animeId}`}
+                                        className="inline-block rounded-lg border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-white/70 transition hover:border-white/20 hover:text-white"
+                                    >
+                                        Back to anime
+                                    </Link>
+                                </div>
                             </div>
                         )}
+                    </div>
 
-                        {/* Compact anime info card — poster/rating/title,
-                            genres, synopsis, quick metadata. Reuses the same
-                            anime-detail fetch already on this page; no new
-                            request. */}
-                        {anime && (
-                            <WatchAnimeInfo
-                                anime={anime}
-                                animeId={animeId}
-                                episode={episode}
-                                isMovie={isMovie}
-                                isAniListConnected={isAniListConnected}
-                                syncLoading={syncLoading}
-                                syncNotice={syncNotice}
-                                onManualSync={handleManualSync}
-                            />
-                        )}
+                    {/* 2. Episode Information and Actions (Immediately beneath player) */}
+                    <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+                        <WatchEpisodeHeader
+                            anime={anime}
+                            animeId={animeId}
+                            episode={episode}
+                            episodeTitle={currentEpisodeTitle}
+                            seasonNumber={seasonNumber}
+                            isMovie={isMovie}
+                            hasPrev={hasPrev}
+                            hasNext={hasNext}
+                            onPrevEpisode={() => goToEpisode(episode - 1)}
+                            onNextEpisode={() => goToEpisode(episode + 1)}
+                            saved={saved}
+                            savedLoading={savedLoading}
+                            savedPending={savedPending}
+                            favorite={favorite}
+                            favoriteLoading={favoriteLoading}
+                            favoritePending={favoritePending}
+                            onToggleSaved={toggleSaved}
+                            onToggleFavorite={toggleFavorite}
+                            isAniListConnected={isAniListConnected}
+                        />
+                    </div>
 
-                        {/* Video hosts / language / server / episodes */}
+                    {/* 3. Audio and Provider Controls */}
+                    <div className="min-w-0 lg:col-start-1 lg:row-start-3">
                         <WatchControlsBar
                             type={type}
                             selectedProvider={selectedProvider}
                             servers={servers}
-                            hasPrev={hasPrev}
-                            hasNext={hasNext}
-                            isMovie={isMovie}
                             onSelectType={goToType}
                             onSelectProvider={goToProvider}
-                            onPrevEpisode={() =>
-                                goToEpisode(episode - 1)
-                            }
-                            onNextEpisode={() =>
-                                goToEpisode(episode + 1)
-                            }
-                        />
-
-                        {/* Comments section */}
-                        <CommentsSection
-                            animeId={animeId}
-                            episode={episode}
-                            isMovie={isMovie}
                         />
                     </div>
 
-                    {/* RIGHT */}
-                    <aside className="min-w-0">
+                    {/* 4. Episode Sidebar (Beside player on desktop; stacked under controls on mobile) */}
+                    <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-5 lg:sticky lg:top-4 lg:self-start">
                         <EpisodeRail
                             seasons={structure?.seasons ?? []}
                             movies={structure?.movies ?? []}
@@ -506,6 +577,31 @@ export default function WatchPage() {
                             onAiringElapsed={onAiringElapsed}
                         />
                     </aside>
+
+                    {/* 5. Anime Information Card */}
+                    {anime && (
+                        <div className="min-w-0 lg:col-start-1 lg:row-start-4">
+                            <WatchAnimeInfo
+                                anime={anime}
+                                animeId={animeId}
+                                episode={episode}
+                                isMovie={isMovie}
+                                isAniListConnected={isAniListConnected}
+                                syncLoading={syncLoading}
+                                syncNotice={syncNotice}
+                                onManualSync={handleManualSync}
+                            />
+                        </div>
+                    )}
+
+                    {/* 6. Comments Section */}
+                    <div className="min-w-0 lg:col-start-1 lg:row-start-5">
+                        <CommentsSection
+                            animeId={animeId}
+                            episode={episode}
+                            isMovie={isMovie}
+                        />
+                    </div>
                 </div>
             </div>
 

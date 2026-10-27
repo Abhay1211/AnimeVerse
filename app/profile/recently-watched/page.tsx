@@ -127,7 +127,7 @@ export default function RecentlyWatchedPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
                 <div>
                     <div className="flex items-center gap-2">
-                        <Clock3 className="text-white/70" size={22} />
+                        <Clock3 className="text-cyan-400" size={22} />
                         <h1 className="font-mono text-xl font-bold tracking-tight text-white uppercase">
                             RECENTLY WATCHED
                         </h1>
@@ -138,7 +138,7 @@ export default function RecentlyWatchedPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.04] text-white/70">
+                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-cyan-400/20 bg-cyan-400/10 text-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
                         {items.length} {items.length === 1 ? "ANIME" : "ANIMES"}
                     </span>
 
@@ -165,8 +165,8 @@ export default function RecentlyWatchedPage() {
                     <span>LOADING RECENT ACTIVITY…</span>
                 </div>
             ) : items.length === 0 ? (
-                <div className="border border-white/10 rounded-xl bg-white/[0.02] p-10 text-center my-6">
-                    <Clock3 size={40} className="mx-auto text-white/20 mb-3" />
+                <div className="border border-white/10 rounded-2xl bg-[#060913]/90 backdrop-blur-xl p-10 text-center my-6 shadow-2xl">
+                    <Clock3 size={40} className="mx-auto text-cyan-400/40 mb-3" />
                     <h2 className="font-mono text-sm font-bold text-white mb-1">
                         Your recently watched anime will appear here.
                     </h2>
@@ -175,7 +175,7 @@ export default function RecentlyWatchedPage() {
                     </p>
                     <Link
                         href="/anime"
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-bold hover:bg-white/20 transition"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)] transition"
                     >
                         EXPLORE ANIME <ArrowRight size={13} />
                     </Link>
@@ -185,7 +185,7 @@ export default function RecentlyWatchedPage() {
                     {items.map((item) => (
                         <div
                             key={item.animeId}
-                            className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0c] transition hover:border-white/25 hover:shadow-xl hover:shadow-black/50"
+                            className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#060913] transition hover:border-cyan-400/40 hover:shadow-[0_0_24px_rgba(6,182,212,0.15)]"
                         >
                             {/* Media Poster */}
                             <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-900">
@@ -201,7 +201,7 @@ export default function RecentlyWatchedPage() {
                                 )}
 
                                 {/* Gradient overlay */}
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/20" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#060913] via-black/20 to-black/20" />
 
                                 {/* Play icon overlay on hover */}
                                 <Link
@@ -217,7 +217,7 @@ export default function RecentlyWatchedPage() {
                                     className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-200"
                                     aria-label={`Watch ${item.title}`}
                                 >
-                                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur-md transition hover:scale-110">
+                                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400/20 text-cyan-400 border border-cyan-400/40 shadow-[0_0_16px_rgba(6,182,212,0.5)] backdrop-blur-md transition hover:scale-110">
                                         <Play
                                             size={18}
                                             fill="currentColor"
@@ -229,7 +229,7 @@ export default function RecentlyWatchedPage() {
                                 {/* Episode badge in top-left */}
                                 {item.episode !== null && (
                                     <div className="absolute left-2.5 top-2.5">
-                                        <span className="rounded bg-black/70 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-md border border-white/15">
+                                        <span className="rounded bg-[#060913]/80 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-400 backdrop-blur-md border border-cyan-400/30 shadow-[0_0_8px_rgba(6,182,212,0.2)]">
                                             EP {item.episode}
                                         </span>
                                     </div>
@@ -239,7 +239,7 @@ export default function RecentlyWatchedPage() {
                                 <button
                                     type="button"
                                     onClick={() => setPendingRemoval(item)}
-                                    className="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white/70 backdrop-blur-md transition hover:bg-black hover:text-white cursor-pointer"
+                                    className="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-[#060913]/80 text-white/70 backdrop-blur-md transition hover:border-red-400/40 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
                                     aria-label={`Remove ${item.title} from recently watched`}
                                     title="Remove from Recently Watched"
                                 >
@@ -251,7 +251,7 @@ export default function RecentlyWatchedPage() {
                             <div className="flex flex-1 flex-col justify-between p-3.5 space-y-3">
                                 <div className="space-y-1">
                                     {item.episode !== null && (
-                                        <span className="font-mono text-[11px] font-semibold text-white/50 block">
+                                        <span className="font-mono text-[11px] font-semibold text-cyan-400/70 block">
                                             Episode {item.episode}
                                         </span>
                                     )}
@@ -260,7 +260,7 @@ export default function RecentlyWatchedPage() {
                                         href={`/anime/${encodeURIComponent(
                                             item.animeId
                                         )}`}
-                                        className="line-clamp-1 font-mono text-xs sm:text-sm font-bold text-white hover:text-white/80 transition block"
+                                        className="line-clamp-1 font-mono text-xs sm:text-sm font-bold text-white hover:text-cyan-400 transition block"
                                         title={item.title}
                                     >
                                         {item.title}

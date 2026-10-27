@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import {
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
+    ChevronUp,
+    Share2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -49,8 +52,9 @@ export default function AnimeDetailPage() {
 
     const [toast, setToast] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<
-        "overview" | "episodes" | "more"
+        "overview" | "episodes" | "characters" | "more"
     >("overview");
+    const [synopsisExpanded, setSynopsisExpanded] = useState(false);
     const [visibleEpisodeCount, setVisibleEpisodeCount] =
         useState(EPISODE_PAGE_SIZE);
     const [selectedEpisode, setSelectedEpisode] = useState(1);
@@ -401,27 +405,7 @@ export default function AnimeDetailPage() {
         ? anime.mainStudios
         : anime.studios;
 
-    // Related-anime UI shared by the Overview layout and the "More Like
-    // This" tab, so both render exactly the same markup.
-    const recommendationsList = (
-        <div className="anime-recommendation-list">
-            {anime.recommendations.slice(0, 3).map((item) => (
-                <Link
-                    key={item.id}
-                    href={`/anime/${item.id}`}
-                    className="anime-recommendation"
-                >
-                    <img src={item.poster} alt={item.title} />
-
-                    <div className="anime-recommendation-info">
-                        <strong>{item.title}</strong>
-                    </div>
-
-                    {item.type && <span>{item.type}</span>}
-                </Link>
-            ))}
-        </div>
-    );
+    const isSynopsisLong = (anime.description?.length ?? 0) > 350;
 
     return (
         <>
@@ -447,86 +431,84 @@ export default function AnimeDetailPage() {
                     onToggleFavorite={toggleFavorite}
                 />
 
-                {/* DETAILS */}
+                {/* DETAILS CONTAINER */}
                 <div className="anime-detail-page-container">
                     <section className="anime-detail-section">
+                        {/* NAVIGATION TOOLBAR (SEGMENTED TABS + SHARE) */}
+                        <div className="anime-detail-nav-bar">
+                            <div className="anime-detail-tabs" role="tablist">
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeTab === "overview"}
+                                    className={
+                                        activeTab === "overview"
+                                            ? "active"
+                                            : ""
+                                    }
+                                    onClick={() => setActiveTab("overview")}
+                                >
+                                    Overview
+                                </button>
 
-                        <div className="anime-detail-heading-row">
-                            <h2>Details</h2>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeTab === "episodes"}
+                                    className={
+                                        activeTab === "episodes"
+                                            ? "active"
+                                            : ""
+                                    }
+                                    onClick={() => setActiveTab("episodes")}
+                                >
+                                    Episodes
+                                    {episodeTotal > 0 && (
+                                        <span className="anime-detail-tab-badge">
+                                            {episodeTotal}
+                                        </span>
+                                    )}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeTab === "characters"}
+                                    className={
+                                        activeTab === "characters"
+                                            ? "active"
+                                            : ""
+                                    }
+                                    onClick={() => setActiveTab("characters")}
+                                >
+                                    Characters &amp; Staff
+                                </button>
+
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeTab === "more"}
+                                    className={
+                                        activeTab === "more" ? "active" : ""
+                                    }
+                                    onClick={() => setActiveTab("more")}
+                                >
+                                    More Like This
+                                </button>
+                            </div>
 
                             <button
                                 type="button"
-                                className="anime-detail-share-btn"
-                                aria-label="Share"
+                                className="anime-detail-share-pill"
+                                aria-label="Share this anime"
                                 onClick={shareAnime}
                             >
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <circle cx="18" cy="5" r="3" />
-                                    <circle cx="6" cy="12" r="3" />
-                                    <circle cx="18" cy="19" r="3" />
-                                    <line
-                                        x1="8.59"
-                                        x2="15.42"
-                                        y1="13.51"
-                                        y2="17.49"
-                                    />
-                                    <line
-                                        x1="15.41"
-                                        x2="8.59"
-                                        y1="6.51"
-                                        y2="10.49"
-                                    />
-                                </svg>
+                                <Share2 size={13} aria-hidden="true" />
+                                <span>Share</span>
                             </button>
                         </div>
 
-                        <p className="anime-detail-subtitle">
-                            Explore more about {anime.title}
-                        </p>
-
-                        <div className="anime-detail-tabs">
-                            <button
-                                className={
-                                    activeTab === "overview"
-                                        ? "active"
-                                        : ""
-                                }
-                                onClick={() => setActiveTab("overview")}
-                            >
-                                Overview
-                            </button>
-
-                            <button
-                                className={
-                                    activeTab === "episodes"
-                                        ? "active"
-                                        : ""
-                                }
-                                onClick={() => setActiveTab("episodes")}
-                            >
-                                Episodes
-                            </button>
-
-                            <button
-                                className={
-                                    activeTab === "more" ? "active" : ""
-                                }
-                                onClick={() => setActiveTab("more")}
-                            >
-                                More Like This
-                            </button>
-                        </div>
-
+                        {/* EPISODES TAB */}
                         {activeTab === "episodes" && (
                             <AnimeDetailEpisodesTab
                                 episodes={visibleEpisodes}
@@ -556,6 +538,17 @@ export default function AnimeDetailPage() {
                             />
                         )}
 
+                        {/* CHARACTERS & STAFF TAB */}
+                        {activeTab === "characters" && (
+                            <div className="anime-detail-characters-tab-content">
+                                <AnimeDetailCastAndStaff
+                                    characters={anime.characters}
+                                    staff={anime.staff}
+                                />
+                            </div>
+                        )}
+
+                        {/* MORE LIKE THIS TAB */}
                         {activeTab === "more" && (
                             <div className="anime-detail-body mt-6 pb-28">
                                 {anime.recommendations.length > 0 ||
@@ -629,61 +622,120 @@ export default function AnimeDetailPage() {
                             </div>
                         )}
 
+                        {/* OVERVIEW TAB (TWO-COLUMN CINEMATIC GRID) */}
                         {activeTab === "overview" && (
-                            <>
-                        <div className="anime-detail-body">
-                            <div className="anime-detail-genre-pills">
-                                {anime.genres.map((genre) => (
-                                    <Link
-                                        key={genre}
-                                        href={`/genre/${encodeURIComponent(
-                                            genre
-                                        )}`}
-                                    >
-                                        {genre}
-                                    </Link>
-                                ))}
-                            </div>
+                            <div className="anime-detail-overview-grid">
+                                {/* MAIN / LEFT COLUMN */}
+                                <div className="anime-detail-overview-main">
+                                    {/* GENRE TAGS */}
+                                    {anime.genres.length > 0 && (
+                                        <div className="anime-detail-genre-pills">
+                                            {anime.genres.map((genre) => (
+                                                <Link
+                                                    key={genre}
+                                                    href={`/genre/${encodeURIComponent(
+                                                        genre
+                                                    )}`}
+                                                >
+                                                    {genre}
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    )}
 
-                            <div className="anime-detail-columns">
-                                <div className="anime-detail-main">
-                                    <div className="anime-detail-synopsis-header">
-                                        <h3>Synopsis</h3>
+                                    {/* SYNOPSIS CARD */}
+                                    <div className="anime-detail-synopsis-card">
+                                        <div className="anime-detail-section-heading">
+                                            <span>SYNOPSIS</span>
+                                            <h3>Storyline</h3>
+                                        </div>
+
+                                        <div
+                                            className={`anime-detail-synopsis-body${
+                                                !synopsisExpanded && isSynopsisLong
+                                                    ? " is-collapsed"
+                                                    : ""
+                                            }`}
+                                        >
+                                            <p
+                                                dangerouslySetInnerHTML={{
+                                                    __html: anime.description,
+                                                }}
+                                            />
+                                        </div>
+
+                                        {isSynopsisLong && (
+                                            <button
+                                                type="button"
+                                                className="anime-detail-synopsis-toggle"
+                                                onClick={() =>
+                                                    setSynopsisExpanded(!synopsisExpanded)
+                                                }
+                                            >
+                                                {synopsisExpanded ? (
+                                                    <>
+                                                        <span>Show Less</span>
+                                                        <ChevronUp size={14} aria-hidden="true" />
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <span>Read Full Synopsis</span>
+                                                        <ChevronDown size={14} aria-hidden="true" />
+                                                    </>
+                                                )}
+                                            </button>
+                                        )}
                                     </div>
 
-                                    <p
-                                        dangerouslySetInnerHTML={{
-                                            __html: anime.description,
-                                        }}
+                                    {/* FRANCHISE & RELATED MEDIA */}
+                                    <AnimeDetailRelatedMedia
+                                        relatedMedia={anime.relatedMedia}
                                     />
+
+                                    {/* CAST & STAFF PREVIEW */}
+                                    {(anime.characters.length > 0 ||
+                                        anime.staff.length > 0) && (
+                                        <div className="anime-detail-cast-preview-card">
+                                            <div className="anime-detail-section-heading-row">
+                                                <div className="anime-detail-section-heading">
+                                                    <span>PEOPLE</span>
+                                                    <h3>Characters &amp; Voice Actors</h3>
+                                                </div>
+
+                                                <button
+                                                    type="button"
+                                                    className="anime-detail-view-all-cast"
+                                                    onClick={() => setActiveTab("characters")}
+                                                >
+                                                    <span>
+                                                        View All (
+                                                        {anime.characters.length +
+                                                            anime.staff.length}
+                                                        )
+                                                    </span>
+                                                    <ChevronRight size={13} aria-hidden="true" />
+                                                </button>
+                                            </div>
+
+                                            <AnimeDetailCastAndStaff
+                                                characters={anime.characters.slice(0, 6)}
+                                                staff={[]}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
 
-                                <div className="anime-detail-recommendations">
-                                    <h3>More Like This</h3>
-
-                                    {recommendationsList}
-                                </div>
+                                {/* SIDEBAR / RIGHT COLUMN */}
+                                <aside className="anime-detail-overview-sidebar">
+                                    <AnimeDetailStats
+                                        anime={anime}
+                                        totalSeasons={totalSeasons}
+                                        displayStudios={displayStudios}
+                                        timeLeft={timeLeft}
+                                    />
+                                </aside>
                             </div>
-                        </div>
-
-                        <AnimeDetailRelatedMedia
-                            relatedMedia={anime.relatedMedia}
-                        />
-
-                        <AnimeDetailCastAndStaff
-                            characters={anime.characters}
-                            staff={anime.staff}
-                        />
-
-                        <AnimeDetailStats
-                            anime={anime}
-                            totalSeasons={totalSeasons}
-                            displayStudios={displayStudios}
-                            timeLeft={timeLeft}
-                        />
-                            </>
                         )}
-
                     </section>
                 </div>
             </main>

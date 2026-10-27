@@ -80,7 +80,7 @@ export default function ProfileNav() {
 
     return (
         <nav
-            className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md shadow-lg"
+            className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-xl border border-cyan-400/20 bg-[#060913]/90 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_20px_rgba(6,182,212,0.08)]"
             aria-label="Profile navigation"
             style={{ scrollbarWidth: "none" }}
         >
@@ -99,8 +99,8 @@ export default function ProfileNav() {
                         onClick={item.onClick}
                         className={`flex shrink-0 items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold transition ${
                             isActive
-                                ? "bg-white text-black shadow-sm"
-                                : "text-white/60 hover:text-white hover:bg-white/[0.06]"
+                                ? "bg-white text-black shadow-[0_0_20px_rgba(6,182,212,0.4)]"
+                                : "text-white/60 hover:text-cyan-300 hover:bg-white/[0.04]"
                         }`}
                         aria-current={isActive ? "page" : undefined}
                     >
@@ -110,8 +110,8 @@ export default function ProfileNav() {
                             <span
                                 className={`text-[9px] uppercase px-1.5 py-0.5 rounded tracking-wider ${
                                     isActive
-                                        ? "bg-black/15 text-black"
-                                        : "bg-white/10 text-white/50"
+                                        ? "bg-black/20 text-black"
+                                        : "border border-cyan-400/30 bg-cyan-950/40 text-cyan-300"
                                 }`}
                             >
                                 {item.badge}

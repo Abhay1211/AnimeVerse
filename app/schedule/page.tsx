@@ -36,6 +36,10 @@ function localDayKey(date: Date): string {
     return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
+function getReleaseKey(item: ScheduleItem): string {
+    return item.id || `${item.animeId}-${item.episode ?? "release"}-${item.airingAt}`;
+}
+
 function formatWeekHeader(start: Date): string {
     const end = addDays(start, 6);
     const startMonth = start.toLocaleDateString(undefined, { month: "long" }).toUpperCase();
@@ -159,10 +163,21 @@ export default function SchedulePage() {
             .then(async (response) => {
                 const data = (await response.json()) as ScheduleResponse & { error?: string };
                 if (!response.ok) throw new Error(data.error ?? "Unable to load release schedule.");
-                setFetchState({ status: "ready", items: data.items });
+
+                const seen = new Set<string>();
+                const uniqueItems: ScheduleItem[] = [];
+                for (const item of data.items ?? []) {
+                    const releaseKey = getReleaseKey(item);
+                    if (!seen.has(releaseKey)) {
+                        seen.add(releaseKey);
+                        uniqueItems.push(item);
+                    }
+                }
+
+                setFetchState({ status: "ready", items: uniqueItems });
 
                 if (weekStart.getTime() === startOfWeek(new Date()).getTime()) {
-                    const upcomingNow = data.items
+                    const upcomingNow = uniqueItems
                         .filter((item) => item.airingAt * 1000 > Date.now())
                         .sort((a, b) => a.airingAt - b.airingAt);
                     if (upcomingNow.length > 0) {
@@ -171,7 +186,7 @@ export default function SchedulePage() {
                 }
             })
             .catch((error: unknown) => {
-                if (error instanceof DOMException && error.name === "AbortError") return;
+                if (error && typeof error === "object" && "name" in error && error.name === "AbortError") return;
                 setFetchState({ status: "error", items: [] });
             });
 
@@ -187,17 +202,32 @@ export default function SchedulePage() {
 
     const itemsByDay = useMemo(() => {
         const grouped = new Map<string, ScheduleItem[]>();
+        const seen = new Set<string>();
         for (const item of fetchState.items) {
-            const key = localDayKey(new Date(item.airingAt * 1000));
-            grouped.set(key, [...(grouped.get(key) ?? []), item]);
+            const releaseKey = getReleaseKey(item);
+            if (seen.has(releaseKey)) continue;
+            seen.add(releaseKey);
+
+            const dayKey = localDayKey(new Date(item.airingAt * 1000));
+            const dayItems = grouped.get(dayKey) ?? [];
+            dayItems.push(item);
+            grouped.set(dayKey, dayItems);
         }
         return grouped;
     }, [fetchState.items]);
 
-    const weekUpcoming = useMemo(
-        () => fetchState.items.filter((item) => item.airingAt * 1000 > now).sort((a, b) => a.airingAt - b.airingAt),
-        [fetchState.items, now]
-    );
+    const weekUpcoming = useMemo(() => {
+        const seen = new Set<string>();
+        const upcoming: ScheduleItem[] = [];
+        for (const item of fetchState.items) {
+            if (item.airingAt * 1000 <= now) continue;
+            const releaseKey = getReleaseKey(item);
+            if (seen.has(releaseKey)) continue;
+            seen.add(releaseKey);
+            upcoming.push(item);
+        }
+        return upcoming.sort((a, b) => a.airingAt - b.airingAt);
+    }, [fetchState.items, now]);
 
     // Resolve the active next release relative to real time
     const activeNextRelease = isPastWeek
@@ -299,7 +329,7 @@ export default function SchedulePage() {
                                     <div className="schedule-day-releases">
                                         {releases.length > 0 ? (
                                             releases.map((item) => (
-                                                <ReleaseCard key={item.id} item={item} now={coarseNow} />
+                                                <ReleaseCard key={getReleaseKey(item)} item={item} now={coarseNow} />
                                             ))
                                         ) : (
                                             <p className="schedule-day-empty">No releases</p>
@@ -377,7 +407,7 @@ export default function SchedulePage() {
                     ) : (
                         <div className="schedule-upcoming-grid">
                             {weekUpcoming.slice(1, 7).map((item) => (
-                                <ReleaseCard key={item.id} item={item} now={coarseNow} />
+                                <ReleaseCard key={getReleaseKey(item)} item={item} now={coarseNow} />
                             ))}
                             {weekUpcoming.length <= 1 && fetchState.status === "ready" && (
                                 <p className="schedule-empty">No additional releases scheduled.</p>

@@ -267,7 +267,7 @@ function ProfileContent() {
                     />
                 ) : (
                     <div className="w-full h-full bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900">
-                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/25 via-neutral-950/60 to-black/90" />
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-950/40 via-[#060913]/70 to-[#030712]" />
                         <div className="absolute inset-0 flex items-center justify-center opacity-10">
                             <ImageIcon size={100} className="text-white" />
                         </div>
@@ -275,8 +275,8 @@ function ProfileContent() {
                 )}
 
                 {/* Subtle gradient overlays so text and cards blend seamlessly */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/40 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#050505]/60 via-transparent to-[#050505]/60" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-[#030712]/40 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#030712]/60 via-transparent to-[#030712]/60" />
 
                 {/* Banner quick indicator */}
                 <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
@@ -284,7 +284,7 @@ function ProfileContent() {
                         type="button"
                         onClick={() => bannerInputRef.current?.click()}
                         disabled={uploadingBanner}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 bg-black/60 text-white/80 hover:text-white hover:bg-black/85 backdrop-blur-md font-mono text-xs transition cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-400/30 bg-[#060913]/80 text-cyan-200 hover:text-white hover:border-cyan-400 hover:bg-[#060913] backdrop-blur-md font-mono text-xs transition cursor-pointer"
                         title="Upload a custom profile banner"
                     >
                         <Camera size={13} />
@@ -333,7 +333,7 @@ function ProfileContent() {
                 {/* ========================================================
                     LEFT: COMPACT PROFILE CARD
                     ======================================================== */}
-                <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 shadow-xl space-y-6">
+                <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 shadow-xl space-y-6">
                     {/* Centered Avatar */}
                     <div className="flex flex-col items-center text-center">
                         <div className="relative group">
@@ -456,7 +456,7 @@ function ProfileContent() {
                     ======================================================== */}
                 <div className="space-y-6">
                     {/* General Profile Customization Card */}
-                    <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 sm:p-7 shadow-xl space-y-6">
+                    <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-xl space-y-6">
                         <div className="flex items-center justify-between pb-4 border-b border-white/10">
                             <div>
                                 <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
@@ -570,7 +570,7 @@ function ProfileContent() {
                     </div>
 
                     {/* Image Guidelines / Recommendations Card */}
-                    <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 sm:p-7 shadow-xl space-y-4">
+                    <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-xl space-y-4">
                         <div className="flex items-center gap-2 text-white/80">
                             <Sparkles size={16} className="text-purple-400" />
                             <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">

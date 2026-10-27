@@ -89,7 +89,7 @@ export default function FavoritesPage() {
                     </p>
                 </div>
 
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.04] text-white/70 self-start sm:self-auto">
+                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-rose-500/30 bg-rose-500/10 text-rose-400 self-start sm:self-auto shadow-[0_0_10px_rgba(244,63,94,0.15)]">
                     {items.length} {items.length === 1 ? "FAVORITE" : "FAVORITES"}
                 </span>
             </div>
@@ -105,10 +105,10 @@ export default function FavoritesPage() {
                     <span>LOADING FAVORITES…</span>
                 </div>
             ) : items.length === 0 ? (
-                <div className="border border-white/10 rounded-xl bg-white/[0.02] p-12 text-center my-6">
+                <div className="border border-white/10 rounded-2xl bg-[#060913]/90 backdrop-blur-xl p-12 text-center my-6 shadow-2xl">
                     <Heart
                         size={44}
-                        className="mx-auto text-white/20 mb-3"
+                        className="mx-auto text-rose-500/30 mb-3"
                     />
                     <h3 className="font-mono text-base font-bold mb-1 text-white">
                         No Favorites Added Yet
@@ -118,7 +118,7 @@ export default function FavoritesPage() {
                     </p>
                     <Link
                         href="/anime"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-bold hover:bg-white/20 transition"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)] transition"
                     >
                         EXPLORE ANIME <ArrowRight size={14} />
                     </Link>
@@ -128,7 +128,7 @@ export default function FavoritesPage() {
                     {items.map((item) => (
                         <div
                             key={item.animeId}
-                            className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0c] transition hover:border-white/30 hover:shadow-xl hover:shadow-black/50"
+                            className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#060913] transition hover:border-cyan-400/40 hover:shadow-[0_0_24px_rgba(6,182,212,0.15)]"
                         >
                             {/* Poster image */}
                             <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-900">
@@ -143,7 +143,7 @@ export default function FavoritesPage() {
                                     <div className="h-full w-full bg-neutral-800" />
                                 )}
 
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 opacity-70 group-hover:opacity-90 transition" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#060913] via-transparent to-black/30 opacity-70 group-hover:opacity-90 transition" />
 
                                 {/* Heart badge */}
                                 <div className="absolute left-2.5 top-2.5 flex items-center justify-center h-6 w-6 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400">
@@ -154,7 +154,7 @@ export default function FavoritesPage() {
                                 <button
                                     type="button"
                                     onClick={() => setPendingRemoval(item)}
-                                    className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white/70 backdrop-blur-md transition hover:bg-black hover:text-white opacity-0 group-hover:opacity-100"
+                                    className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-[#060913]/80 text-white/70 backdrop-blur-md transition hover:bg-red-500/20 hover:border-red-400/40 hover:text-red-400 opacity-0 group-hover:opacity-100 cursor-pointer"
                                     aria-label={`Remove ${item.title} from favorites`}
                                     title="Remove from favorites"
                                 >
@@ -167,7 +167,7 @@ export default function FavoritesPage() {
                                     className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
                                     aria-label={`Open ${item.title}`}
                                 >
-                                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur-md transition hover:scale-110">
+                                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-400/20 text-cyan-400 border border-cyan-400/40 shadow-[0_0_16px_rgba(6,182,212,0.5)] backdrop-blur-md transition hover:scale-110">
                                         <Play size={16} fill="currentColor" className="ml-0.5" />
                                     </span>
                                 </Link>
@@ -177,7 +177,7 @@ export default function FavoritesPage() {
                             <div className="p-2.5 flex flex-col justify-between flex-1">
                                 <Link
                                     href={`/anime/${encodeURIComponent(item.animeId)}`}
-                                    className="line-clamp-2 font-mono text-xs font-bold text-white hover:text-white/80 transition"
+                                    className="line-clamp-2 font-mono text-xs font-bold text-white hover:text-cyan-400 transition"
                                     title={item.title}
                                 >
                                     {item.title}
@@ -187,7 +187,7 @@ export default function FavoritesPage() {
                                     <span>Added {relativeTime(item.favoritedAt)}</span>
                                     <Link
                                         href={`/anime/${encodeURIComponent(item.animeId)}`}
-                                        className="hover:text-white transition"
+                                        className="hover:text-cyan-400 transition"
                                     >
                                         VIEW →
                                     </Link>

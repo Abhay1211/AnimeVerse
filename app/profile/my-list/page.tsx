@@ -205,7 +205,7 @@ export default function MyListPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
                 <div>
                     <div className="flex items-center gap-2">
-                        <Bookmark className="text-white/70" size={22} />
+                        <Bookmark className="text-cyan-400" size={22} />
                         <h1 className="font-mono text-xl font-bold tracking-tight text-white">
                             MY LIST
                         </h1>
@@ -215,7 +215,7 @@ export default function MyListPage() {
                     </p>
                 </div>
 
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.04] text-white/70 self-start sm:self-auto">
+                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-cyan-400/20 bg-cyan-950/30 text-cyan-300 self-start sm:self-auto shadow-[0_0_10px_rgba(6,182,212,0.15)]">
                     {entries.length} {entries.length === 1 ? "TITLE" : "TITLES"}
                 </span>
             </div>
@@ -232,16 +232,16 @@ export default function MyListPage() {
                             aria-pressed={active}
                             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-mono text-xs font-semibold transition ${
                                 active
-                                    ? "bg-white text-black shadow-md"
-                                    : "bg-white/[0.04] text-white/60 hover:bg-white/[0.08] hover:text-white border border-white/10"
+                                    ? "bg-white text-black shadow-[0_0_18px_rgba(6,182,212,0.4)]"
+                                    : "bg-[#060913]/70 text-white/60 hover:bg-[#060913] hover:border-cyan-400/30 hover:text-cyan-200 border border-white/10"
                             }`}
                         >
                             <span>{tab.label}</span>
                             <span
                                 className={`text-[10px] px-1.5 py-0.2 rounded ${
                                     active
-                                        ? "bg-black/15 text-black font-bold"
-                                        : "bg-white/10 text-white/50"
+                                        ? "bg-black/20 text-black font-bold"
+                                        : "border border-cyan-400/25 bg-cyan-950/30 text-cyan-300"
                                 }`}
                             >
                                 {counts[tab.key]}
@@ -268,10 +268,10 @@ export default function MyListPage() {
                     <span>LOADING LIST…</span>
                 </div>
             ) : visible.length === 0 ? (
-                <div className="border border-white/10 rounded-xl bg-white/[0.02] p-12 text-center my-6">
+                <div className="border border-cyan-400/20 rounded-2xl bg-[#060913]/85 p-12 text-center my-6 backdrop-blur-md shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
                     <Bookmark
                         size={44}
-                        className="mx-auto text-white/20 mb-3"
+                        className="mx-auto text-cyan-400/30 mb-3"
                     />
                     {entries.length === 0 ? (
                         <>
@@ -283,7 +283,7 @@ export default function MyListPage() {
                             </p>
                             <Link
                                 href="/anime"
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-bold hover:bg-white/20 transition"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-cyan-400 bg-white text-black font-mono text-xs font-bold shadow-[0_0_20px_rgba(6,182,212,0.35)] hover:bg-cyan-50 hover:shadow-[0_0_28px_rgba(6,182,212,0.5)] transition"
                             >
                                 BROWSE ANIME →
                             </Link>
@@ -299,7 +299,7 @@ export default function MyListPage() {
                             <button
                                 type="button"
                                 onClick={() => setFilter("all")}
-                                className="font-mono text-xs text-white/70 hover:text-white underline underline-offset-4"
+                                className="font-mono text-xs text-cyan-300 hover:text-cyan-200 underline underline-offset-4"
                             >
                                 View all titles ({entries.length}) →
                             </button>

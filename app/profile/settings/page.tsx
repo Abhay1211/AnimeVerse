@@ -132,9 +132,9 @@ export default function SettingsPage() {
             </div>
 
             {/* Audio Preferences */}
-            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
-                    <Headphones size={17} className="text-white/60" />
+                    <Headphones size={17} className="text-cyan-400" />
                     <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
                         Default Audio Track
                     </h2>
@@ -150,14 +150,14 @@ export default function SettingsPage() {
                         onClick={() => handleAudioChange("sub")}
                         className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                             audioPref === "sub"
-                                ? "border-white bg-white/10 text-white shadow-md"
-                                : "border-white/10 bg-black/40 text-white/60 hover:border-white/25 hover:text-white"
+                                ? "border-cyan-400/60 bg-cyan-400/10 text-white shadow-[0_0_16px_rgba(6,182,212,0.25)]"
+                                : "border-white/10 bg-[#030712]/60 text-white/60 hover:border-cyan-400/30 hover:text-white"
                         }`}
                     >
                         <div
                             className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                                 audioPref === "sub"
-                                    ? "border-white bg-white text-black"
+                                    ? "border-cyan-400 bg-cyan-400 text-black shadow-[0_0_8px_rgba(6,182,212,0.6)]"
                                     : "border-white/40"
                             }`}
                         >
@@ -180,14 +180,14 @@ export default function SettingsPage() {
                         onClick={() => handleAudioChange("dub")}
                         className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                             audioPref === "dub"
-                                ? "border-white bg-white/10 text-white shadow-md"
-                                : "border-white/10 bg-black/40 text-white/60 hover:border-white/25 hover:text-white"
+                                ? "border-cyan-400/60 bg-cyan-400/10 text-white shadow-[0_0_16px_rgba(6,182,212,0.25)]"
+                                : "border-white/10 bg-[#030712]/60 text-white/60 hover:border-cyan-400/30 hover:text-white"
                         }`}
                     >
                         <div
                             className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                                 audioPref === "dub"
-                                    ? "border-white bg-white text-black"
+                                    ? "border-cyan-400 bg-cyan-400 text-black shadow-[0_0_8px_rgba(6,182,212,0.6)]"
                                     : "border-white/40"
                             }`}
                         >
@@ -208,9 +208,9 @@ export default function SettingsPage() {
             </div>
 
             {/* Video Player Toggles */}
-            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
-                    <Play size={17} className="text-white/60" />
+                    <Play size={17} className="text-cyan-400" />
                     <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
                         Playback Automation
                     </h2>
@@ -218,7 +218,7 @@ export default function SettingsPage() {
 
                 <div className="space-y-4 max-w-xl">
                     {/* Autoplay Next Episode */}
-                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-black/30">
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-[#030712]/60">
                         <div>
                             <strong className="block font-mono text-xs text-white">
                                 Autoplay Next Episode
@@ -233,7 +233,7 @@ export default function SettingsPage() {
                             aria-checked={autoplay}
                             onClick={handleAutoplayToggle}
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                autoplay ? "bg-white" : "bg-neutral-800"
+                                autoplay ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
                             }`}
                         >
                             <span
@@ -245,7 +245,7 @@ export default function SettingsPage() {
                     </div>
 
                     {/* Auto Skip Intro */}
-                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-black/30">
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-[#030712]/60">
                         <div>
                             <strong className="block font-mono text-xs text-white">
                                 Auto Skip Theme Songs
@@ -260,7 +260,7 @@ export default function SettingsPage() {
                             aria-checked={autoSkipIntro}
                             onClick={handleAutoSkipToggle}
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                autoSkipIntro ? "bg-white" : "bg-neutral-800"
+                                autoSkipIntro ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
                             }`}
                         >
                             <span
@@ -274,16 +274,16 @@ export default function SettingsPage() {
             </div>
 
             {/* AniList Automation */}
-            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
-                    <BookmarkCheck size={17} className="text-[#02A9FF]" />
+                    <BookmarkCheck size={17} className="text-cyan-400" />
                     <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
                         AniList Automation
                     </h2>
                 </div>
 
                 <div className="space-y-4 max-w-xl">
-                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-black/30">
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-[#030712]/60">
                         <div>
                             <strong className="block font-mono text-xs text-white">
                                 Resume Paused & Dropped Anime
@@ -298,11 +298,11 @@ export default function SettingsPage() {
                             aria-checked={resumePausedDropped}
                             onClick={handleResumePausedDroppedToggle}
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                resumePausedDropped ? "bg-[#02A9FF]" : "bg-neutral-800"
+                                resumePausedDropped ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
                             }`}
                         >
                             <span
-                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow ring-0 transition duration-200 ease-in-out ${
                                     resumePausedDropped ? "translate-x-5" : "translate-x-0"
                                 }`}
                             />
@@ -312,7 +312,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Session / Sign out */}
-            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
                     <LogOut size={17} className="text-white/60" />
                     <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
@@ -327,7 +327,7 @@ export default function SettingsPage() {
                 <button
                     type="button"
                     onClick={() => setConfirmSignOut(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 font-mono text-xs font-bold hover:bg-red-500/20 hover:border-red-500/50 transition"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 font-mono text-xs font-bold hover:bg-red-500/20 hover:border-red-500/50 transition cursor-pointer"
                 >
                     <LogOut size={14} /> SIGN OUT
                 </button>

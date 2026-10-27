@@ -339,7 +339,7 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                         className="anime-hero-logo"
                     />
                 ) : (
-                    <h1>{activeAnime.title}</h1>
+                    <h1 className="font-extrabold">{activeAnime.title}</h1>
                 )}
 
                 {genres.length > 0 && (

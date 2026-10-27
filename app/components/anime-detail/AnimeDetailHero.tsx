@@ -1,19 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Heart } from "lucide-react";
-import type { Anime } from "../../data/anime";
+import { Bookmark, Heart, Play, Star, Calendar, Tv } from "lucide-react";
+import { formatScore, type Anime } from "../../data/anime";
 
-/** AniList `Media.status` (MediaStatus) -> the hero pill's display label.
- *  Deliberately explicit (not `formatEnumLabel`) since a couple of these
- *  read nothing like their raw enum — e.g. RELEASING -> "Currently Airing",
- *  NOT_YET_RELEASED -> "Upcoming". Anything outside this exact set (a
- *  missing value, or a future AniList status this list doesn't know yet)
- *  has no entry here on purpose, so the caller can omit the pill instead of
- *  showing a raw/broken enum. */
+/** AniList `Media.status` (MediaStatus) -> the hero pill's display label. */
 const STATUS_LABELS: Record<string, string> = {
     FINISHED: "FINISHED",
-    RELEASING: "CURRENTLY AIRING",
+    RELEASING: "AIRING",
     NOT_YET_RELEASED: "UPCOMING",
     HIATUS: "ON HIATUS",
     CANCELLED: "CANCELLED",
@@ -48,6 +42,20 @@ export default function AnimeDetailHero({
     onToggleSaved,
     onToggleFavorite,
 }: AnimeDetailHeroProps) {
+    const formattedScore = formatScore(anime.score);
+
+    // Create a clean, plain-text synopsis excerpt for the hero (stripped of HTML tags)
+    const cleanExcerpt = anime.description
+        ? anime.description
+              .replace(/<[^>]*>/g, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+        : "";
+    const heroExcerpt =
+        cleanExcerpt.length > 220
+            ? `${cleanExcerpt.slice(0, 220).replace(/[,;.\s]+$/, "")}…`
+            : cleanExcerpt;
+
     return (
         <section
             className="anime-detail-hero"
@@ -55,14 +63,16 @@ export default function AnimeDetailHero({
                 backgroundImage: `
                     linear-gradient(
                         to right,
-                        rgba(0,0,0,0.95) 0%,
-                        rgba(0,0,0,0.75) 45%,
-                        rgba(0,0,0,0.25) 100%
+                        rgba(3, 7, 18, 0.98) 0%,
+                        rgba(3, 7, 18, 0.88) 35%,
+                        rgba(3, 7, 18, 0.55) 70%,
+                        rgba(3, 7, 18, 0.35) 100%
                     ),
                     linear-gradient(
                         to top,
-                        #000 0%,
-                        transparent 60%
+                        #030712 0%,
+                        rgba(3, 7, 18, 0.85) 25%,
+                        transparent 70%
                     ),
                     url("${anime.banner || anime.poster}")
                 `,
@@ -70,65 +80,39 @@ export default function AnimeDetailHero({
         >
             <div className="anime-detail-container">
                 <div className="anime-detail-hero-inner">
-                    {/* LEFT CONTENT */}
+                    {/* LEFT CONTENT COLUMN */}
                     <div className="anime-detail-hero-content">
+                        {/* METADATA CHIPS ROW */}
                         <div className="anime-detail-meta">
+                            {formattedScore && (
+                                <span className="anime-detail-meta-score">
+                                    <Star
+                                        size={12}
+                                        fill="#00f2fe"
+                                        color="#00f2fe"
+                                        aria-hidden="true"
+                                    />
+                                    <strong>{formattedScore}</strong>
+                                    <small>/10</small>
+                                </span>
+                            )}
+
                             {anime.year && (
                                 <span>
-                                    <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        width="12"
-                                        height="12"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
-                                        <path d="M8 2v4" />
-                                        <path d="M16 2v4" />
-                                        <rect
-                                            width="18"
-                                            height="18"
-                                            x="3"
-                                            y="4"
-                                            rx="2"
-                                        />
-                                        <path d="M3 10h18" />
-                                    </svg>
-
+                                    <Calendar size={12} aria-hidden="true" />
                                     {anime.year}
                                 </span>
                             )}
 
-                            <span>
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="12"
-                                    height="12"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <rect
-                                        width="20"
-                                        height="15"
-                                        x="2"
-                                        y="7"
-                                        rx="2"
-                                    />
-                                    <polyline points="17 2 12 7 7 2" />
-                                </svg>
-
-                                {anime.type}
-                            </span>
+                            {anime.type && (
+                                <span>
+                                    <Tv size={12} aria-hidden="true" />
+                                    {anime.type}
+                                </span>
+                            )}
 
                             {anime.status && STATUS_LABELS[anime.status] && (
-                                <span>
+                                <span className="anime-detail-meta-status">
                                     <i
                                         className="anime-detail-status-dot"
                                         aria-hidden="true"
@@ -136,109 +120,128 @@ export default function AnimeDetailHero({
                                     {STATUS_LABELS[anime.status]}
                                 </span>
                             )}
+
+                            {anime.isAdult && (
+                                <span className="anime-detail-meta-rating">
+                                    18+
+                                </span>
+                            )}
                         </div>
 
-                        <h1>{anime.title}</h1>
+                        {/* TITLE & NATIVE TITLE */}
+                        <div className="anime-detail-hero-titles">
+                            <h1 className="anime-detail-title">{anime.title}</h1>
 
-                        {anime.nativeTitle && (
-                            <p className="anime-detail-native-title">
-                                {anime.nativeTitle}
+                            {anime.nativeTitle && (
+                                <p className="anime-detail-native-title">
+                                    {anime.nativeTitle}
+                                </p>
+                            )}
+                        </div>
+
+                        {/* GENRES ROW */}
+                        {anime.genres.length > 0 && (
+                            <div className="anime-detail-genres">
+                                {anime.genres.map((genre) => (
+                                    <Link
+                                        key={genre}
+                                        href={`/genre/${encodeURIComponent(genre)}`}
+                                    >
+                                        {genre}
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* SYNOPSIS EXCERPT */}
+                        {heroExcerpt && (
+                            <p className="anime-detail-hero-excerpt">
+                                {heroExcerpt}
                             </p>
                         )}
 
-                        <div className="anime-detail-genres">
-                            {anime.genres.map((genre) => (
-                                <Link
-                                    key={genre}
-                                    href={`/genre/${encodeURIComponent(genre)}`}
+                        {/* ACTION BUTTONS (SEPARATED PRIMARY & SECONDARY) */}
+                        <div className="anime-detail-actions-group">
+                            <div className="anime-detail-primary-action">
+                                <button
+                                    type="button"
+                                    className="anime-detail-watch"
+                                    onClick={onWatch}
                                 >
-                                    {genre}
-                                </Link>
-                            ))}
-                        </div>
+                                    <Play
+                                        size={16}
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        {continueEpisode
+                                            ? `Continue Episode ${continueEpisode}`
+                                            : "Watch Now"}
+                                    </span>
+                                </button>
+                            </div>
 
-                        <div className="anime-detail-actions">
-                            <button
-                                type="button"
-                                className="anime-detail-watch"
-                                onClick={onWatch}
-                            >
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
+                            <div className="anime-detail-secondary-actions">
+                                <button
+                                    type="button"
+                                    className={`anime-detail-secondary${
+                                        saved ? " is-active" : ""
+                                    }`}
+                                    aria-pressed={saved}
+                                    onClick={onToggleSaved}
+                                    disabled={savedLoading || savedPending}
                                 >
-                                    <polygon points="6 3 20 12 6 21 6 3" />
-                                </svg>
+                                    <Bookmark
+                                        size={15}
+                                        fill={saved ? "currentColor" : "none"}
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        {savedPending
+                                            ? "Saving…"
+                                            : savedLoading
+                                              ? "Loading…"
+                                              : saved
+                                                ? "In My List"
+                                                : "Add to List"}
+                                    </span>
+                                </button>
 
-                                {continueEpisode
-                                    ? `Continue Episode ${continueEpisode}`
-                                    : "Watch Now"}
-                            </button>
-
-                            <button
-                                type="button"
-                                className={`anime-detail-secondary${
-                                    saved ? " is-active" : ""
-                                }`}
-                                aria-pressed={saved}
-                                onClick={onToggleSaved}
-                                disabled={savedLoading || savedPending}
-                            >
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill={saved ? "currentColor" : "none"}
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
+                                <button
+                                    type="button"
+                                    className={`anime-detail-secondary anime-detail-fav-btn${
+                                        favorite ? " is-favorited" : ""
+                                    }`}
+                                    aria-label={
+                                        favorite
+                                            ? "Remove from favorites"
+                                            : "Add to favorites"
+                                    }
+                                    aria-pressed={favorite}
+                                    onClick={onToggleFavorite}
+                                    disabled={favoriteLoading || favoritePending}
                                 >
-                                    <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
-                                </svg>
-
-                                {savedPending
-                                    ? "Saving…"
-                                    : savedLoading
-                                      ? "Loading…"
-                                      : saved
-                                        ? "Unsave"
-                                        : "Save"}
-                            </button>
-
-                            <button
-                                type="button"
-                                className="anime-detail-secondary"
-                                aria-label={
-                                    favorite
-                                        ? "Remove from favorites"
-                                        : "Add to favorites"
-                                }
-                                aria-pressed={favorite}
-                                onClick={onToggleFavorite}
-                                disabled={favoriteLoading || favoritePending}
-                            >
-                                <Heart
-                                    size={16}
-                                    fill={favorite ? "#ff4d67" : "none"}
-                                    color={favorite ? "#ff4d67" : "currentColor"}
-                                    aria-hidden="true"
-                                />
-                                Favorite
-                            </button>
+                                    <Heart
+                                        size={15}
+                                        fill={favorite ? "#ff4d67" : "none"}
+                                        color={favorite ? "#ff4d67" : "currentColor"}
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        {favoritePending
+                                            ? "…"
+                                            : favorite
+                                              ? "Favorited"
+                                              : "Favorite"}
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    {/* RIGHT POSTER */}
+                    {/* RIGHT POSTER CARD */}
                     <div className="anime-detail-poster">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={anime.poster} alt={anime.title} />
 
                         <div className="anime-detail-poster-overlay">
@@ -266,3 +269,4 @@ export default function AnimeDetailHero({
         </section>
     );
 }
+

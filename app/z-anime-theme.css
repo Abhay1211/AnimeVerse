@@ -4,17 +4,22 @@
    @import "./z-anime-theme.css";
    ========================================================= */
    :root {
+    --bg-primary: #030712;
+    --bg-surface: #060913;
+    --bg-card: rgba(10, 15, 29, 0.7);
+
     --glow-white: rgba(255, 255, 255, 0.85);
-    --glow-cyan: #4fd8ff;
-    --glow-cyan-soft: rgba(79, 216, 255, 0.55);
+    --glow-cyan: #00f2fe;
+    --glow-cyan-soft: rgba(6, 182, 212, 0.55);
+    --glow-cyan-subtle: rgba(6, 182, 212, 0.18);
     --glow-gold: #ffb347;
     --glow-gold-soft: rgba(255, 179, 71, 0.5);
 
-    --glass-dark-bg: rgba(10, 10, 12, 0.55);
-    --glass-dark-bg-hover: rgba(10, 10, 12, 0.72);
-    --glass-dark-border: rgba(255, 255, 255, 0.10);
-    --glass-dark-border-hover: rgba(255, 255, 255, 0.22);
-    --glass-dark-blur: 22px;
+    --glass-dark-bg: rgba(3, 7, 18, 0.78);
+    --glass-dark-bg-hover: rgba(6, 11, 25, 0.9);
+    --glass-dark-border: rgba(255, 255, 255, 0.08);
+    --glass-dark-border-hover: rgba(6, 182, 212, 0.35);
+    --glass-dark-blur: 24px;
 }
 
 /* =========================
@@ -196,8 +201,8 @@
     font-weight: 600;
     letter-spacing: 0.35em;
     text-transform: uppercase;
-    color: var(--glow-gold);
-    text-shadow: 0 0 10px rgba(255, 179, 71, 0.45);
+    color: var(--glow-cyan);
+    text-shadow: 0 0 10px var(--glow-cyan-soft);
 }
 
 /* =========================

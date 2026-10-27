@@ -107,10 +107,12 @@ export function useWatchSources({
     );
 
     useEffect(() => {
-        if (!provider) {
-            window.location.replace(`/anime/${animeId}`);
+        if (!provider && animeId) {
+            router.replace(
+                `/anime/${animeId}/watch?episode=${episode}&type=${type}&provider=megaplay`
+            );
         }
-    }, [provider, animeId]);
+    }, [provider, animeId, episode, type, router]);
 
     useEffect(() => {
         if (!provider) {

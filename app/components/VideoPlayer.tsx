@@ -342,7 +342,13 @@ export default function VideoPlayer({
                 return;
             }
             if (frameLoadedRef.current) return;
-            reportSourceUnavailable();
+            // Allow a short grace window so a rejected HEAD probe or slow mobile
+            // connection doesn't prematurely drop a provider whose iframe is still booting.
+            window.setTimeout(() => {
+                if (!frameLoadedRef.current) {
+                    reportSourceUnavailable();
+                }
+            }, 3500);
         });
 
         return () => controller.abort();
@@ -566,7 +572,7 @@ export default function VideoPlayer({
                 className={`absolute right-3 top-3 flex items-center gap-1.5 transition ${
                     started
                         ? sourceKind === "iframe"
-                            ? "opacity-0 group-hover:opacity-100"
+                            ? "opacity-0 hover:opacity-100 focus-within:opacity-100 sm:group-hover:opacity-100"
                             : "pointer-events-none opacity-0"
                         : "opacity-100"
                 }`}

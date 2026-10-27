@@ -187,10 +187,10 @@ function AniListContent() {
 
     return (
         <div className="space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 sm:p-7 shadow-xl space-y-6">
+            <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-2xl space-y-6">
                 <div className="flex items-center justify-between pb-4 border-b border-white/10">
                     <div className="flex items-center gap-2.5">
-                        <div className="h-9 w-9 rounded-lg bg-[#02A9FF]/15 border border-[#02A9FF]/30 flex items-center justify-center text-[#02A9FF]">
+                        <div className="h-9 w-9 rounded-lg bg-cyan-400/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400">
                             <Link2 size={19} />
                         </div>
                         <div>
@@ -205,7 +205,7 @@ function AniListContent() {
 
                     {!loading && (
                         isAniListConnected ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-mono text-[11px] font-bold">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-cyan-400/30 bg-cyan-400/10 text-cyan-400 font-mono text-[11px] font-bold shadow-[0_0_12px_rgba(6,182,212,0.2)]">
                                 <Check size={13} /> Connected
                             </span>
                         ) : (
@@ -233,7 +233,7 @@ function AniListContent() {
 
                 {/* Success feedback */}
                 {aniListSuccess && (
-                    <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-mono text-xs">
+                    <div className="flex items-center gap-2 p-3 rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300 font-mono text-xs">
                         <CheckCircle2 size={15} />
                         <span>{aniListSuccess}</span>
                     </div>
@@ -246,9 +246,9 @@ function AniListContent() {
                 ) : isAniListConnected && anilistConnection ? (
                     <>
                     {/* Connected State */}
-                    <div className="p-5 sm:p-6 rounded-xl border border-white/10 bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                    <div className="p-5 sm:p-6 rounded-xl border border-white/10 bg-[#030712]/60 hover:border-cyan-400/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                         <div className="flex items-center gap-4 min-w-0">
-                            <div className="h-14 w-14 rounded-full border border-white/20 bg-neutral-900 overflow-hidden shrink-0 flex items-center justify-center">
+                            <div className="h-14 w-14 rounded-full border border-cyan-400/30 bg-neutral-900 overflow-hidden shrink-0 flex items-center justify-center shadow-[0_0_16px_rgba(6,182,212,0.15)]">
                                 {anilistConnection.avatar ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
@@ -270,7 +270,7 @@ function AniListContent() {
                                             href={anilistConnection.siteUrl}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="text-[#02A9FF] hover:underline inline-flex items-center gap-0.5 font-mono text-[11px] shrink-0"
+                                            className="text-cyan-400 hover:underline inline-flex items-center gap-0.5 font-mono text-[11px] shrink-0"
                                         >
                                             <span>Profile</span>
                                             <ExternalLink size={11} />
@@ -280,7 +280,7 @@ function AniListContent() {
                                 <span className="font-mono text-xs text-white/60 block mt-0.5">
                                     @{anilistConnection.username}
                                 </span>
-                                <span className="font-mono text-[11px] text-emerald-400/90 block mt-1">
+                                <span className="font-mono text-[11px] text-cyan-400/90 block mt-1">
                                     AniList account connected
                                     {anilistConnection.id ? ` · ID: ${anilistConnection.id}` : ""}
                                     {anilistConnection.connectedAt ? ` · Linked ${new Date(anilistConnection.connectedAt).toLocaleDateString()}` : ""}
@@ -299,7 +299,7 @@ function AniListContent() {
                     </div>
 
                     {/* Sync Preference: Resume Paused / Dropped */}
-                    <div className="p-4 sm:p-5 rounded-xl border border-white/10 bg-white/[0.02] flex items-center justify-between gap-4">
+                    <div className="p-4 sm:p-5 rounded-xl border border-white/10 bg-[#030712]/60 flex items-center justify-between gap-4">
                         <div className="space-y-1 max-w-xl">
                             <strong className="block font-mono text-xs text-white">
                                 Auto-Resume Paused & Dropped Anime
@@ -314,11 +314,11 @@ function AniListContent() {
                             aria-checked={resumePausedDropped}
                             onClick={handleResumePausedDroppedToggle}
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                resumePausedDropped ? "bg-[#02A9FF]" : "bg-neutral-800"
+                                resumePausedDropped ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
                             }`}
                         >
                             <span
-                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow ring-0 transition duration-200 ease-in-out ${
                                     resumePausedDropped ? "translate-x-5" : "translate-x-0"
                                 }`}
                             />
@@ -327,7 +327,7 @@ function AniListContent() {
                     </>
                 ) : (
                     /* Disconnected State */
-                    <div className="p-6 rounded-xl border border-white/10 bg-white/[0.02] space-y-4">
+                    <div className="p-6 rounded-xl border border-white/10 bg-[#030712]/60 space-y-4">
                         <p className="font-mono text-xs text-white/60 leading-relaxed max-w-xl">
                             Link your AniList account to synchronize your anime data. Your watching status, ratings, and progress can be synced directly to your AniList profile.
                         </p>
@@ -336,7 +336,7 @@ function AniListContent() {
                             type="button"
                             onClick={handleConnectAniList}
                             disabled={connectingAniList}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#02A9FF] text-white font-mono text-xs font-bold hover:bg-[#02A9FF]/90 transition shadow-lg shadow-[#02A9FF]/20 cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-400 text-black font-mono text-xs font-bold hover:bg-cyan-300 transition shadow-[0_0_24px_rgba(6,182,212,0.4)] cursor-pointer disabled:opacity-50"
                         >
                             <Link2 size={15} />
                             <span>

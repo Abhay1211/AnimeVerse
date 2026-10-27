@@ -1,35 +1,7 @@
 "use client";
 
 import Link from "next/link";
-
-function Chevron({
-    direction,
-}: {
-    direction: "left" | "right";
-}) {
-    return (
-        <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            {direction === "left" ? (
-                <path d="m15 18-6-6 6-6" />
-            ) : (
-                <path d="m9 18 6-6-6-6" />
-            )}
-        </svg>
-    );
-}
-
-const crumbButton =
-    "flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-white/12 bg-white/[0.03] text-white/55 transition hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-25 disabled:hover:border-white/12 disabled:hover:text-white/55";
+import { ChevronRight, Home } from "lucide-react";
 
 export type WatchBreadcrumbsProps = {
     animeId: string;
@@ -37,10 +9,10 @@ export type WatchBreadcrumbsProps = {
     episode: number;
     seasonNumber: number;
     isMovie: boolean;
-    hasPrev: boolean;
-    hasNext: boolean;
-    onPrevEpisode: () => void;
-    onNextEpisode: () => void;
+    hasPrev?: boolean;
+    hasNext?: boolean;
+    onPrevEpisode?: () => void;
+    onNextEpisode?: () => void;
 };
 
 export default function WatchBreadcrumbs({
@@ -49,51 +21,55 @@ export default function WatchBreadcrumbs({
     episode,
     seasonNumber,
     isMovie,
-    hasPrev,
-    hasNext,
-    onPrevEpisode,
-    onNextEpisode,
 }: WatchBreadcrumbsProps) {
     return (
-        <div className="flex items-center gap-2 pb-2 pt-3 text-sm">
-            <button
-                type="button"
-                onClick={onPrevEpisode}
-                disabled={!hasPrev}
-                aria-label="Previous episode"
-                className={crumbButton}
+        <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 py-2.5 text-xs text-white/50 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+            <Link
+                href="/browse"
+                className="inline-flex items-center gap-1.5 text-white/60 hover:text-white transition-colors duration-150 shrink-0"
             >
-                <Chevron direction="left" />
-            </button>
+                <Home size={13} className="shrink-0 text-white/45" />
+                <span>Home</span>
+            </Link>
+
+            <ChevronRight
+                size={12}
+                className="text-white/20 shrink-0"
+                aria-hidden="true"
+            />
 
             <Link
                 href={`/anime/${animeId}`}
-                className="min-w-0 max-w-[52vw] truncate font-mono text-[13px] text-white/60 transition hover:text-white sm:max-w-none"
+                className="max-w-[110px] xs:max-w-[160px] sm:max-w-[280px] md:max-w-[420px] truncate text-white/60 hover:text-white transition-colors duration-150 shrink-0 font-medium"
+                title={animeTitle}
             >
                 {animeTitle ?? "Loading…"}
             </Link>
 
-            <span className="font-mono text-[13px] text-white/25">
-                /
-            </span>
+            <ChevronRight
+                size={12}
+                className="text-white/20 shrink-0"
+                aria-hidden="true"
+            />
 
-            <span className="whitespace-nowrap font-mono text-[13px] font-bold text-white">
+            <span className="text-white/40 shrink-0">Watch</span>
+
+            <ChevronRight
+                size={12}
+                className="text-white/20 shrink-0"
+                aria-hidden="true"
+            />
+
+            <span className="font-mono text-xs font-semibold text-cyan-300 whitespace-nowrap shrink-0">
                 {isMovie
-                    ? "Movie"
-                    : seasonNumber > 0
-                      ? `S${seasonNumber} E${episode}`
+                    ? "Full Movie"
+                    : seasonNumber > 1
+                      ? `S${seasonNumber} · E${episode}`
                       : `Episode ${episode}`}
             </span>
-
-            <button
-                type="button"
-                onClick={onNextEpisode}
-                disabled={!hasNext}
-                aria-label="Next episode"
-                className={crumbButton}
-            >
-                <Chevron direction="right" />
-            </button>
-        </div>
+        </nav>
     );
 }

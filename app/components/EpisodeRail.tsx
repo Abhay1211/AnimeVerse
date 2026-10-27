@@ -257,7 +257,7 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
                     type="button"
                     aria-label="Scroll seasons left"
                     onClick={() => scrollByGroup(-1)}
-                    className={`absolute left-0 top-1/2 -translate-x-1/3 -translate-y-1/2 bg-black/70 backdrop-blur-sm ${watchCircleButton}`}
+                    className={`absolute left-0 top-1/2 -translate-x-1/3 -translate-y-1/2 bg-[#070b16] ${watchCircleButton}`}
                 >
                     <ChevronIcon direction="left" />
                 </button>
@@ -268,7 +268,7 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
                     type="button"
                     aria-label="Scroll seasons right"
                     onClick={() => scrollByGroup(1)}
-                    className={`absolute right-0 top-1/2 translate-x-1/3 -translate-y-1/2 bg-black/70 backdrop-blur-sm ${watchCircleButton}`}
+                    className={`absolute right-0 top-1/2 translate-x-1/3 -translate-y-1/2 bg-[#070b16] ${watchCircleButton}`}
                 >
                     <ChevronIcon direction="right" />
                 </button>
@@ -311,9 +311,32 @@ export default function EpisodeRail({
     onAiringElapsed,
 }: EpisodeRailProps) {
     const [query, setQuery] = useState("");
+    const activeEpisodeRef = useRef<HTMLButtonElement | null>(null);
+    const episodeListContainerRef = useRef<HTMLDivElement | null>(null);
     const [nowSeconds, setNowSeconds] = useState(() =>
         Math.floor(Date.now() / 1000)
     );
+
+    useEffect(() => {
+        // Keep active episode in view within the internal scroll container ONLY, without jumping page scroll
+        const container = episodeListContainerRef.current;
+        const activeEl = activeEpisodeRef.current;
+        if (!container || !activeEl) return;
+
+        const containerTop = container.scrollTop;
+        const containerBottom = containerTop + container.clientHeight;
+        const elemTop = activeEl.offsetTop - container.offsetTop;
+        const elemBottom = elemTop + activeEl.clientHeight;
+
+        if (elemTop < containerTop) {
+            container.scrollTo({ top: elemTop, behavior: "smooth" });
+        } else if (elemBottom > containerBottom) {
+            container.scrollTo({
+                top: elemBottom - container.clientHeight,
+                behavior: "smooth",
+            });
+        }
+    }, [currentEpisode]);
 
     useEffect(() => {
         if (!nextAiring) return;
@@ -384,35 +407,35 @@ export default function EpisodeRail({
             )}
 
             {showCountdown && (
-                <div className="relative overflow-hidden rounded-2xl border border-white/10">
+                <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#070b16]">
                     {bannerImage && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                             src={bannerImage}
                             alt=""
-                            className="absolute inset-0 h-full w-full object-cover opacity-40"
+                            className="absolute inset-0 h-full w-full object-cover opacity-25"
                         />
                     )}
-                    <div className="absolute inset-0 bg-black/70" />
+                    <div className="absolute inset-0 bg-[#070b16]/85" />
 
-                    <div className="relative p-3">
+                    <div className="relative p-3.5">
                         <div className="flex items-center justify-between">
-                            <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/60">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                            <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide text-white/50">
+                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
                                 Next Airing
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-white/50">
+                            <span className="font-mono text-[11px] font-semibold text-cyan-300">
                                 EP {nextAiring!.episode}
                             </span>
                         </div>
 
                         {airingLabel && (
-                            <p className="mt-1.5 font-mono text-[11px] text-white/55">
+                            <p className="mt-1 font-mono text-xs text-white/60">
                                 {airingLabel}
                             </p>
                         )}
 
-                        <div className="mt-2 grid grid-cols-4 gap-1.5">
+                        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                             {(
                                 [
                                     ["DAYS", days],
@@ -423,12 +446,12 @@ export default function EpisodeRail({
                             ).map(([label, value]) => (
                                 <div
                                     key={label}
-                                    className="rounded-lg bg-black/50 py-1.5 text-center"
+                                    className="rounded-lg border border-white/[0.07] bg-black/40 py-1.5 text-center"
                                 >
-                                    <div className="font-mono text-[15px] font-bold leading-none text-white">
+                                    <div className="font-mono text-xs sm:text-sm font-bold text-white">
                                         {pad(value)}
                                     </div>
-                                    <div className="mt-1 font-mono text-[8px] tracking-[0.15em] text-white/35">
+                                    <div className="font-mono text-[10px] font-medium tracking-wider text-white/45">
                                         {label}
                                     </div>
                                 </div>
@@ -439,10 +462,15 @@ export default function EpisodeRail({
             )}
 
             <section>
-                <h3 className={sectionHeading}>Episodes</h3>
+                <div className="mb-2.5 flex items-center justify-between">
+                    <h3 className={sectionHeading}>Episodes</h3>
+                    <span className="font-mono text-[11px] text-white/45">
+                        {filtered.length} total
+                    </span>
+                </div>
 
                 {isMovie ? (
-                    <div className="relative overflow-hidden rounded-xl border border-white/45 bg-white/[0.07]">
+                    <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#070b16]">
                         {(fallbackThumbnail || bannerImage) && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -456,28 +484,24 @@ export default function EpisodeRail({
                         )}
                         <div className="absolute inset-0 bg-black/60" />
                         <div className="relative p-3">
-                            <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-px font-mono text-[9px] font-bold uppercase tracking-wide text-black shadow-[0_0_10px_rgba(255,255,255,0.3)]">
+                            <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-300">
                                 <BoltIcon className="h-2.5 w-2.5" />
                                 Now Playing
                             </span>
-                            <p className="mt-1.5 truncate font-mono text-[12px] font-bold text-white">
+                            <p className="mt-1.5 truncate text-xs font-semibold text-white">
                                 {animeTitle}
                             </p>
-                            <p className="mt-1 font-mono text-[10px]">
-                                <span className="text-white/40">
-                                    Full Movie
-                                </span>
+                            <p className="mt-1 font-mono text-[11px] text-white/50">
+                                <span>Full Movie</span>
                                 <span className="text-white/25">{" · "}</span>
-                                <span className="font-semibold text-white/85">
-                                    {languageLabel}
-                                </span>
+                                <span className="text-white/80">{languageLabel}</span>
                             </p>
                         </div>
                     </div>
                 ) : (
                     <>
                         <div className="relative mb-2.5">
-                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/30">
+                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
                                 <SearchIcon />
                             </span>
 
@@ -494,10 +518,11 @@ export default function EpisodeRail({
                         </div>
 
                         <div
-                            className={`max-h-[60vh] space-y-2 ${scrollArea}`}
+                            ref={episodeListContainerRef}
+                            className={`max-h-[50vh] sm:max-h-[60vh] lg:max-h-[calc(100vh-22rem)] space-y-1.5 ${scrollArea}`}
                         >
                             {filtered.length === 0 ? (
-                                <p className="py-6 text-center font-mono text-[11px] text-white/35">
+                                <p className="py-6 text-center text-xs text-white/40">
                                     No episodes match “{query}”.
                                 </p>
                             ) : (
@@ -511,12 +536,13 @@ export default function EpisodeRail({
                                     const providerCount =
                                         episode.providerCount ?? 0;
                                     const heading = episode.title
-                                        ? `Episode ${episode.number} - ${episode.title}`
+                                        ? `Episode ${episode.number} — ${episode.title}`
                                         : `Episode ${episode.number}`;
 
                                     return (
                                         <button
                                             key={episode.number}
+                                            ref={isCurrent ? activeEpisodeRef : null}
                                             type="button"
                                             onClick={() =>
                                                 onSelectEpisode(
@@ -524,103 +550,97 @@ export default function EpisodeRail({
                                                 )
                                             }
                                             aria-current={isCurrent}
-                                            className={`group/ep relative flex min-h-[74px] w-full cursor-pointer overflow-hidden rounded-xl border text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                                            className={`group/ep relative flex min-h-[70px] w-full cursor-pointer overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
                                                 isCurrent
-                                                    ? "border-white/70 ring-1 ring-white/25 shadow-[0_0_16px_rgba(255,255,255,0.1)]"
-                                                    : "border-white/10 hover:border-white/40"
+                                                    ? "border-cyan-400/60 bg-cyan-950/30"
+                                                    : "border-white/[0.07] bg-[#070b16] hover:border-white/20 hover:bg-[#0c1224]"
                                             }`}
                                         >
-                                            {thumb && (
-                                                // eslint-disable-next-line @next/next/no-img-element
-                                                <img
-                                                    src={thumb}
-                                                    alt=""
-                                                    className="absolute inset-0 h-full w-full object-cover brightness-105 saturate-[1.08] transition duration-300 group-hover/ep:scale-[1.04] group-hover/ep:brightness-125"
-                                                />
-                                            )}
-                                            {/* Readability gradient, kept to the text side so the scene stays bright */}
-                                            <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/35 to-transparent" />
-                                            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" />
+                                            {/* Left indicator bar for active episode */}
                                             {isCurrent && (
-                                                <div className="absolute inset-0 bg-white/[0.04]" />
+                                                <div className="absolute left-0 inset-y-0 w-1 bg-cyan-400 rounded-r" />
                                             )}
 
-                                            <div className="relative flex w-full items-start justify-between gap-2 p-3">
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="truncate font-mono text-[12px] font-bold leading-tight text-white">
-                                                        {heading}
-                                                    </p>
+                                            {thumb && (
+                                                 // eslint-disable-next-line @next/next/no-img-element
+                                                 <img
+                                                     src={thumb}
+                                                     alt=""
+                                                     className="absolute inset-0 h-full w-full object-cover brightness-90 saturate-[1.05] transition-transform duration-200 group-hover/ep:scale-[1.03]"
+                                                 />
+                                             )}
+                                             {/* Readability scrim */}
+                                             <div className="absolute inset-0 bg-[#070b16]/75" />
 
-                                                    <p className="mt-1 truncate font-mono text-[10px]">
-                                                        <span className="text-white/40">
-                                                            Episode{" "}
-                                                            {episode.number}
-                                                        </span>
-                                                        <span className="text-white/25">
-                                                            {" · "}
-                                                        </span>
-                                                        <span className="font-semibold text-white/85">
-                                                            {languageLabel}
-                                                        </span>
-                                                    </p>
+                                             <div className="relative flex w-full items-start justify-between gap-2 p-2.5 pl-3">
+                                                 <div className="min-w-0 flex-1">
+                                                     <p className="truncate text-xs font-semibold leading-tight text-white group-hover/ep:text-cyan-200">
+                                                         {heading}
+                                                     </p>
 
-                                                    {episode.title && (
-                                                        <p className="mt-0.5 truncate font-mono text-[10px] text-white/40">
-                                                            {episode.title}
-                                                        </p>
-                                                    )}
+                                                     <p className="mt-1 truncate font-mono text-[11px] text-white/50">
+                                                         <span>
+                                                             EP {episode.number}
+                                                         </span>
+                                                         <span className="text-white/25">
+                                                             {" · "}
+                                                         </span>
+                                                         <span className="text-white/80">
+                                                             {languageLabel}
+                                                         </span>
+                                                     </p>
 
-                                                    {(isCurrent ||
-                                                        providerCount >
-                                                            0) && (
-                                                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                                                            {isCurrent && (
-                                                                <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-px font-mono text-[9px] font-bold uppercase tracking-wide text-black shadow-[0_0_10px_rgba(255,255,255,0.3)]">
-                                                                    <BoltIcon className="h-2.5 w-2.5" />
-                                                                    Now Playing
-                                                                </span>
-                                                            )}
-                                                            {providerCount >
-                                                                0 && (
-                                                                <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/[0.09] px-1.5 py-px font-mono text-[9px] font-medium text-white/70">
-                                                                    <StackIcon className="h-2.5 w-2.5" />
-                                                                    {
-                                                                        providerCount
-                                                                    }{" "}
-                                                                    {providerCount ===
-                                                                    1
-                                                                        ? "Provider"
-                                                                        : "Providers"}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    )}
-                                                </div>
+                                                     {(isCurrent ||
+                                                         providerCount >
+                                                             0) && (
+                                                         <div className="mt-1 flex flex-wrap items-center gap-1">
+                                                             {isCurrent && (
+                                                                 <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-px font-mono text-[11px] font-semibold text-cyan-300">
+                                                                     <BoltIcon className="h-2.5 w-2.5" />
+                                                                     Now Playing
+                                                                 </span>
+                                                             )}
+                                                             {providerCount >
+                                                                 0 && (
+                                                                 <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.06] px-1.5 py-px font-mono text-[11px] font-medium text-white/60">
+                                                                     <StackIcon className="h-2.5 w-2.5" />
+                                                                     {
+                                                                         providerCount
+                                                                     }{" "}
+                                                                     {providerCount ===
+                                                                     1
+                                                                         ? "Provider"
+                                                                         : "Providers"}
+                                                                 </span>
+                                                             )}
+                                                         </div>
+                                                     )}
+                                                 </div>
 
-                                                <span className="shrink-0 rounded border border-white/15 bg-black/50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white/90 backdrop-blur-sm">
-                                                    EP {episode.number}
-                                                </span>
-                                            </div>
-                                        </button>
-                                    );
-                                })
+                                                 <span className="shrink-0 rounded border border-white/10 bg-black/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white/80 group-hover/ep:border-cyan-400/30 group-hover/ep:text-cyan-200">
+                                                     EP {episode.number}
+                                                 </span>
+                                             </div>
+                                         </button>
+                                     );
+                                 })
                             )}
                         </div>
                     </>
                 )}
             </section>
 
-            {movies.length > 0 && (
-                <section>
-                    <h3 className={sectionHeading}>Movies</h3>
+             {movies.length > 0 && (
+                 <section>
+                     <h3 className={sectionHeading}>Movies</h3>
 
-                    <div className={`max-h-[40vh] space-y-2 ${scrollArea}`}>
-                        {movies.map((movie) => (
-                            <Link
-                                key={movie.id}
-                                href={`/anime/${movie.id}`}
-                                className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2 transition hover:border-white/20 hover:bg-white/[0.045]"
-                            >
+                     <div className={`max-h-[40vh] space-y-1.5 ${scrollArea}`}>
+                         {movies.map((movie) => (
+                             <Link
+                                 key={movie.id}
+                                 href={`/anime/${movie.id}`}
+                                 className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-white/[0.07] bg-[#070b16] p-2 transition-colors duration-150 hover:border-white/20 hover:bg-[#0c1224]"
+                             >
                                 <div className="aspect-[2/3] w-10 shrink-0 overflow-hidden rounded bg-white/5">
                                     {movie.poster && (
                                         // eslint-disable-next-line @next/next/no-img-element
@@ -632,11 +652,11 @@ export default function EpisodeRail({
                                     )}
                                 </div>
 
-                                <span className="min-w-0 flex-1 truncate font-mono text-[12px] font-medium text-white/85">
+                                <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/85">
                                     {movie.title}
                                 </span>
 
-                                <span className="shrink-0 rounded border border-white/10 bg-white/[0.04] px-1.5 py-px font-mono text-[9px] font-bold uppercase tracking-wide text-white/45">
+                                <span className="shrink-0 rounded border border-white/10 bg-white/[0.04] px-1.5 py-px font-mono text-[11px] font-medium text-white/50">
                                     Movie
                                 </span>
                             </Link>

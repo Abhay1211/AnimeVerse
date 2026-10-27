@@ -102,7 +102,7 @@ export default function AccountPage() {
 
     return (
         <div className="space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[#0d0d0d]/80 backdrop-blur-md p-6 sm:p-7 shadow-xl space-y-6">
+            <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-2xl space-y-6">
                 <div>
                     <h1 className="font-mono text-base font-bold text-white uppercase tracking-wider">
                         Account Information
@@ -117,7 +117,7 @@ export default function AccountPage() {
                     <div
                         className={`flex items-center gap-2 p-3 rounded-lg border font-mono text-xs ${
                             accountMsg.ok
-                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-300"
                                 : "border-red-500/30 bg-red-500/10 text-red-400"
                         }`}
                     >
@@ -149,7 +149,7 @@ export default function AccountPage() {
                                 <input
                                     id="profile-displayname"
                                     type="text"
-                                    className="w-full h-10 px-3.5 pl-9 rounded-lg border border-white/15 bg-black/40 text-white font-mono text-xs focus:outline-none focus:border-white/50 transition"
+                                    className="w-full h-10 px-3.5 pl-9 rounded-lg border border-white/15 bg-[#030712] text-white font-mono text-xs focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition"
                                     value={nameDraft}
                                     maxLength={MAX_NAME_LENGTH}
                                     autoComplete="nickname"
@@ -167,7 +167,7 @@ export default function AccountPage() {
                             <button
                                 type="submit"
                                 disabled={savingName || !nameDirty || Boolean(nameError)}
-                                className="h-10 px-4 rounded-lg bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                                className="h-10 px-4 rounded-lg bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_16px_rgba(6,182,212,0.35)] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
                             >
                                 {savingName ? "Saving…" : "Save Name"}
                             </button>
@@ -183,7 +183,7 @@ export default function AccountPage() {
                         <div
                             className={`flex items-center gap-2 p-3 rounded-lg border font-mono text-xs ${
                                 nameMsg.ok
-                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                    ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-300"
                                     : "border-red-500/30 bg-red-500/10 text-red-400"
                             }`}
                         >
@@ -200,9 +200,9 @@ export default function AccountPage() {
                 {/* Credentials Grid: Email & Password */}
                 <div className="grid grid-cols-1 gap-3 pt-1">
                     {/* Email Address Card */}
-                    <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <div className="p-4 rounded-xl border border-white/10 bg-[#030712]/60 hover:border-cyan-400/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-10 w-10 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white/70 shrink-0">
+                            <div className="h-10 w-10 rounded-lg bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400 shrink-0">
                                 <Mail size={18} />
                             </div>
                             <div className="min-w-0">
@@ -219,7 +219,7 @@ export default function AccountPage() {
                                 <button
                                     type="button"
                                     onClick={() => setChangeEmailOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-semibold hover:bg-white/20 transition cursor-pointer"
+                                    className="px-3.5 py-1.5 rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-400 font-mono text-xs font-semibold hover:bg-cyan-400/20 hover:border-cyan-400/50 hover:shadow-[0_0_12px_rgba(6,182,212,0.25)] transition cursor-pointer"
                                 >
                                     Change Email
                                 </button>
@@ -233,9 +233,9 @@ export default function AccountPage() {
                     </div>
 
                     {/* Password Card */}
-                    <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <div className="p-4 rounded-xl border border-white/10 bg-[#030712]/60 hover:border-cyan-400/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-10 w-10 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-white/70 shrink-0">
+                            <div className="h-10 w-10 rounded-lg bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400 shrink-0">
                                 {isPasswordProvider ? <KeyRound size={18} /> : <Shield size={18} />}
                             </div>
                             <div className="min-w-0">
@@ -254,7 +254,7 @@ export default function AccountPage() {
                                 <button
                                     type="button"
                                     onClick={() => setChangePasswordOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-white font-mono text-xs font-semibold hover:bg-white/20 transition cursor-pointer"
+                                    className="px-3.5 py-1.5 rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-400 font-mono text-xs font-semibold hover:bg-cyan-400/20 hover:border-cyan-400/50 hover:shadow-[0_0_12px_rgba(6,182,212,0.25)] transition cursor-pointer"
                                 >
                                     Change Password
                                 </button>

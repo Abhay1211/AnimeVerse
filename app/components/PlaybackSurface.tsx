@@ -276,11 +276,12 @@ export default function PlaybackSurface({
                 title={title ?? "Video player"}
                 width="100%"
                 height="100%"
-                className="absolute inset-0 h-full w-full"
-                style={{ aspectRatio: "16 / 9", border: 0 }}
-                allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock"
+                className="absolute inset-0 h-full w-full border-0"
+                style={{ border: 0 }}
+                allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock; accelerometer; gyroscope; clipboard-write"
                 sandbox={sandboxAttr}
                 allowFullScreen
+                {...({ playsInline: true, "webkit-playsinline": "true" } as unknown as React.IframeHTMLAttributes<HTMLIFrameElement>)}
                 referrerPolicy="origin"
                 onLoad={handleIframeLoad}
                 onError={onError}

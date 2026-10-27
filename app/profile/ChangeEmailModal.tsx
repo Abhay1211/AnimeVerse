@@ -113,12 +113,12 @@ export default function ChangeEmailModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={`${baseId}-title`}
-                className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0d0d0d] p-6 shadow-2xl space-y-5 text-white"
+                className="w-full max-w-md rounded-2xl border border-cyan-400/25 bg-[#060913]/95 backdrop-blur-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.8)] space-y-5 text-white"
             >
                 {/* Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-white/10">
                     <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center text-white">
+                        <div className="h-8 w-8 rounded-lg bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400">
                             <Mail size={16} />
                         </div>
                         <h3 id={`${baseId}-title`} className="font-mono text-sm font-bold uppercase tracking-wider text-white">
@@ -129,7 +129,7 @@ export default function ChangeEmailModal({
                         type="button"
                         onClick={onClose}
                         disabled={busy}
-                        className="text-white/40 hover:text-white transition disabled:opacity-30 cursor-pointer p-1"
+                        className="text-white/40 hover:text-cyan-400 transition disabled:opacity-30 cursor-pointer p-1"
                         aria-label="Close"
                     >
                         <X size={18} />
@@ -148,7 +148,7 @@ export default function ChangeEmailModal({
                         <label className="block font-mono text-[11px] text-white/50 mb-1 uppercase tracking-wider">
                             Current Email
                         </label>
-                        <div className="px-3.5 py-2 rounded-lg border border-white/10 bg-white/[0.02] text-white/40 font-mono text-xs truncate">
+                        <div className="px-3.5 py-2 rounded-lg border border-white/10 bg-[#030712]/60 text-white/40 font-mono text-xs truncate">
                             {currentEmail}
                         </div>
                     </div>
@@ -170,7 +170,7 @@ export default function ChangeEmailModal({
                                     setError(null);
                                 }}
                                 placeholder="name@example.com"
-                                className="w-full h-10 px-3.5 pl-9 rounded-lg border border-white/15 bg-black/50 text-white font-mono text-xs focus:outline-none focus:border-white/50 transition"
+                                className="w-full h-10 px-3.5 pl-9 rounded-lg border border-white/15 bg-[#030712] text-white font-mono text-xs focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition"
                             />
                             <Mail size={14} className="absolute left-3 top-3 text-white/40" />
                         </div>
@@ -192,13 +192,13 @@ export default function ChangeEmailModal({
                                     setError(null);
                                 }}
                                 placeholder="••••••••••••"
-                                className="w-full h-10 px-3.5 pl-9 pr-9 rounded-lg border border-white/15 bg-black/50 text-white font-mono text-xs focus:outline-none focus:border-white/50 transition"
+                                className="w-full h-10 px-3.5 pl-9 pr-9 rounded-lg border border-white/15 bg-[#030712] text-white font-mono text-xs focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition"
                             />
                             <Lock size={14} className="absolute left-3 top-3 text-white/40" />
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-2.5 text-white/40 hover:text-white transition cursor-pointer"
+                                className="absolute right-3 top-2.5 text-white/40 hover:text-cyan-400 transition cursor-pointer"
                                 aria-label={showPassword ? "Hide password" : "Show password"}
                             >
                                 {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -227,7 +227,7 @@ export default function ChangeEmailModal({
                         <button
                             type="submit"
                             disabled={busy || !newEmail.trim() || !currentPassword}
-                            className="px-5 py-2 rounded-lg bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
+                            className="px-5 py-2 rounded-lg bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_16px_rgba(6,182,212,0.35)] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
                         >
                             {busy ? (
                                 "Updating…"
