@@ -11,8 +11,8 @@ import {
     type WheelEvent as ReactWheelEvent,
 } from "react";
 import type { WatchMovie, WatchSeason } from "../data/anime";
+import CarouselNavButton from "./ui/CarouselNavButton";
 import {
-    watchCircleButton,
     watchPill,
     watchSearchInput,
     watchSectionHeading,
@@ -91,32 +91,6 @@ function StackIcon({ className }: { className?: string }) {
             <path d="m12 2 9 5-9 5-9-5 9-5Z" />
             <path d="m3 12 9 5 9-5" />
             <path d="m3 17 9 5 9-5" />
-        </svg>
-    );
-}
-
-function ChevronIcon({
-    direction,
-}: {
-    direction: "left" | "right";
-}) {
-    return (
-        <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            {direction === "left" ? (
-                <path d="m15 18-6-6 6-6" />
-            ) : (
-                <path d="m9 18 6-6-6-6" />
-            )}
         </svg>
     );
 }
@@ -253,25 +227,23 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
             </div>
 
             {canScrollLeft && (
-                <button
-                    type="button"
-                    aria-label="Scroll seasons left"
+                <CarouselNavButton
+                    direction="left"
+                    size="sm"
+                    label="Scroll seasons left"
                     onClick={() => scrollByGroup(-1)}
-                    className={`absolute left-0 top-1/2 -translate-x-1/3 -translate-y-1/2 bg-[#070b16] ${watchCircleButton}`}
-                >
-                    <ChevronIcon direction="left" />
-                </button>
+                    className="absolute left-0 top-1/2 -translate-x-1/3 -translate-y-1/2 z-10"
+                />
             )}
 
             {canScrollRight && (
-                <button
-                    type="button"
-                    aria-label="Scroll seasons right"
+                <CarouselNavButton
+                    direction="right"
+                    size="sm"
+                    label="Scroll seasons right"
                     onClick={() => scrollByGroup(1)}
-                    className={`absolute right-0 top-1/2 translate-x-1/3 -translate-y-1/2 bg-[#070b16] ${watchCircleButton}`}
-                >
-                    <ChevronIcon direction="right" />
-                </button>
+                    className="absolute right-0 top-1/2 translate-x-1/3 -translate-y-1/2 z-10"
+                />
             )}
         </div>
     );

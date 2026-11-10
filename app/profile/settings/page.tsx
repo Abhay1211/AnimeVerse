@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkCheck, Check, Headphones, LogOut, Play, Settings } from "lucide-react";
+import { BookmarkCheck, Check, Headphones, LogOut, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -24,26 +24,6 @@ export default function SettingsPage() {
         }
     });
 
-    const [autoplay, setAutoplay] = useState<boolean>(() => {
-        if (typeof window === "undefined") return true;
-        try {
-            const stored = localStorage.getItem("animeverse_pref_autoplay");
-            return stored !== null ? stored === "true" : true;
-        } catch {
-            return true;
-        }
-    });
-
-    const [autoSkipIntro, setAutoSkipIntro] = useState<boolean>(() => {
-        if (typeof window === "undefined") return false;
-        try {
-            const stored = localStorage.getItem("animeverse_pref_skip_intro");
-            return stored !== null ? stored === "true" : false;
-        } catch {
-            return false;
-        }
-    });
-
     const [resumePausedDropped, setResumePausedDropped] = useState<boolean>(() => {
         return getAniListResumePausedDropped();
     });
@@ -62,28 +42,6 @@ export default function SettingsPage() {
         setAudioPref(val);
         try {
             localStorage.setItem("animeverse_pref_audio", val);
-            flashSavedNotice();
-        } catch {
-            /* ignore */
-        }
-    };
-
-    const handleAutoplayToggle = () => {
-        const next = !autoplay;
-        setAutoplay(next);
-        try {
-            localStorage.setItem("animeverse_pref_autoplay", String(next));
-            flashSavedNotice();
-        } catch {
-            /* ignore */
-        }
-    };
-
-    const handleAutoSkipToggle = () => {
-        const next = !autoSkipIntro;
-        setAutoSkipIntro(next);
-        try {
-            localStorage.setItem("animeverse_pref_skip_intro", String(next));
             flashSavedNotice();
         } catch {
             /* ignore */
@@ -204,72 +162,6 @@ export default function SettingsPage() {
                             </span>
                         </div>
                     </button>
-                </div>
-            </div>
-
-            {/* Video Player Toggles */}
-            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
-                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
-                    <Play size={17} className="text-cyan-400" />
-                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
-                        Playback Automation
-                    </h2>
-                </div>
-
-                <div className="space-y-4 max-w-xl">
-                    {/* Autoplay Next Episode */}
-                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-[#030712]/60">
-                        <div>
-                            <strong className="block font-mono text-xs text-white">
-                                Autoplay Next Episode
-                            </strong>
-                            <span className="font-mono text-[11px] text-white/40">
-                                Automatically advance to the next episode when current episode finishes.
-                            </span>
-                        </div>
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={autoplay}
-                            onClick={handleAutoplayToggle}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                autoplay ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
-                            }`}
-                        >
-                            <span
-                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow ring-0 transition duration-200 ease-in-out ${
-                                    autoplay ? "translate-x-5" : "translate-x-0"
-                                }`}
-                            />
-                        </button>
-                    </div>
-
-                    {/* Auto Skip Intro */}
-                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-[#030712]/60">
-                        <div>
-                            <strong className="block font-mono text-xs text-white">
-                                Auto Skip Theme Songs
-                            </strong>
-                            <span className="font-mono text-[11px] text-white/40">
-                                Automatically skip opening and ending themes when chapter timings are available.
-                            </span>
-                        </div>
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={autoSkipIntro}
-                            onClick={handleAutoSkipToggle}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                autoSkipIntro ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
-                            }`}
-                        >
-                            <span
-                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow ring-0 transition duration-200 ease-in-out ${
-                                    autoSkipIntro ? "translate-x-5" : "translate-x-0"
-                                }`}
-                            />
-                        </button>
-                    </div>
                 </div>
             </div>
 

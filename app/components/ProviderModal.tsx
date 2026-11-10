@@ -19,18 +19,11 @@ export const PROVIDERS: Provider[] = [
         icon: "cloud",
     },
     {
-        id: "vidhawk",
-        name: "VidHawk",
-        description: "VidHawk embed · Sub/Dub",
-        meta: "Provider 2 - Sub/Dub",
+        id: "vidrift",
+        name: "VidRift",
+        description: "VidRift embed · AniList",
+        meta: "Secondary · Fast Player",
         icon: "globe",
-    },
-    {
-        id: "vidnest",
-        name: "VidNest",
-        description: "VidNest embed · Sub",
-        meta: "Provider 3 - Sub",
-        icon: "server",
     },
 ];
 

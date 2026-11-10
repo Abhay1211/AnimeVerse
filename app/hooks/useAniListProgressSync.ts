@@ -3,16 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 
-import { syncEpisodeToAniList } from "../lib/anilistAuth";
+import { fetchAniListMediaEntry, syncEpisodeToAniList } from "../lib/anilistAuth";
 import { fetchUserProfileData } from "../lib/profileStorage";
-import type { ProgressSnapshot } from "./useWatchProgressSync";
 
 export interface UseAniListProgressSyncOptions {
     user: User | null;
     animeId: string;
     episode: number;
     seasonNumber: number;
-    latestProgressRef: React.MutableRefObject<ProgressSnapshot | null>;
     flushProgress: () => void;
     progressWriteChainRef: React.MutableRefObject<Promise<void>>;
 }
@@ -24,6 +22,7 @@ export interface UseAniListProgressSyncResult {
         type: "success" | "info" | "error";
         text: string;
     } | null;
+    aniListProgress: number | null;
     checkAutoSync: (currentTime: number, duration: number) => void;
     handleManualSync: () => Promise<void>;
 }
@@ -33,11 +32,11 @@ export function useAniListProgressSync({
     animeId,
     episode,
     seasonNumber,
-    latestProgressRef,
     flushProgress,
     progressWriteChainRef,
 }: UseAniListProgressSyncOptions): UseAniListProgressSyncResult {
     const [aniListConnected, setAniListConnected] = useState<boolean | null>(null);
+    const [aniListProgress, setAniListProgress] = useState<number | null>(null);
     const [syncLoading, setSyncLoading] = useState(false);
     const [syncNotice, setSyncNotice] = useState<{
         type: "success" | "info" | "error";
@@ -49,15 +48,26 @@ export function useAniListProgressSync({
     const lastAutoSyncTimestampRef = useRef<number>(0);
     const isSyncingRef = useRef<boolean>(false);
 
-    // Fetch user AniList connection status
+    // Fetch user AniList connection status and current list entry
     useEffect(() => {
         if (!user) return;
 
         let cancelled = false;
         fetchUserProfileData(user.uid)
-            .then((doc) => {
-                if (!cancelled) {
-                    setAniListConnected(Boolean(doc?.anilist?.username));
+            .then(async (doc) => {
+                if (cancelled) return;
+                const connected = Boolean(doc?.anilist?.username);
+                setAniListConnected(connected);
+
+                if (connected && animeId && /^\d+$/.test(animeId)) {
+                    try {
+                        const entryData = await fetchAniListMediaEntry(animeId);
+                        if (!cancelled && entryData?.mediaList) {
+                            setAniListProgress(entryData.mediaList.progress ?? 0);
+                        }
+                    } catch {
+                        // ignore non-critical entry check
+                    }
                 }
             })
             .catch(() => {
@@ -67,7 +77,7 @@ export function useAniListProgressSync({
         return () => {
             cancelled = true;
         };
-    }, [user]);
+    }, [animeId, user]);
 
     const isAniListConnected = Boolean(user && aniListConnected);
     const isAniListConnectedRef = useRef(isAniListConnected);
@@ -77,22 +87,22 @@ export function useAniListProgressSync({
     }, [isAniListConnected]);
 
     const performSync = useCallback(
-        async (isCompleted: boolean, isAuto: boolean = false) => {
-            if (!user || !animeId) return;
+        async (isCompleted: boolean, isAuto: boolean = false): Promise<boolean> => {
+            if (!user || !animeId) return false;
 
             if (!/^\d+$/.test(animeId)) {
                 setSyncNotice({
                     type: "error",
                     text: "Cannot sync: Anime ID could not be mapped to a valid AniList entry.",
                 });
-                return;
+                return false;
             }
 
-            if (isSyncingRef.current) return;
+            if (isSyncingRef.current) return false;
 
             const now = Date.now();
             if (isAuto && now - lastAutoSyncTimestampRef.current < 4000) {
-                return;
+                return false;
             }
 
             isSyncingRef.current = true;
@@ -103,7 +113,6 @@ export function useAniListProgressSync({
 
             try {
                 // For completed sync, ensure any pending debounced Firestore watch progress is flushed
-                // and committed so SEC-01 server verification finds the completed document in Firestore
                 if (isCompleted) {
                     flushProgress();
                     if (progressWriteChainRef.current) {
@@ -119,10 +128,15 @@ export function useAniListProgressSync({
                     isCompleted
                 );
 
+                if (typeof result.progress === "number") {
+                    setAniListProgress(result.progress);
+                }
+
                 setSyncNotice({
                     type: result.skipped ? "info" : "success",
                     text: result.message,
                 });
+                return true;
             } catch (err) {
                 setSyncNotice({
                     type: "error",
@@ -131,6 +145,7 @@ export function useAniListProgressSync({
                             ? err.message
                             : "Failed to sync progress to AniList.",
                 });
+                return false;
             } finally {
                 isSyncingRef.current = false;
                 if (!isAuto) {
@@ -151,9 +166,11 @@ export function useAniListProgressSync({
                 currentTime >= 60 ||
                 (duration > 0 && currentTime >= duration * 0.1 && currentTime >= 15);
 
-            // Near completion: within 30 seconds of video end
+            // Completion milestone: watched 90% of duration or within 30 seconds of end
             const isCompleteMilestone =
-                duration > 0 && duration - currentTime <= 30 && currentTime >= 30;
+                duration > 0 &&
+                (currentTime / duration >= 0.9 || duration - currentTime <= 30) &&
+                currentTime >= 30;
 
             const userKey = user?.uid ?? "anon";
             const startKey = `${userKey}:${animeId}:${seasonNumber}:${episode}:start`;
@@ -161,14 +178,20 @@ export function useAniListProgressSync({
 
             if (isCompleteMilestone) {
                 if (!autoSyncMilestonesRef.current.has(completeKey)) {
-                    autoSyncMilestonesRef.current.add(startKey);
-                    autoSyncMilestonesRef.current.add(completeKey);
-                    performSync(true, true);
+                    performSync(true, true).then((ok) => {
+                        if (ok) {
+                            autoSyncMilestonesRef.current.add(startKey);
+                            autoSyncMilestonesRef.current.add(completeKey);
+                        }
+                    });
                 }
             } else if (isStartMilestone) {
                 if (!autoSyncMilestonesRef.current.has(startKey)) {
-                    autoSyncMilestonesRef.current.add(startKey);
-                    performSync(false, true);
+                    performSync(false, true).then((ok) => {
+                        if (ok) {
+                            autoSyncMilestonesRef.current.add(startKey);
+                        }
+                    });
                 }
             }
         },
@@ -177,15 +200,8 @@ export function useAniListProgressSync({
 
     const handleManualSync = useCallback(async () => {
         if (syncLoading || !user || !animeId) return;
-
-        const currentPosition = latestProgressRef.current?.currentTime ?? 0;
-        const currentDuration = latestProgressRef.current?.duration ?? 0;
-        const isCompleted =
-            latestProgressRef.current?.completed === true ||
-            (currentDuration > 0 && currentDuration - currentPosition <= 30);
-
-        await performSync(isCompleted, false);
-    }, [animeId, latestProgressRef, performSync, syncLoading, user]);
+        await performSync(true, false);
+    }, [animeId, performSync, syncLoading, user]);
 
     // Auto-dismiss sync notice after 5 seconds
     useEffect(() => {
@@ -198,6 +214,7 @@ export function useAniListProgressSync({
         isAniListConnected,
         syncLoading,
         syncNotice,
+        aniListProgress,
         checkAutoSync,
         handleManualSync,
     };

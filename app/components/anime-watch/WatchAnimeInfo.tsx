@@ -30,6 +30,7 @@ export type WatchAnimeInfoProps = {
     episode: number;
     isMovie: boolean;
     isAniListConnected: boolean;
+    aniListProgress?: number | null;
     syncLoading: boolean;
     syncNotice: SyncNotice;
     onManualSync: () => void;
@@ -41,6 +42,7 @@ export default function WatchAnimeInfo({
     episode,
     isMovie,
     isAniListConnected,
+    aniListProgress,
     syncLoading,
     syncNotice,
     onManualSync,
@@ -208,8 +210,13 @@ export default function WatchAnimeInfo({
                             aria-hidden="true"
                         />
                         <div className="flex flex-col min-w-0">
-                            <span className="text-xs font-semibold text-cyan-200 truncate">
-                                AniList Progress Sync
+                            <span className="text-xs font-semibold text-cyan-200 truncate flex items-center gap-1.5">
+                                <span>AniList Progress Sync</span>
+                                {typeof aniListProgress === "number" && aniListProgress > 0 && (
+                                    <span className="font-mono text-[10px] font-normal px-1.5 py-0.2 rounded bg-cyan-400/10 text-cyan-300 border border-cyan-400/20">
+                                        List: Ep {aniListProgress}
+                                    </span>
+                                )}
                             </span>
                             <span className="text-[11px] text-white/40 truncate">
                                 Progress synchronizes automatically as you watch

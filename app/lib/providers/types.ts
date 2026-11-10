@@ -1,9 +1,8 @@
 export type AudioType = "sub" | "dub";
 
 export type ProviderCategory =
-    | "vidhawk"
-    | "vidnest"
-    | "megaplay";
+    | "megaplay"
+    | "vidrift";
 
 export type VideoSourceKind = "iframe" | "direct";
 
@@ -28,7 +27,7 @@ export type VideoSource = {
      * iframe `sandbox` attribute override for `kind: "iframe"` sources.
      * `undefined` (the default) keeps the playback surface's normal sandboxed
      * embed; an explicit `null` omits the `sandbox` attribute entirely — for
-     * embeds (e.g. VidNest) that detect any `sandbox` attribute at all and
+     * embeds (e.g. MegaPlay, VidRift) that detect any `sandbox` attribute at all and
      * refuse to run regardless of which tokens are granted.
      */
     iframeSandbox?: string | null;

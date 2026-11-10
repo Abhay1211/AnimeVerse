@@ -1,52 +1,45 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRef, useState } from "react";
-
+import { useCarouselScroll } from "../hooks/useCarouselScroll";
 import AnimeCard from "./AnimeCard";
+import CarouselNavButton from "./ui/CarouselNavButton";
 import LatestEpisodeCard from "./LatestEpisodeCard";
 import type { LatestEpisode } from "./useHomeAnime";
 
 type LatestEpisodesProps = {
     episodes: LatestEpisode[];
     /**
-     * "episode" (default) → wide <LatestEpisodeCard> tiles (home page).
-     * "poster"            → reuse the poster <AnimeCard>, matching the other
-     *                        /browse rows (Top Airing, etc.).
+     * Card style: "poster" renders the standard vertical <AnimeCard> (same
+     * as the other home-page rows); "banner" renders the wide 16:9 episode
+     * still with episode number overlay. Defaults to "banner".
      */
-    cardStyle?: "episode" | "poster";
+    cardStyle?: "banner" | "poster";
     /**
-     * When false the "VIEW MORE" control is hidden and the section stays a
-     * plain horizontal carousel (used on /browse).
+     * Whether to show the "VIEW MORE (N)" toggle that expands the row into a
+     * multi-column grid. Set to false to render as a fixed scroller only.
+     * Defaults to true.
      */
     expandable?: boolean;
 };
 
-/**
- * "/// LATEST EPISODES" section.
- *
- *   collapsed -> horizontal carousel with circular left/right nav flanking it
- *   expanded  -> the same cards in a multi-row grid, in normal document flow
- *                (so the rest of the page moves down)  [only when expandable]
- */
 export default function LatestEpisodes({
     episodes,
-    cardStyle = "episode",
+    cardStyle = "banner",
     expandable = true,
 }: LatestEpisodesProps) {
     const [expanded, setExpanded] = useState(false);
     const scrollerRef = useRef<HTMLDivElement>(null);
 
+    const { canScrollLeft, canScrollRight, scroll } = useCarouselScroll(
+        scrollerRef,
+        { deps: [episodes.length, cardStyle, expanded] }
+    );
+
     if (episodes.length === 0) return null;
 
     const showExpanded = expandable && expanded;
-
-    const scroll = (direction: "left" | "right") => {
-        scrollerRef.current?.scrollBy({
-            left: direction === "left" ? -400 : 400,
-            behavior: "smooth",
-        });
-    };
 
     const renderCard = (episode: LatestEpisode) => {
         const key = `${episode.id}-${episode.latestEpisode}`;
@@ -74,27 +67,31 @@ export default function LatestEpisodes({
             );
         }
 
-        return <LatestEpisodeCard key={key} episode={episode} />;
+        return (
+            <LatestEpisodeCard
+                key={key}
+                episode={episode}
+            />
+        );
     };
 
     return (
-        <section className="catalog-row latest-episodes">
+        <section
+            className={`catalog-row latest-episodes ${
+                showExpanded ? "is-expanded" : ""
+            }`}
+            id="latest-episodes"
+        >
             <div className="row-heading">
                 <h2 className="row-title">
                     <span>{"///"}</span>
-                    LATEST EPISODES
+                    LATEST RELEASES
                 </h2>
             </div>
 
             {showExpanded ? (
                 <>
-                    <div
-                        className={`latest-episodes-grid ${
-                            cardStyle === "poster"
-                                ? "is-poster"
-                                : ""
-                        }`}
-                    >
+                    <div className="latest-episodes-grid">
                         {episodes.map(renderCard)}
                     </div>
 
@@ -112,14 +109,13 @@ export default function LatestEpisodes({
             ) : (
                 <>
                     <div className="row-rail">
-                        <button
-                            type="button"
-                            className="row-nav row-nav-left"
+                        <CarouselNavButton
+                            direction="left"
+                            size="md"
+                            disabled={!canScrollLeft}
                             onClick={() => scroll("left")}
-                            aria-label="Scroll left"
-                        >
-                            <ChevronLeft size={16} />
-                        </button>
+                            label="Scroll latest episodes left"
+                        />
 
                         <div
                             className="row-scroller latest-episodes-scroller"
@@ -128,14 +124,13 @@ export default function LatestEpisodes({
                             {episodes.map(renderCard)}
                         </div>
 
-                        <button
-                            type="button"
-                            className="row-nav row-nav-right"
+                        <CarouselNavButton
+                            direction="right"
+                            size="md"
+                            disabled={!canScrollRight}
                             onClick={() => scroll("right")}
-                            aria-label="Scroll right"
-                        >
-                            <ChevronRight size={16} />
-                        </button>
+                            label="Scroll latest episodes right"
+                        />
                     </div>
 
                     {expandable && (

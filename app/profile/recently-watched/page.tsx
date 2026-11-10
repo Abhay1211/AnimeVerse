@@ -21,6 +21,8 @@ interface RecentlyWatchedCard {
     episode: number | null;
     currentTime: number | null;
     duration: number | null;
+    audio?: "sub" | "dub";
+    provider?: string;
     lastWatchedAt: number | null;
 }
 
@@ -65,6 +67,8 @@ export default function RecentlyWatchedPage() {
                             episode: prog?.episode ?? null,
                             currentTime: prog?.currentTime ?? null,
                             duration: prog?.duration ?? null,
+                            audio: prog?.audio,
+                            provider: prog?.provider,
                             lastWatchedAt,
                         };
                     }
@@ -209,7 +213,15 @@ export default function RecentlyWatchedPage() {
                                         item.episode
                                             ? `/anime/${encodeURIComponent(
                                                   item.animeId
-                                              )}/watch?episode=${item.episode}&type=sub`
+                                              )}/watch?episode=${item.episode}&type=${
+                                                  item.audio ?? "sub"
+                                              }${
+                                                  item.provider
+                                                      ? `&provider=${encodeURIComponent(
+                                                            item.provider
+                                                        )}`
+                                                      : ""
+                                              }`
                                             : `/anime/${encodeURIComponent(
                                                   item.animeId
                                               )}`
@@ -268,6 +280,7 @@ export default function RecentlyWatchedPage() {
 
                                     {/* Optional playback progress */}
                                     {item.currentTime !== null &&
+                                        item.currentTime > 0 &&
                                         item.duration !== null &&
                                         item.duration > 0 && (
                                             <span className="font-mono text-[10px] text-white/40 block">

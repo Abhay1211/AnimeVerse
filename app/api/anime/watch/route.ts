@@ -54,9 +54,8 @@ export async function GET(request: Request) {
             getPrimaryProvider();
 
         const selectedProvider =
-            providerId
-                ? getProvider(providerId)
-                : primaryProvider;
+            (providerId ? getProvider(providerId) : undefined) ??
+            primaryProvider;
 
         if (!selectedProvider) {
             return NextResponse.json(

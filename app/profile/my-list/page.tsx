@@ -16,8 +16,8 @@ import {
     type LibraryFilter,
 } from "../../lib/library";
 import {
-    fetchSavedAnime,
     setLibraryStatus,
+    subscribeSavedAnime,
     unsaveAnime,
     type LibraryStatus,
     type SavedAnimeItem,
@@ -28,22 +28,17 @@ import {
 } from "../../lib/watchProgress";
 import { useAuthUser } from "../../lib/useAuthUser";
 
-type RawLibrary = {
-    saved: SavedAnimeItem[];
-    favorites: FavoriteAnimeItem[];
-    watchProgress: WatchProgressItem[];
-};
-
 export default function MyListPage() {
-    const { user } = useAuthUser();
+    const { user, loading: authLoading } = useAuthUser();
     const [filter, setFilter] = useState<LibraryFilter>("all");
-    const [raw, setRaw] = useState<RawLibrary | null>(null);
+    const [savedList, setSavedList] = useState<SavedAnimeItem[] | null>(null);
+    const [favorites, setFavorites] = useState<FavoriteAnimeItem[]>([]);
+    const [watchProgress, setWatchProgress] = useState<WatchProgressItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     const [overrides, setOverrides] = useState<Record<string, LibraryStatus>>({});
     const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
-    const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
     const [actionError, setActionError] = useState<string | null>(null);
     const [toast, setToast] = useState<string | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -63,50 +58,74 @@ export default function MyListPage() {
         };
     }, []);
 
+    // Subscribe to saved anime and load auxiliary favorites/progress
     useEffect(() => {
-        if (!user) return;
+        if (authLoading || !user) return;
 
+        // Fetch auxiliary data (favorites and watch progress) for enrichment only
         let cancelled = false;
-        Promise.all([
-            fetchSavedAnime(user.uid),
+        Promise.allSettled([
             fetchFavorites(user.uid),
             fetchWatchProgress(user.uid),
-        ])
-            .then(([saved, favorites, watchProgress]) => {
-                if (!cancelled) {
-                    setRaw({ saved, favorites, watchProgress });
-                    setLoading(false);
-                }
-            })
-            .catch((err) => {
-                if (!cancelled) {
-                    if (process.env.NODE_ENV !== "production") {
-                        console.error("Failed to load my list:", err);
+        ]).then(([favResult, wpResult]) => {
+            if (cancelled) return;
+            if (favResult.status === "fulfilled") {
+                setFavorites(favResult.value);
+            }
+            if (wpResult.status === "fulfilled") {
+                setWatchProgress(wpResult.value);
+            }
+        });
+
+        // Real-time Firestore subscription for manually saved list
+        const unsubscribe = subscribeSavedAnime(
+            user.uid,
+            (items) => {
+                if (cancelled) return;
+                setSavedList(items);
+                // Clear any local overrides that now match Firestore
+                setOverrides((current) => {
+                    let hasChanges = false;
+                    const next = { ...current };
+                    for (const item of items) {
+                        if (next[item.animeId] && next[item.animeId] === item.status) {
+                            delete next[item.animeId];
+                            hasChanges = true;
+                        }
                     }
-                    setError("Couldn’t load list. Please try again.");
-                    setLoading(false);
+                    return hasChanges ? next : current;
+                });
+                setLoading(false);
+            },
+            (err) => {
+                if (cancelled) return;
+                if (process.env.NODE_ENV !== "production") {
+                    console.error("Failed to subscribe to saved anime:", err);
                 }
-            });
+                setError("Couldn’t load your list. Please check your connection.");
+                setLoading(false);
+            }
+        );
 
         return () => {
             cancelled = true;
+            unsubscribe();
         };
-    }, [user]);
+    }, [authLoading, user]);
 
+    // Build unified library entries strictly from user's manual saved items
     const entries = useMemo<LibraryEntry[]>(() => {
-        if (!raw) return [];
-        return buildLibrary(raw.saved, raw.favorites, raw.watchProgress)
-            .filter((entry) => !removedIds.has(entry.animeId))
-            .map((entry) =>
-                overrides[entry.animeId]
-                    ? {
-                          ...entry,
-                          status: overrides[entry.animeId],
-                          statusPinned: true,
-                      }
-                    : entry
-            );
-    }, [raw, overrides, removedIds]);
+        if (!user || !savedList) return [];
+        return buildLibrary(savedList, favorites, watchProgress).map((entry) =>
+            overrides[entry.animeId]
+                ? {
+                      ...entry,
+                      status: overrides[entry.animeId],
+                      statusPinned: true,
+                  }
+                : entry
+        );
+    }, [user, savedList, favorites, watchProgress, overrides]);
 
     const counts = useMemo(() => countByFilter(entries), [entries]);
     const visible = useMemo(
@@ -118,7 +137,7 @@ export default function MyListPage() {
         async (entry: LibraryEntry, status: LibraryStatus) => {
             if (!user || status === entry.status) return;
 
-            const previous = overrides[entry.animeId];
+            const previous = overrides[entry.animeId] ?? entry.status;
             setActionError(null);
             setOverrides((curr) => ({ ...curr, [entry.animeId]: status }));
             setPendingIds((curr) => new Set(curr).add(entry.animeId));
@@ -133,14 +152,14 @@ export default function MyListPage() {
                     },
                     status
                 );
+                showToast(`Moved to "${STATUS_LABELS[status]}"`);
             } catch (err) {
                 if (process.env.NODE_ENV !== "production") {
                     console.error("Failed to update status:", err);
                 }
                 setOverrides((curr) => {
                     const next = { ...curr };
-                    if (previous) next[entry.animeId] = previous;
-                    else delete next[entry.animeId];
+                    next[entry.animeId] = previous;
                     return next;
                 });
                 setActionError("Couldn’t update that title. Please try again.");
@@ -152,7 +171,7 @@ export default function MyListPage() {
                 });
             }
         },
-        [overrides, user]
+        [overrides, showToast, user]
     );
 
     const handleRemove = useCallback(
@@ -162,26 +181,18 @@ export default function MyListPage() {
             setActionError(null);
             setPendingIds((curr) => new Set(curr).add(entry.animeId));
 
+            // Optimistic removal from state
+            setSavedList((curr) =>
+                curr ? curr.filter((item) => item.animeId !== entry.animeId) : []
+            );
+            setOverrides((curr) => {
+                const next = { ...curr };
+                delete next[entry.animeId];
+                return next;
+            });
+
             try {
                 await unsaveAnime(user.uid, entry.animeId);
-
-                setRaw((curr) => {
-                    if (!curr) return null;
-                    return {
-                        ...curr,
-                        saved: curr.saved.filter(
-                            (item) => item.animeId !== entry.animeId
-                        ),
-                    };
-                });
-
-                setOverrides((curr) => {
-                    const next = { ...curr };
-                    delete next[entry.animeId];
-                    return next;
-                });
-
-                setRemovedIds((curr) => new Set(curr).add(entry.animeId));
                 showToast(`Removed "${entry.title}" from your list`);
             } catch (err) {
                 if (process.env.NODE_ENV !== "production") {
@@ -198,6 +209,8 @@ export default function MyListPage() {
         },
         [showToast, user]
     );
+
+    const isDisplayLoading = authLoading || (!!user && loading && savedList === null);
 
     return (
         <div className="space-y-6">
@@ -263,7 +276,7 @@ export default function MyListPage() {
                 </p>
             )}
 
-            {loading ? (
+            {isDisplayLoading ? (
                 <div className="profile-panel-loading py-16">
                     <span>LOADING LIST…</span>
                 </div>
@@ -279,7 +292,7 @@ export default function MyListPage() {
                                 Your List Is Empty
                             </h3>
                             <p className="font-mono text-xs text-white/40 mb-6 max-w-sm mx-auto leading-relaxed">
-                                Open any anime details page and click &quot;Save to List&quot; to build your personal library.
+                                Open any anime details page and click &quot;Add to List&quot; to build your personal library.
                             </p>
                             <Link
                                 href="/anime"

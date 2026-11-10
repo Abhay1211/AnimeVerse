@@ -54,7 +54,7 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
     return (
         <>
             <main className="min-h-screen bg-[#030712] text-[#f5f5f5] pb-[calc(7rem+env(safe-area-inset-bottom,0px))]">
-                <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+                <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
                     {/* Top Horizontal Profile Navigation Bar */}
                     <ProfileNav />
 

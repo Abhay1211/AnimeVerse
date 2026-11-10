@@ -143,6 +143,19 @@ export function useWatchSources({
 
                 if (!cancelled && data?.providers) {
                     setProviderList(data.providers);
+
+                    const isKnownProvider = data.providers.some(
+                        (p) => p.id === providerId
+                    );
+                    if (!isKnownProvider && data.selectedProvider) {
+                        const query = new URLSearchParams();
+                        query.set("episode", String(episode));
+                        query.set("type", type);
+                        query.set("provider", data.selectedProvider.id);
+                        router.replace(
+                            `/anime/${animeId}/watch?${query.toString()}`
+                        );
+                    }
                 }
 
                 if (!response.ok) {

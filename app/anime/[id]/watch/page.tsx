@@ -266,7 +266,6 @@ export default function WatchPage() {
         queueProgress,
         saveProgressNow,
         flushProgress,
-        latestProgressRef,
         progressWriteChainRef,
     } = useWatchProgressSync({
         user,
@@ -276,12 +275,15 @@ export default function WatchPage() {
         season: seasonNumber,
         episode,
         authLoading,
+        provider: selectedProvider ?? undefined,
+        audio: type,
     });
 
     const {
         isAniListConnected,
         syncLoading,
         syncNotice,
+        aniListProgress,
         checkAutoSync,
         handleManualSync,
     } = useAniListProgressSync({
@@ -289,63 +291,33 @@ export default function WatchPage() {
         animeId,
         episode,
         seasonNumber,
-        latestProgressRef,
         flushProgress,
         progressWriteChainRef,
     });
 
-    const [isPlayingSession, setIsPlayingSession] = useState(false);
+    const handlePlaybackReady = useCallback(() => {}, []);
 
-    const handlePlaybackReady = useCallback(
-        (duration: number) => {
-            setIsPlayingSession(true);
-            const currentPosition =
-                latestProgressRef.current?.currentTime ?? resumeTime ?? 0;
-            const validDuration = duration > 0 ? duration : 1440;
-            queueProgress(currentPosition, validDuration);
-            checkAutoSync(currentPosition, validDuration);
-        },
-        [checkAutoSync, latestProgressRef, queueProgress, resumeTime]
-    );
     const handlePlaybackTimeUpdate = useCallback(
         (currentTime: number, duration: number) => {
-            setIsPlayingSession(true);
-            queueProgress(currentTime, duration);
-            checkAutoSync(currentTime, duration);
+            if (currentTime >= 5 && duration > 0) {
+                queueProgress(currentTime, duration);
+                checkAutoSync(currentTime, duration);
+            }
         },
         [checkAutoSync, queueProgress]
     );
+
     const handlePlaybackPause = useCallback(
         (currentTime: number, duration: number) => {
-            setIsPlayingSession(false);
-            saveProgressNow(currentTime, duration);
-            checkAutoSync(currentTime, duration);
+            if (currentTime >= 5 && duration > 0) {
+                saveProgressNow(currentTime, duration);
+                checkAutoSync(currentTime, duration);
+            }
         },
         [checkAutoSync, saveProgressNow]
     );
 
-    // Heartbeat ticker: keeps progress alive while video is playing even for cross-origin embeds
-    useEffect(() => {
-        if (!isPlayingSession || !user || !anime) return;
-
-        const interval = setInterval(() => {
-            if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-            const snapshot = latestProgressRef.current;
-            if (snapshot) {
-                const nextTime = snapshot.currentTime + 10;
-                queueProgress(nextTime, snapshot.duration);
-                checkAutoSync(nextTime, snapshot.duration);
-            }
-        }, 10_000);
-
-        return () => clearInterval(interval);
-    }, [isPlayingSession, user, anime, queueProgress, checkAutoSync, latestProgressRef]);
-
-    // The player started but the iframe never actually came up (see
-    // VideoPlayer's `onSourceUnavailable` — its native load failed, a
-    // network-level reachability check failed, or it simply never loaded
-    // within a generous window). Route this through the same failover chain
-    // as a resolver-side "no source" failure.
+    // Provider fallback & failover logic
     const handlePlaybackSourceUnavailable = useCallback(() => {
         if (!selectedProvider) return;
 
@@ -370,9 +342,12 @@ export default function WatchPage() {
 
     const {
         saved,
+        savedStatus,
         savedLoading,
         savedPending,
         toggleSaved,
+        setSavedStatus,
+        removeSaved,
         favorite,
         favoriteLoading,
         favoritePending,
@@ -401,28 +376,7 @@ export default function WatchPage() {
                     </div>
                 )}
 
-                {/* Ad notice — visible for every provider (manual selection or
-                    automatic failover), not just VidNest. Sits above the
-                    breadcrumb/player, never overlaps either. */}
-                {selectedProvider && (
-                    <div
-                        role="status"
-                        aria-live="polite"
-                        className="mb-1 overflow-hidden rounded-xl border border-white/[0.06] bg-[#070b16]"
-                    >
-                        <div className="vidnest-notice-track">
-                            <span className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/45">
-                                VidNest notice: One ad may open per episode when playback is started. This ad is provided by VidNest and is not controlled by AnimeVerse.
-                            </span>
-                            <span
-                                aria-hidden="true"
-                                className="whitespace-nowrap px-4 py-1.5 font-mono text-[11px] text-white/45"
-                            >
-                                VidNest notice: One ad may open per episode when playback is started. This ad is provided by VidNest and is not controlled by AnimeVerse.
-                            </span>
-                        </div>
-                    </div>
-                )}
+
 
                 {/* Breadcrumb / episode nav */}
                 <WatchBreadcrumbs
@@ -534,12 +488,15 @@ export default function WatchPage() {
                             onPrevEpisode={() => goToEpisode(episode - 1)}
                             onNextEpisode={() => goToEpisode(episode + 1)}
                             saved={saved}
+                            savedStatus={savedStatus}
                             savedLoading={savedLoading}
                             savedPending={savedPending}
                             favorite={favorite}
                             favoriteLoading={favoriteLoading}
                             favoritePending={favoritePending}
                             onToggleSaved={toggleSaved}
+                            onSelectStatus={setSavedStatus}
+                            onRemoveSaved={removeSaved}
                             onToggleFavorite={toggleFavorite}
                             isAniListConnected={isAniListConnected}
                         />
@@ -587,6 +544,7 @@ export default function WatchPage() {
                                 episode={episode}
                                 isMovie={isMovie}
                                 isAniListConnected={isAniListConnected}
+                                aniListProgress={aniListProgress}
                                 syncLoading={syncLoading}
                                 syncNotice={syncNotice}
                                 onManualSync={handleManualSync}

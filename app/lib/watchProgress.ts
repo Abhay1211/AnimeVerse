@@ -32,6 +32,8 @@ export interface WatchProgressInput {
     currentTime: number;
     duration: number;
     completed?: boolean;
+    provider?: string;
+    audio?: "sub" | "dub";
 }
 
 export interface WatchProgressItem
@@ -39,6 +41,8 @@ export interface WatchProgressItem
     currentTime: number | null;
     duration: number | null;
     completed?: boolean;
+    provider?: string;
+    audio?: "sub" | "dub";
     updatedAt: number | null;
 }
 
@@ -69,13 +73,20 @@ export async function recordWatchProgress(
         return;
     }
 
+    // Guard: Never overwrite saved progress with 0 or near-zero positions on initialization
+    if (entry.currentTime < 5 && !entry.completed) {
+        return;
+    }
+
     const safeCurrentTime =
         entry.duration > 0
             ? Math.min(entry.currentTime, entry.duration)
             : entry.currentTime;
     const isCompleted =
         entry.completed === true ||
-        (entry.duration > 0 && entry.duration - safeCurrentTime <= 15);
+        (entry.duration > 0 &&
+            (safeCurrentTime / entry.duration >= 0.9 ||
+                entry.duration - safeCurrentTime <= 30));
 
     await setDoc(
         progressDoc(uid, entry.animeId),
@@ -88,6 +99,8 @@ export async function recordWatchProgress(
             currentTime: safeCurrentTime,
             duration: entry.duration,
             completed: isCompleted,
+            provider: entry.provider ?? null,
+            audio: entry.audio ?? null,
             updatedAt: serverTimestamp(),
         },
         { merge: true }
@@ -113,6 +126,9 @@ function mapProgress(
     const completed = typeof data.completed === "boolean" ? data.completed : false;
 
     const updatedAt = data.updatedAt;
+    const provider = typeof data.provider === "string" ? data.provider : undefined;
+    const audio =
+        data.audio === "dub" || data.audio === "sub" ? data.audio : undefined;
 
     return {
         animeId:
@@ -125,7 +141,9 @@ function mapProgress(
                 : 1,
         episode,
         currentTime:
-            typeof currentTime === "number" && Number.isFinite(currentTime) && currentTime >= 0
+            typeof currentTime === "number" &&
+            Number.isFinite(currentTime) &&
+            currentTime > 0
                 ? currentTime
                 : null,
         duration:
@@ -133,6 +151,8 @@ function mapProgress(
                 ? duration
                 : null,
         completed,
+        provider,
+        audio,
         updatedAt: updatedAt instanceof Timestamp ? updatedAt.toMillis() : null,
     };
 }

@@ -80,9 +80,8 @@ export default function ProfileNav() {
 
     return (
         <nav
-            className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-xl border border-cyan-400/20 bg-[#060913]/90 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_20px_rgba(6,182,212,0.08)]"
+            className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-xl border border-cyan-400/20 bg-[#060913]/90 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_20px_rgba(6,182,212,0.08)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             aria-label="Profile navigation"
-            style={{ scrollbarWidth: "none" }}
         >
             {navItems.map((item) => {
                 const Icon = item.icon;

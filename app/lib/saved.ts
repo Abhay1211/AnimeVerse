@@ -3,12 +3,9 @@
  *
  * Firestore layout: users/{uid}/saved/{animeId}
  *   { animeId: string, title: string, poster: string, savedAt: Timestamp,
- *     status?: "watching" | "plan" | "on_hold" | "completed" | "dropped" }
+ *     updatedAt: Timestamp, status: "watching" | "plan" | "on_hold" | "completed" | "dropped" }
  *
- * `status` is the unified Library shelf. It is optional and backwards
- * compatible: a doc written before this field (or by the anime-detail "Save"
- * button, which never sets it) is treated as "plan". The Library page is the
- * only writer of `status`, via `setLibraryStatus`.
+ * `status` is the unified Library shelf.
  */
 
 import {
@@ -17,9 +14,7 @@ import {
     doc,
     getDoc,
     getDocs,
-    limit,
-    orderBy,
-    query,
+    onSnapshot,
     serverTimestamp,
     setDoc,
     Timestamp,
@@ -27,7 +22,7 @@ import {
 
 import { getFirebaseAuth, getFirebaseDb } from "./firebase";
 
-const MAX_RESULTS = 60;
+const MAX_RESULTS = 100;
 
 export type LibraryStatus =
     | "watching"
@@ -44,7 +39,7 @@ export const LIBRARY_STATUSES: LibraryStatus[] = [
     "dropped",
 ];
 
-function toLibraryStatus(value: unknown): LibraryStatus | null {
+export function toLibraryStatus(value: unknown): LibraryStatus | null {
     return typeof value === "string" &&
         (LIBRARY_STATUSES as string[]).includes(value)
         ? (value as LibraryStatus)
@@ -60,7 +55,7 @@ export interface SavedAnimeInput {
 export interface SavedAnimeItem extends SavedAnimeInput {
     /** Epoch ms, or null while the server timestamp is still resolving. */
     savedAt: number | null;
-    /** Explicit Library shelf; null when never set (treated as "plan"). */
+    /** Explicit Library shelf; defaults to "plan". */
     status: LibraryStatus | null;
 }
 
@@ -74,9 +69,12 @@ function isCurrentUser(uid: string): boolean {
 
 export async function saveAnime(
     uid: string,
-    entry: SavedAnimeInput
+    entry: SavedAnimeInput,
+    status: LibraryStatus = "plan"
 ): Promise<void> {
     if (!entry.animeId || !isCurrentUser(uid)) return;
+
+    const validatedStatus = toLibraryStatus(status) ?? "plan";
 
     await setDoc(
         savedDoc(uid, entry.animeId),
@@ -84,7 +82,9 @@ export async function saveAnime(
             animeId: entry.animeId,
             title: entry.title,
             poster: entry.poster,
+            status: validatedStatus,
             savedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
         },
         { merge: true }
     );
@@ -99,10 +99,7 @@ export async function unsaveAnime(
 }
 
 /**
- * Set (or change) an anime's Library shelf. Upserts the `saved` doc so marking
- * a status on an anime that was only in Favorites / watch progress adds it to
- * the list. Writes just `status` (+ identity on first create); `savedAt` is
- * only stamped when the doc does not exist yet.
+ * Set (or change) an anime's Library shelf. Upserts the `saved` doc.
  */
 export async function setLibraryStatus(
     uid: string,
@@ -110,7 +107,8 @@ export async function setLibraryStatus(
     status: LibraryStatus
 ): Promise<void> {
     if (!entry.animeId || !isCurrentUser(uid)) return;
-    if (!(LIBRARY_STATUSES as string[]).includes(status)) return;
+    const validatedStatus = toLibraryStatus(status);
+    if (!validatedStatus) return;
 
     const ref = savedDoc(uid, entry.animeId);
     const existing = await getDoc(ref);
@@ -118,13 +116,17 @@ export async function setLibraryStatus(
     await setDoc(
         ref,
         existing.exists()
-            ? { status }
+            ? {
+                  status: validatedStatus,
+                  updatedAt: serverTimestamp(),
+              }
             : {
                   animeId: entry.animeId,
                   title: entry.title,
                   poster: entry.poster,
-                  status,
+                  status: validatedStatus,
                   savedAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
               },
         { merge: true }
     );
@@ -139,31 +141,125 @@ export async function isAnimeSaved(
     return snapshot.exists();
 }
 
+export async function getSavedAnime(
+    uid: string,
+    animeId: string
+): Promise<{ exists: boolean; status: LibraryStatus | null }> {
+    if (!animeId || !isCurrentUser(uid)) {
+        return { exists: false, status: null };
+    }
+    const snapshot = await getDoc(savedDoc(uid, animeId));
+    if (!snapshot.exists()) {
+        return { exists: false, status: null };
+    }
+    const data = snapshot.data();
+    return {
+        exists: true,
+        status: toLibraryStatus(data.status) ?? "plan",
+    };
+}
+
 export async function fetchSavedAnime(
     uid: string
 ): Promise<SavedAnimeItem[]> {
     if (!isCurrentUser(uid)) return [];
 
     const snapshot = await getDocs(
-        query(
-            collection(getFirebaseDb(), "users", uid, "saved"),
-            orderBy("savedAt", "desc"),
-            limit(MAX_RESULTS)
-        )
+        collection(getFirebaseDb(), "users", uid, "saved")
     );
 
-    return snapshot.docs.map((entry) => {
+    const items: SavedAnimeItem[] = snapshot.docs.map((entry) => {
         const data = entry.data();
         const savedAt = data.savedAt;
+        const updatedAt = data.updatedAt;
+
+        let savedAtMs: number | null = null;
+        if (savedAt instanceof Timestamp) {
+            savedAtMs = savedAt.toMillis();
+        } else if (typeof savedAt === "number") {
+            savedAtMs = savedAt;
+        }
+
+        let updatedAtMs: number | null = null;
+        if (updatedAt instanceof Timestamp) {
+            updatedAtMs = updatedAt.toMillis();
+        } else if (typeof updatedAt === "number") {
+            updatedAtMs = updatedAt;
+        }
 
         return {
             animeId:
                 typeof data.animeId === "string" ? data.animeId : entry.id,
             title: typeof data.title === "string" ? data.title : "Untitled",
             poster: typeof data.poster === "string" ? data.poster : "",
-            savedAt:
-                savedAt instanceof Timestamp ? savedAt.toMillis() : null,
-            status: toLibraryStatus(data.status),
+            savedAt: savedAtMs ?? updatedAtMs ?? null,
+            status: toLibraryStatus(data.status) ?? "plan",
         };
     });
+
+    items.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
+    return items.slice(0, MAX_RESULTS);
+}
+
+/**
+ * Real-time listener for the user's saved anime library.
+ * Sorts in memory to avoid Firestore query dropping documents that lack or have pending timestamps.
+ */
+export function subscribeSavedAnime(
+    uid: string,
+    onUpdate: (items: SavedAnimeItem[]) => void,
+    onError?: (error: Error) => void
+): () => void {
+    if (!uid) {
+        onUpdate([]);
+        return () => {};
+    }
+
+    const colRef = collection(getFirebaseDb(), "users", uid, "saved");
+
+    return onSnapshot(
+        colRef,
+        (snapshot) => {
+            const items: SavedAnimeItem[] = snapshot.docs.map((docSnap) => {
+                const data = docSnap.data();
+                const savedAt = data.savedAt;
+                const updatedAt = data.updatedAt;
+
+                let savedAtMs: number | null = null;
+                if (savedAt instanceof Timestamp) {
+                    savedAtMs = savedAt.toMillis();
+                } else if (typeof savedAt === "number") {
+                    savedAtMs = savedAt;
+                }
+
+                let updatedAtMs: number | null = null;
+                if (updatedAt instanceof Timestamp) {
+                    updatedAtMs = updatedAt.toMillis();
+                } else if (typeof updatedAt === "number") {
+                    updatedAtMs = updatedAt;
+                }
+
+                return {
+                    animeId:
+                        typeof data.animeId === "string" && data.animeId
+                            ? data.animeId
+                            : docSnap.id,
+                    title:
+                        typeof data.title === "string" ? data.title : "Untitled",
+                    poster: typeof data.poster === "string" ? data.poster : "",
+                    savedAt: savedAtMs ?? updatedAtMs ?? null,
+                    status: toLibraryStatus(data.status) ?? "plan",
+                };
+            });
+
+            items.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
+            onUpdate(items);
+        },
+        (error) => {
+            if (process.env.NODE_ENV !== "production") {
+                console.error("subscribeSavedAnime error:", error);
+            }
+            onError?.(error);
+        }
+    );
 }

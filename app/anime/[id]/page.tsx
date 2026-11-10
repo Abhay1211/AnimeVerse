@@ -248,9 +248,12 @@ export default function AnimeDetailPage() {
 
     const {
         saved,
+        savedStatus,
         savedLoading,
         savedPending,
         toggleSaved,
+        setSavedStatus,
+        removeSaved,
         favorite,
         favoriteLoading,
         favoritePending,
@@ -418,6 +421,7 @@ export default function AnimeDetailPage() {
                     totalSeasons={totalSeasons}
                     continueEpisode={continueEpisode}
                     saved={saved}
+                    savedStatus={savedStatus}
                     savedLoading={savedLoading}
                     savedPending={savedPending}
                     favorite={favorite}
@@ -428,6 +432,8 @@ export default function AnimeDetailPage() {
                         setShowProviderModal(true);
                     }}
                     onToggleSaved={toggleSaved}
+                    onSelectStatus={setSavedStatus}
+                    onRemoveSaved={removeSaved}
                     onToggleFavorite={toggleFavorite}
                 />
 

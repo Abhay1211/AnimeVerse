@@ -1,8 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, Heart, Play, Star, Calendar, Tv } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+    Bookmark,
+    Calendar,
+    Check,
+    ChevronDown,
+    Heart,
+    Play,
+    Star,
+    Trash2,
+    Tv,
+} from "lucide-react";
 import { formatScore, type Anime } from "../../data/anime";
+import { LIBRARY_STATUSES, type LibraryStatus } from "../../lib/saved";
+import { STATUS_LABELS as LIBRARY_STATUS_LABELS } from "../../lib/library";
 
 /** AniList `Media.status` (MediaStatus) -> the hero pill's display label. */
 const STATUS_LABELS: Record<string, string> = {
@@ -18,6 +31,7 @@ export type AnimeDetailHeroProps = {
     totalSeasons: number | null;
     continueEpisode: number | null;
     saved: boolean;
+    savedStatus?: LibraryStatus | null;
     savedLoading: boolean;
     savedPending: boolean;
     favorite: boolean;
@@ -25,6 +39,8 @@ export type AnimeDetailHeroProps = {
     favoritePending: boolean;
     onWatch: () => void;
     onToggleSaved: () => void;
+    onSelectStatus?: (status: LibraryStatus) => void;
+    onRemoveSaved?: () => void;
     onToggleFavorite: () => void;
 };
 
@@ -33,6 +49,7 @@ export default function AnimeDetailHero({
     totalSeasons,
     continueEpisode,
     saved,
+    savedStatus,
     savedLoading,
     savedPending,
     favorite,
@@ -40,9 +57,29 @@ export default function AnimeDetailHero({
     favoritePending,
     onWatch,
     onToggleSaved,
+    onSelectStatus,
+    onRemoveSaved,
     onToggleFavorite,
 }: AnimeDetailHeroProps) {
     const formattedScore = formatScore(anime.score);
+    const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+    const statusMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!statusMenuOpen) return;
+        const handleClickOutside = (event: MouseEvent) => {
+            if (
+                statusMenuRef.current &&
+                !statusMenuRef.current.contains(event.target as Node)
+            ) {
+                setStatusMenuOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [statusMenuOpen]);
 
     // Create a clean, plain-text synopsis excerpt for the hero (stripped of HTML tags)
     const cleanExcerpt = anime.description
@@ -98,54 +135,67 @@ export default function AnimeDetailHero({
                             )}
 
                             {anime.year && (
-                                <span>
+                                <span className="anime-detail-meta-chip">
                                     <Calendar size={12} aria-hidden="true" />
-                                    {anime.year}
-                                </span>
-                            )}
-
-                            {anime.type && (
-                                <span>
-                                    <Tv size={12} aria-hidden="true" />
-                                    {anime.type}
+                                    <span>{anime.year}</span>
                                 </span>
                             )}
 
                             {anime.status && STATUS_LABELS[anime.status] && (
-                                <span className="anime-detail-meta-status">
-                                    <i
-                                        className="anime-detail-status-dot"
+                                <span className="anime-detail-meta-chip anime-detail-meta-status">
+                                    <span
+                                        className="anime-detail-pulse"
                                         aria-hidden="true"
                                     />
-                                    {STATUS_LABELS[anime.status]}
+                                    <span>{STATUS_LABELS[anime.status]}</span>
                                 </span>
                             )}
 
-                            {anime.isAdult && (
-                                <span className="anime-detail-meta-rating">
-                                    18+
+                            {anime.type && (
+                                <span className="anime-detail-meta-chip">
+                                    <Tv size={12} aria-hidden="true" />
+                                    <span>{anime.type}</span>
+                                </span>
+                            )}
+
+                            {anime.episodes && (
+                                <span className="anime-detail-meta-chip">
+                                    <span>{anime.episodes} eps</span>
+                                </span>
+                            )}
+
+                            {totalSeasons !== null && (
+                                <span className="anime-detail-meta-chip">
+                                    <span>
+                                        {totalSeasons}{" "}
+                                        {totalSeasons === 1 ? "Season" : "Seasons"}
+                                    </span>
                                 </span>
                             )}
                         </div>
 
-                        {/* TITLE & NATIVE TITLE */}
-                        <div className="anime-detail-hero-titles">
-                            <h1 className="anime-detail-title">{anime.title}</h1>
+                        {/* TITLE */}
+                        <h1 className="anime-detail-hero-title">
+                            {anime.title}
+                        </h1>
 
-                            {anime.nativeTitle && (
-                                <p className="anime-detail-native-title">
+                        {anime.nativeTitle &&
+                            anime.nativeTitle !== anime.title && (
+                                <p className="anime-detail-hero-jp">
                                     {anime.nativeTitle}
                                 </p>
                             )}
-                        </div>
 
-                        {/* GENRES ROW */}
-                        {anime.genres.length > 0 && (
+                        {/* GENRES */}
+                        {anime.genres && anime.genres.length > 0 && (
                             <div className="anime-detail-genres">
-                                {anime.genres.map((genre) => (
+                                {anime.genres.slice(0, 5).map((genre) => (
                                     <Link
                                         key={genre}
-                                        href={`/genre/${encodeURIComponent(genre)}`}
+                                        href={`/search?genre=${encodeURIComponent(
+                                            genre
+                                        )}`}
+                                        className="anime-detail-genre-chip"
                                     >
                                         {genre}
                                     </Link>
@@ -160,7 +210,7 @@ export default function AnimeDetailHero({
                             </p>
                         )}
 
-                        {/* ACTION BUTTONS (SEPARATED PRIMARY & SECONDARY) */}
+                        {/* ACTION BUTTONS */}
                         <div className="anime-detail-actions-group">
                             <div className="anime-detail-primary-action">
                                 <button
@@ -182,30 +232,99 @@ export default function AnimeDetailHero({
                             </div>
 
                             <div className="anime-detail-secondary-actions">
-                                <button
-                                    type="button"
-                                    className={`anime-detail-secondary${
-                                        saved ? " is-active" : ""
-                                    }`}
-                                    aria-pressed={saved}
-                                    onClick={onToggleSaved}
-                                    disabled={savedLoading || savedPending}
-                                >
-                                    <Bookmark
-                                        size={15}
-                                        fill={saved ? "currentColor" : "none"}
-                                        aria-hidden="true"
-                                    />
-                                    <span>
-                                        {savedPending
-                                            ? "Saving…"
-                                            : savedLoading
-                                              ? "Loading…"
-                                              : saved
-                                                ? "In My List"
-                                                : "Add to List"}
-                                    </span>
-                                </button>
+                                {/* My List button with status selector popover */}
+                                <div className="relative flex-1" ref={statusMenuRef}>
+                                    <button
+                                        type="button"
+                                        className={`anime-detail-secondary w-full${
+                                            saved ? " is-active" : ""
+                                        }`}
+                                        aria-haspopup="menu"
+                                        aria-expanded={statusMenuOpen}
+                                        onClick={() => setStatusMenuOpen((prev) => !prev)}
+                                        disabled={savedLoading || savedPending}
+                                    >
+                                        <Bookmark
+                                            size={15}
+                                            fill={saved ? "currentColor" : "none"}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="truncate">
+                                            {savedPending
+                                                ? "Saving…"
+                                                : savedLoading
+                                                  ? "Loading…"
+                                                  : saved && savedStatus
+                                                    ? LIBRARY_STATUS_LABELS[savedStatus]
+                                                    : saved
+                                                      ? "In My List"
+                                                      : "Add to List"}
+                                        </span>
+                                        <ChevronDown
+                                            size={13}
+                                            className={`transition-transform duration-200 shrink-0 opacity-70 ${
+                                                statusMenuOpen ? "rotate-180" : ""
+                                            }`}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+
+                                    {statusMenuOpen && (
+                                        <div
+                                            className="absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-[200px] overflow-hidden rounded-xl border border-cyan-400/30 bg-[#070b16]/95 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150"
+                                            role="menu"
+                                        >
+                                            <div className="px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white/40 border-b border-white/[0.07] mb-1">
+                                                {saved ? "Update Status" : "Add to List"}
+                                            </div>
+                                            {LIBRARY_STATUSES.map((status) => {
+                                                const isCurrent = saved && savedStatus === status;
+                                                return (
+                                                    <button
+                                                        key={status}
+                                                        type="button"
+                                                        role="menuitem"
+                                                        onClick={() => {
+                                                            setStatusMenuOpen(false);
+                                                            if (onSelectStatus) {
+                                                                onSelectStatus(status);
+                                                            } else {
+                                                                onToggleSaved();
+                                                            }
+                                                        }}
+                                                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs font-medium transition cursor-pointer ${
+                                                            isCurrent
+                                                                ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-400/30"
+                                                                : "text-white/80 hover:bg-white/[0.08] hover:text-white"
+                                                        }`}
+                                                    >
+                                                        <span>{LIBRARY_STATUS_LABELS[status]}</span>
+                                                        {isCurrent && (
+                                                            <Check size={13} className="text-cyan-400" />
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+
+                                            {saved && onRemoveSaved && (
+                                                <div className="mt-1 border-t border-white/[0.07] pt-1">
+                                                    <button
+                                                        type="button"
+                                                        role="menuitem"
+                                                        onClick={() => {
+                                                            setStatusMenuOpen(false);
+                                                            onRemoveSaved();
+                                                        }}
+                                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-mono text-xs font-medium text-rose-400/90 transition hover:bg-rose-950/40 hover:text-rose-300 cursor-pointer"
+                                                    >
+                                                        <Trash2 size={12} />
+                                                        <span>Remove from List</span>
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
 
                                 <button
                                     type="button"
@@ -248,19 +367,18 @@ export default function AnimeDetailHero({
                             <div>
                                 <p>Seasons</p>
                                 <strong>
-                                    {anime.type?.toUpperCase() === "MOVIE"
-                                        ? "—"
-                                        : totalSeasons ?? "—"}
+                                    {totalSeasons !== null ? totalSeasons : 1}
                                 </strong>
                             </div>
 
                             <div>
-                                <p>Episodes</p>
-                                <strong>
-                                    {anime.type?.toUpperCase() === "MOVIE"
-                                        ? "—"
-                                        : anime.episodes ?? "Unknown"}
-                                </strong>
+                                <p>Format</p>
+                                <strong>{anime.type || "TV"}</strong>
+                            </div>
+
+                            <div>
+                                <p>Status</p>
+                                <strong>{anime.status || "Unknown"}</strong>
                             </div>
                         </div>
                     </div>
@@ -269,4 +387,3 @@ export default function AnimeDetailHero({
         </section>
     );
 }
-

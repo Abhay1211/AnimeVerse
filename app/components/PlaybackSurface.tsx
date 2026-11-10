@@ -1,11 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { VideoSourceKind } from "../lib/providers/types";
 import type { VideoSubtitle } from "../lib/providers/types";
 
-// Every currently-registered provider (VidHawk/VidNest/MegaPlay) is
+// Every currently-registered provider (MegaPlay/VidRift) is
 // `kind: "iframe"` — the "direct" branch below (AnimeVerseVideoPlayer, and
 // the ~150KB+ hls.js it imports for HLS playback) is kept only as an
 // architectural seam for a future direct-media provider. Loading it eagerly
@@ -25,8 +25,8 @@ const AnimeVerseVideoPlayer = dynamic(
  * controls, the comments block or the page layout. Those only ever talk to
  * <VideoPlayer>; <VideoPlayer> only ever talks to <PlaybackSurface>.
  *
- * Today the "iframe" implementation covers cross-origin embeds (VidHawk,
- * VidNest). Because it is cross-origin we cannot read or drive its playback,
+ * Today the "iframe" implementation covers cross-origin embeds (MegaPlay,
+ * VidRift). Because it is cross-origin we cannot read or drive its playback,
  * so VideoPlayer renders no controls layer over it (the embed draws its own).
  *
  * The direct implementation is AnimeVerseVideoPlayer, kept separate from
@@ -76,6 +76,16 @@ function isProviderUnavailableMessage(payload: unknown): boolean {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
+    if (typeof value === "string") {
+        try {
+            const parsed = JSON.parse(value);
+            return parsed != null && typeof parsed === "object"
+                ? (parsed as Record<string, unknown>)
+                : null;
+        } catch {
+            return null;
+        }
+    }
     return value != null && typeof value === "object"
         ? (value as Record<string, unknown>)
         : null;
@@ -84,6 +94,50 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 function isUnavailableRecord(record: Record<string, unknown> | null): boolean {
     if (!record) return false;
     return record.available === false || record.event === "error";
+}
+
+interface VidRiftQualityOption {
+    value: string;
+    label: string;
+}
+
+/**
+ * Chooses the best playback quality from VidRift's available quality list:
+ * 1. Prefers 1080p if available.
+ * 2. If 1080p is unavailable, picks the highest available resolution (e.g. 720p, 480p).
+ * 3. Returns null if only Auto is available or the list is empty.
+ */
+function selectBestQuality(qualities: unknown[]): VidRiftQualityOption | null {
+    const valid: VidRiftQualityOption[] = [];
+    for (const item of qualities) {
+        if (!item || typeof item !== "object") continue;
+        const record = item as Record<string, unknown>;
+        const value =
+            typeof record.value === "string"
+                ? record.value
+                : String(record.value ?? "");
+        const label = typeof record.label === "string" ? record.label : "";
+        if (!value || !label || value === "auto" || label.toLowerCase() === "auto") {
+            continue;
+        }
+        valid.push({ value, label });
+    }
+
+    if (valid.length === 0) return null;
+
+    // 1. Prefer 1080p if available
+    const option1080 = valid.find(
+        (q) => q.label.toLowerCase() === "1080p" || q.label.includes("1080")
+    );
+    if (option1080) return option1080;
+
+    // 2. Otherwise pick the highest available resolution
+    const parseHeight = (label: string): number => {
+        const match = label.match(/(\d+)/);
+        return match ? parseInt(match[1], 10) : 0;
+    };
+
+    return [...valid].sort((a, b) => parseHeight(b.label) - parseHeight(a.label))[0] ?? null;
 }
 
 export type PlaybackSurfaceProps = {
@@ -97,7 +151,7 @@ export type PlaybackSurfaceProps = {
     /**
      * Per-source iframe `sandbox` override. `undefined` (the default) keeps
      * `DEFAULT_IFRAME_SANDBOX`; `null` omits the `sandbox` attribute entirely
-     * for embeds that refuse to run under any sandbox at all (e.g. VidNest).
+     * for embeds that refuse to run under any sandbox at all (e.g. MegaPlay, VidRift).
      */
     iframeSandbox?: string | null;
 
@@ -166,6 +220,70 @@ export default function PlaybackSurface({
     const onPlaybackReadyRef = useRef(onPlaybackReady);
     const onPlaybackTimeUpdateRef = useRef(onPlaybackTimeUpdate);
     const onPlaybackPauseRef = useRef(onPlaybackPause);
+    const initialQualityAppliedRef = useRef(false);
+    const hasResumedRef = useRef(false);
+
+    useEffect(() => {
+        initialQualityAppliedRef.current = false;
+        hasResumedRef.current = false;
+    }, [url, reloadToken]);
+
+    const performResume = useCallback((targetTime: number) => {
+        if (!targetTime || targetTime <= 0 || hasResumedRef.current) return;
+        const win = iframeRef.current?.contentWindow;
+        if (!win) return;
+
+        try {
+            // VidRift: official documented resume postMessage
+            if (url.includes("vidrift.net")) {
+                win.postMessage(
+                    { type: "vidrift:resume", currentTime: targetTime },
+                    "*"
+                );
+            }
+
+            // MegaPlay: handle-bridge SEEK command and seek event
+            win.postMessage(
+                { cmd: "SEEK", value: targetTime },
+                "*"
+            );
+            win.postMessage(
+                { event: "seek", time: targetTime },
+                "*"
+            );
+
+            hasResumedRef.current = true;
+        } catch {
+            // Ignore cross-origin error
+        }
+    }, [url]);
+
+    // Attempt resume when resumeTime resolves from storage
+    useEffect(() => {
+        if (resumeTime && resumeTime > 0) {
+            performResume(resumeTime);
+        }
+    }, [resumeTime, performResume]);
+
+    // MegaPlay periodic position polling via handle-bridge
+    useEffect(() => {
+        if (implementation !== "iframe" || !url.includes("megaplay")) return;
+
+        const interval = setInterval(() => {
+            if (iframeRef.current?.contentWindow) {
+                try {
+                    iframeRef.current.contentWindow.postMessage(
+                        { cmd: "GET_TIME" },
+                        "*"
+                    );
+                } catch {
+                    // Ignore cross-origin error
+                }
+            }
+        }, 8000);
+
+        return () => clearInterval(interval);
+    }, [implementation, url, reloadToken]);
 
     useEffect(() => {
         onErrorRef.current = onError;
@@ -177,6 +295,7 @@ export default function PlaybackSurface({
     // Handle provider-sent messages:
     // 1. Error signals (e.g. EMBED_BLOCKED) -> trigger onError
     // 2. Playback progress events (time, progress, pause, ready) -> forward to callbacks
+    // 3. VidRift state messages -> auto-select highest quality (prefer 1080p) on initial load
     useEffect(() => {
         if (implementation !== "iframe") return;
 
@@ -196,6 +315,58 @@ export default function PlaybackSurface({
                 payload.event || payload.type || record.type || ""
             ).toLowerCase();
 
+            // When player signals it is ready or active, trigger resume if not already applied
+            if (
+                eventType === "player_ready" ||
+                eventType === "ready" ||
+                eventType === "vidrift:state"
+            ) {
+                if (resumeTime && resumeTime > 0 && !hasResumedRef.current) {
+                    performResume(resumeTime);
+                }
+            }
+
+            // VidRift quality auto-selection:
+            // When VidRift reports its player state with available qualities,
+            // choose 1080p if available, or the highest available resolution.
+            // Only apply once per source load so subsequent manual user picks are never overwritten.
+            if (
+                (record.type === "vidrift:state" || payload.type === "vidrift:state") &&
+                !initialQualityAppliedRef.current
+            ) {
+                const qualities = Array.isArray(payload.qualities)
+                    ? payload.qualities
+                    : Array.isArray(record.qualities)
+                      ? record.qualities
+                      : null;
+
+                if (qualities && qualities.length > 0) {
+                    const best = selectBestQuality(qualities);
+                    if (best && iframeRef.current?.contentWindow) {
+                        try {
+                            iframeRef.current.contentWindow.postMessage(
+                                {
+                                    type: "vidrift:quality-preference",
+                                    label: best.label,
+                                },
+                                "*"
+                            );
+                            iframeRef.current.contentWindow.postMessage(
+                                {
+                                    type: "vidrift:mobile-option",
+                                    option: "quality",
+                                    value: best.value,
+                                },
+                                "*"
+                            );
+                        } catch {
+                            // Ignore cross-origin error
+                        }
+                    }
+                    initialQualityAppliedRef.current = true;
+                }
+            }
+
             const currentTime =
                 typeof payload.currentTime === "number"
                     ? payload.currentTime
@@ -214,6 +385,18 @@ export default function PlaybackSurface({
                       ? record.duration
                       : null;
 
+            // Guard: If we have an active resumeTime (>10s) and haven't resumed yet,
+            // ignore early 0s ticks from initial iframe boot so we don't wipe saved progress
+            if (
+                resumeTime &&
+                resumeTime > 10 &&
+                !hasResumedRef.current &&
+                currentTime !== null &&
+                currentTime < 5
+            ) {
+                return;
+            }
+
             if (eventType === "ready" || eventType === "loadedmetadata") {
                 if (duration !== null && duration > 0) {
                     onPlaybackReadyRef.current?.(duration);
@@ -221,12 +404,19 @@ export default function PlaybackSurface({
             } else if (
                 eventType === "time" ||
                 eventType === "timeupdate" ||
-                eventType === "progress"
+                eventType === "progress" ||
+                eventType === "current_time" ||
+                eventType === "vidrift:state" ||
+                eventType === "vidrift:progress"
             ) {
                 if (currentTime !== null && duration !== null && duration > 0) {
                     onPlaybackTimeUpdateRef.current?.(currentTime, duration);
                 }
-            } else if (eventType === "pause" || eventType === "ended") {
+            } else if (
+                eventType === "pause" ||
+                eventType === "ended" ||
+                (eventType === "vidrift:state" && payload.paused === true)
+            ) {
                 if (currentTime !== null && duration !== null && duration > 0) {
                     onPlaybackPauseRef.current?.(currentTime, duration);
                 }
@@ -235,11 +425,11 @@ export default function PlaybackSurface({
 
         window.addEventListener("message", handleMessage);
         return () => window.removeEventListener("message", handleMessage);
-    }, [implementation]);
+    }, [implementation, performResume, resumeTime]);
 
     if (implementation === "iframe") {
-        // `undefined` -> not set by this source -> DEFAULT_IFRAME_SANDBOX (VidHawk).
-        // `null` -> explicitly no sandbox attribute at all (VidNest).
+        // `undefined` -> not set by this source -> DEFAULT_IFRAME_SANDBOX.
+        // `null` -> explicitly no sandbox attribute at all (MegaPlay, VidRift).
         const sandboxAttr =
             iframeSandbox === null
                 ? undefined
@@ -252,16 +442,26 @@ export default function PlaybackSurface({
 
         const handleIframeLoad = () => {
             onReady?.();
-            if (resumeTime && resumeTime > 0 && iframeRef.current?.contentWindow) {
+            if (iframeRef.current?.contentWindow) {
                 try {
-                    iframeRef.current.contentWindow.postMessage(
-                        { type: "SEEK", time: resumeTime },
-                        "*"
-                    );
-                    iframeRef.current.contentWindow.postMessage(
-                        { event: "seek", time: resumeTime },
-                        "*"
-                    );
+                    // VidRift: announce 1080p quality preference upfront and request state
+                    if (url.includes("vidrift.net")) {
+                        iframeRef.current.contentWindow.postMessage(
+                            {
+                                type: "vidrift:quality-preference",
+                                label: "1080p",
+                            },
+                            "*"
+                        );
+                        iframeRef.current.contentWindow.postMessage(
+                            { type: "vidrift:get-state" },
+                            "*"
+                        );
+                    }
+
+                    if (resumeTime && resumeTime > 0) {
+                        performResume(resumeTime);
+                    }
                 } catch {
                     // Ignore cross-origin error
                 }

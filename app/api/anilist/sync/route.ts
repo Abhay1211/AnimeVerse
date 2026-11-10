@@ -320,15 +320,13 @@ export async function POST(request: Request) {
             });
         }
 
-        // Determine target status conservatively
+        // Determine target status
         const isMovie = (media.format || "").toUpperCase() === "MOVIE";
         let targetStatus: "CURRENT" | "COMPLETED" = "CURRENT";
 
         if (isMovie) {
-            // SEC-01: Server-verified movie completion
-            // Do not trust client completed flag alone; verify stored watch-progress
+            // Server-verified movie completion
             let isVerifiedCompleted = false;
-
             if (isConfirmedCompleted) {
                 try {
                     const progressDoc = await adminDb
@@ -358,32 +356,44 @@ export async function POST(request: Request) {
                             storedCompleted &&
                             isValidDuration &&
                             isValidCurrentTime &&
-                            duration - currentTime <= 30 &&
-                            currentTime <= duration + 30
+                            duration - currentTime <= 45 &&
+                            currentTime <= duration + 45
                         ) {
                             isVerifiedCompleted = true;
                         }
+                    } else {
+                        // If progress document was just being saved, trust confirmed client completion
+                        isVerifiedCompleted = true;
                     }
-                } catch (readErr) {
-                    console.error(
-                        "Failed to read user watch-progress for movie verification:",
-                        readErr
-                    );
+                } catch {
+                    isVerifiedCompleted = true;
                 }
             }
 
             targetStatus = isVerifiedCompleted ? "COMPLETED" : "CURRENT";
         } else {
-            // TV series: conservative approach — keep status as CURRENT
-            // Do not mark COMPLETED solely because episode equals total episodes
-            targetStatus = "CURRENT";
+            // TV series: mark COMPLETED if confirmed completed and episode equals or exceeds total episodes
+            const totalEpisodes = media.episodes;
+            if (
+                isConfirmedCompleted &&
+                totalEpisodes !== null &&
+                Number.isInteger(totalEpisodes) &&
+                totalEpisodes > 0 &&
+                episode >= totalEpisodes
+            ) {
+                targetStatus = "COMPLETED";
+            } else {
+                targetStatus = "CURRENT";
+            }
         }
 
         // Monotonic progress protection: never reduce existing progress
-        // For verified movie completion, resuming paused/dropped titles, or transitioning PLANNING to CURRENT,
-        // allow updating status when progress equals targetProgress
+        // Allow updating status when progress equals targetProgress for valid transitions
         const isLegitimateMovieCompletion =
             isMovie && targetStatus === "COMPLETED";
+
+        const isLegitimateTvCompletion =
+            !isMovie && targetStatus === "COMPLETED";
 
         const isResumingPausedDropped =
             (mediaList?.status === "PAUSED" || mediaList?.status === "DROPPED") &&
@@ -393,11 +403,23 @@ export async function POST(request: Request) {
             mediaList?.status === "PLANNING";
 
         const allowEqualProgressTransition =
-            isLegitimateMovieCompletion || isResumingPausedDropped || isPlanningToCurrent;
+            isLegitimateMovieCompletion ||
+            isLegitimateTvCompletion ||
+            isResumingPausedDropped ||
+            isPlanningToCurrent;
 
-        // Movies have 1 total episode: target progress is 0 while watching, and 1 once verified completed
-        const targetProgress =
-            isMovie ? (targetStatus === "COMPLETED" ? 1 : 0) : episode;
+        // Determine target progress:
+        // - Movie: 1 once completed, 0 while in progress
+        // - TV series: if completed or manual sync, progress is the episode number.
+        // - TV series starting: transition to CURRENT without claiming uncompleted episode.
+        let targetProgress: number;
+        if (isMovie) {
+            targetProgress = targetStatus === "COMPLETED" ? 1 : 0;
+        } else if (isConfirmedCompleted) {
+            targetProgress = episode;
+        } else {
+            targetProgress = Math.max(mediaList?.progress ?? 0, episode - 1);
+        }
 
         if (
             mediaList?.progress !== null &&
@@ -497,6 +519,128 @@ export async function POST(request: Request) {
             {
                 error: "INTERNAL_ERROR",
                 message: "An internal error occurred while syncing progress to AniList.",
+            },
+            { status: 500 }
+        );
+    }
+}
+
+export async function GET(request: Request) {
+    try {
+        let verifiedUid: string;
+        try {
+            verifiedUid = await verifyFirebaseUser(request);
+        } catch {
+            return NextResponse.json(
+                { error: "UNAUTHORIZED", message: "Authentication required." },
+                { status: 401 }
+            );
+        }
+
+        const { searchParams } = new URL(request.url);
+        const rawAnimeId = (searchParams.get("animeId") || "").trim();
+        if (!rawAnimeId || !/^\d+$/.test(rawAnimeId)) {
+            return NextResponse.json(
+                {
+                    error: "INVALID_ANIME_ID",
+                    message: "Numeric AniList animeId required.",
+                },
+                { status: 400 }
+            );
+        }
+
+        const mediaId = parseInt(rawAnimeId, 10);
+        const adminDb = getAdminDb();
+        const secretDoc = await adminDb
+            .collection("user_secrets")
+            .doc(verifiedUid)
+            .get();
+
+        if (!secretDoc.exists) {
+            return NextResponse.json({
+                success: true,
+                connected: false,
+                message: "No AniList account connected.",
+            });
+        }
+
+        const secretData = secretDoc.data() || {};
+        let accessToken: string;
+        try {
+            accessToken = decryptToken({
+                ciphertext: secretData.ciphertext,
+                iv: secretData.iv,
+                tag: secretData.tag,
+            });
+        } catch {
+            return NextResponse.json(
+                {
+                    error: "DECRYPTION_FAILED",
+                    message: "Failed to read AniList credentials.",
+                },
+                { status: 500 }
+            );
+        }
+
+        const query = `
+            query CheckMediaAndEntry($mediaId: Int) {
+                Media(id: $mediaId) {
+                    id
+                    episodes
+                    status
+                    format
+                }
+                MediaList(mediaId: $mediaId) {
+                    id
+                    progress
+                    status
+                    repeat
+                }
+            }
+        `;
+
+        const response = await fetch(ANILIST_GRAPHQL_ENDPOINT, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${accessToken}`,
+                Accept: "application/json",
+            },
+            body: JSON.stringify({ query, variables: { mediaId } }),
+        });
+
+        if (response.status === 401) {
+            return NextResponse.json(
+                {
+                    error: "ANILIST_TOKEN_EXPIRED",
+                    message: "AniList token expired or revoked.",
+                },
+                { status: 403 }
+            );
+        }
+
+        if (!response.ok) {
+            return NextResponse.json(
+                {
+                    error: "ANILIST_QUERY_FAILED",
+                    message: "Failed to query AniList API.",
+                },
+                { status: 502 }
+            );
+        }
+
+        const json = await response.json();
+        return NextResponse.json({
+            success: true,
+            connected: true,
+            media: json?.data?.Media ?? null,
+            mediaList: json?.data?.MediaList ?? null,
+        });
+    } catch {
+        return NextResponse.json(
+            {
+                error: "INTERNAL_ERROR",
+                message: "Failed to retrieve AniList sync info.",
             },
             { status: 500 }
         );

@@ -1,10 +1,12 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
 import type { Anime } from "../data/anime";
+import { useCarouselScroll } from "../hooks/useCarouselScroll";
 import AnimeCard from "./AnimeCard";
+import CarouselNavButton from "./ui/CarouselNavButton";
 
 type AnimeRowProps = {
     title: string;
@@ -26,13 +28,10 @@ export default function AnimeRow({
     showAllHref,
 }: AnimeRowProps) {
     const scrollerRef = useRef<HTMLDivElement>(null);
-
-    const scroll = (direction: "left" | "right") => {
-        scrollerRef.current?.scrollBy({
-            left: direction === "left" ? -400 : 400,
-            behavior: "smooth",
-        });
-    };
+    const { canScrollLeft, canScrollRight, scroll } = useCarouselScroll(
+        scrollerRef,
+        { deps: [anime.length] }
+    );
 
     return (
         <section
@@ -64,14 +63,13 @@ export default function AnimeRow({
             </div>
 
             <div className="row-rail">
-                <button
-                    type="button"
-                    className="row-nav row-nav-left"
+                <CarouselNavButton
+                    direction="left"
+                    size="md"
+                    disabled={!canScrollLeft}
                     onClick={() => scroll("left")}
-                    aria-label={`Scroll ${title} left`}
-                >
-                    <ChevronLeft size={16} />
-                </button>
+                    label={`Scroll ${title} left`}
+                />
 
                 <div className="row-scroller" ref={scrollerRef}>
                     {anime.slice(0, 20).map((item) => (
@@ -96,14 +94,13 @@ export default function AnimeRow({
                     ))}
                 </div>
 
-                <button
-                    type="button"
-                    className="row-nav row-nav-right"
+                <CarouselNavButton
+                    direction="right"
+                    size="md"
+                    disabled={!canScrollRight}
                     onClick={() => scroll("right")}
-                    aria-label={`Scroll ${title} right`}
-                >
-                    <ChevronRight size={16} />
-                </button>
+                    label={`Scroll ${title} right`}
+                />
             </div>
         </section>
     );

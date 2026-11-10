@@ -405,8 +405,7 @@ export default function VideoPlayer({
 
     const handleStartPlayback = useCallback(() => {
         setStarted(true);
-        onPlaybackReady?.(0);
-    }, [onPlaybackReady]);
+    }, []);
 
     const shellClassName = isFullscreen
         ? "group relative w-full h-screen overflow-hidden bg-black"

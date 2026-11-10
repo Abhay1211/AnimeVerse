@@ -1,15 +1,14 @@
 /**
  * Unified Library model.
  *
- * The Library page is one view over the three existing per-user collections —
- * `saved`, `favorites`, `watch-progress` — with no new storage. This module is
- * pure (no Firebase): the page fetches each collection once and merges them
+ * The Library page reflects the user's manual `saved` anime collection.
+ * This module is pure (no Firebase): the page fetches/subscribes to `saved`
+ * and optional auxiliary metadata (favorites, watch-progress) and merges them
  * here, then filters client-side.
  *
- * Shelf resolution for a title:
- *   1. explicit `saved.status`               (user picked it on a Library card)
- *   2. else "watching" if it has watch progress
- *   3. else "plan"
+ * Core rule: ONLY items in `saved` appear in the Library. Watch progress
+ * and favorites only enrich existing entries (progress bar, episode reached,
+ * favorite badge) and NEVER auto-create library entries.
  */
 
 import type { FavoriteAnimeItem } from "./favorites";
@@ -29,7 +28,7 @@ export const LIBRARY_TABS: { key: LibraryFilter; label: string }[] = [
 
 export const STATUS_LABELS: Record<LibraryStatus, string> = {
     watching: "Watching",
-    plan: "Plan",
+    plan: "Plan to Watch",
     on_hold: "On Hold",
     completed: "Completed",
     dropped: "Dropped",
@@ -77,70 +76,48 @@ function percentOf(item: WatchProgressItem): number | null {
 }
 
 /**
- * Merge the three collections into one de-duplicated list, newest activity
- * first. `saved` is the identity spine; favorites / watch-progress fold in and
- * can introduce titles of their own.
+ * Build library entries ONLY from manually saved anime.
+ * Favorites and watch-progress enrich existing saved entries and never introduce un-saved titles.
  */
 export function buildLibrary(
     saved: SavedAnimeItem[],
-    favorites: FavoriteAnimeItem[],
-    watchProgress: WatchProgressItem[]
+    favorites: FavoriteAnimeItem[] = [],
+    watchProgress: WatchProgressItem[] = []
 ): LibraryEntry[] {
     const byId = new Map<string, LibraryEntry>();
 
-    const ensure = (
-        animeId: string,
-        title: string,
-        poster: string
-    ): LibraryEntry => {
-        const current = byId.get(animeId);
-        if (current) {
-            if (!current.title || current.title === "Untitled") current.title = title;
-            if (!current.poster) current.poster = poster;
-            return current;
-        }
-        const created: LibraryEntry = {
-            animeId,
-            title: title || "Untitled",
-            poster: poster || "",
-            status: "plan",
-            statusPinned: false,
+    // 1. Populate identity spine strictly from user's manual saved collection
+    for (const item of saved) {
+        if (!item.animeId) continue;
+        const entry: LibraryEntry = {
+            animeId: item.animeId,
+            title: item.title || "Untitled",
+            poster: item.poster || "",
+            status: item.status || "plan",
+            statusPinned: true,
             isFavorite: false,
             episode: null,
             progressPercent: null,
-            updatedAt: null,
+            updatedAt: item.savedAt ?? null,
         };
-        byId.set(animeId, created);
-        return created;
-    };
-
-    const bump = (entry: LibraryEntry, at: number | null) => {
-        if (at !== null && (entry.updatedAt === null || at > entry.updatedAt)) {
-            entry.updatedAt = at;
-        }
-    };
-
-    for (const item of saved) {
-        const entry = ensure(item.animeId, item.title, item.poster);
-        if (item.status) {
-            entry.status = item.status;
-            entry.statusPinned = true;
-        }
-        bump(entry, item.savedAt);
+        byId.set(item.animeId, entry);
     }
 
+    // 2. Enrich with watch progress (episode and bar) ONLY for items already saved
     for (const item of watchProgress) {
-        const entry = ensure(item.animeId, item.title, item.poster);
-        entry.episode = item.episode;
-        entry.progressPercent = percentOf(item);
-        if (!entry.statusPinned) entry.status = "watching";
-        bump(entry, item.updatedAt);
+        const entry = byId.get(item.animeId);
+        if (entry) {
+            entry.episode = item.episode;
+            entry.progressPercent = percentOf(item);
+        }
     }
 
+    // 3. Enrich with favorite marker ONLY for items already saved
     for (const item of favorites) {
-        const entry = ensure(item.animeId, item.title, item.poster);
-        entry.isFavorite = true;
-        bump(entry, item.favoritedAt);
+        const entry = byId.get(item.animeId);
+        if (entry) {
+            entry.isFavorite = true;
+        }
     }
 
     return [...byId.values()].sort(

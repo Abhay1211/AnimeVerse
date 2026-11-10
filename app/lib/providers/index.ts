@@ -1,12 +1,10 @@
 import type { Provider } from "./types";
 import megaplayProvider from "./megaplay";
-import vidhawkProvider from "./vidhawk";
-import vidnestProvider from "./vidnest";
+import vidriftProvider from "./vidrift";
 
 export const providers: Provider[] = [
     megaplayProvider,
-    vidhawkProvider,
-    vidnestProvider,
+    vidriftProvider,
 ];
 
 export function getPrimaryProvider(): Provider {

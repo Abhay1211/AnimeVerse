@@ -20,6 +20,8 @@ export interface UseWatchProgressSyncOptions {
     season: number;
     episode: number;
     authLoading: boolean;
+    provider?: string;
+    audio?: "sub" | "dub";
 }
 
 export interface UseWatchProgressSyncResult {
@@ -39,6 +41,8 @@ export function useWatchProgressSync({
     season,
     episode,
     authLoading,
+    provider,
+    audio,
 }: UseWatchProgressSyncOptions): UseWatchProgressSyncResult {
     const progressIdentity = `${animeId}:${season}:${episode}`;
     const resumeIdentity = `${user?.uid ?? "signed-out"}:${progressIdentity}`;
@@ -66,9 +70,11 @@ export function useWatchProgressSync({
                       poster: poster ?? "",
                       season,
                       episode,
+                      provider: provider ?? undefined,
+                      audio: audio ?? undefined,
                   }
                 : null,
-        [animeId, episode, poster, season, title, user]
+        [animeId, audio, episode, poster, provider, season, title, user]
     );
 
     const enqueueProgressWrite = useCallback((snapshot: ProgressSnapshot) => {
@@ -83,6 +89,8 @@ export function useWatchProgressSync({
                     episode: snapshot.episode,
                     currentTime: snapshot.currentTime,
                     duration: snapshot.duration,
+                    provider: snapshot.provider,
+                    audio: snapshot.audio,
                 })
             );
     }, []);
@@ -106,7 +114,7 @@ export function useWatchProgressSync({
             if (
                 !context ||
                 !Number.isFinite(currentTime) ||
-                currentTime < 0 ||
+                currentTime < 5 ||
                 !Number.isFinite(duration) ||
                 duration <= 0
             ) {
@@ -119,11 +127,12 @@ export function useWatchProgressSync({
                 duration,
             };
 
+            // Periodically flush progress every 12 seconds
             if (!progressTimerRef.current) {
                 progressTimerRef.current = setTimeout(() => {
                     progressTimerRef.current = null;
                     flushProgress();
-                }, 5_000);
+                }, 12_000);
             }
         },
         [flushProgress, progressContext]
@@ -131,8 +140,10 @@ export function useWatchProgressSync({
 
     const saveProgressNow = useCallback(
         (currentTime: number, duration: number) => {
-            queueProgress(currentTime, duration);
-            flushProgress();
+            if (currentTime >= 5 && duration > 0) {
+                queueProgress(currentTime, duration);
+                flushProgress();
+            }
         },
         [flushProgress, queueProgress]
     );

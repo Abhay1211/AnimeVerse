@@ -19,6 +19,8 @@ html,
 body {
   margin: 0;
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #030712;
   color: #fff;
   font-family: "Manrope", sans-serif;
@@ -4125,8 +4127,10 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 .library-page,
 .recent-page {
   min-height: 100vh;
-  padding: 96px 6vw calc(120px + env(safe-area-inset-bottom, 0px));
-  background: #050505;
+  max-width: var(--site-max-width, 1440px);
+  margin-inline: auto;
+  padding: clamp(72px, 8vw, 96px) var(--site-gutter, 24px) var(--bottom-nav-clearance, 120px);
+  background: #030712;
   color: #f5f5f5;
 }
 
@@ -5820,52 +5824,21 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 .anime-categories {
   display: flex;
   align-items: center;
-
+  max-width: var(--site-max-width, 1440px);
+  margin-inline: auto;
   width: 100%;
-  height: 66px;
-
-  padding: 6px 36px;
-
-  background: #030712;
+  height: 64px;
+  padding: 6px var(--site-gutter, 24px);
+  background: transparent;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   overflow: hidden;
+  margin-bottom: 28px;
 }
 
 /* LEFT / RIGHT ARROWS */
 .anime-category-arrow {
-  flex: 0 0 54px;
-
-  width: 54px;
-  height: 54px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  padding: 0;
-
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-
-  background: rgba(6, 9, 19, 0.85);
-  color: rgba(255, 255, 255, 0.6);
-
-  cursor: pointer;
-
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.anime-category-arrow:hover {
-  background: rgba(6, 182, 212, 0.12);
-  border-color: rgba(6, 182, 212, 0.5);
-  color: #00f2fe;
-  box-shadow:
-    0 0 12px rgba(6, 182, 212, 0.25);
+  flex: 0 0 auto;
 }
 
 /* CATEGORY SCROLL AREA */
@@ -6798,15 +6771,19 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
    ========================= */
 
 .anime-catalog {
-  padding: 0 34px 80px;
+  max-width: var(--site-max-width, 1440px);
+  margin-inline: auto;
+  padding: 0 var(--site-gutter, 24px) var(--bottom-nav-clearance, 100px);
 }
 
 .anime-catalog > .latest-episodes {
-  margin-top: 8px;
+  margin-top: 12px;
+  margin-bottom: var(--section-spacing, 44px);
 }
 
+.anime-catalog .catalog-row,
 .anime-catalog .anime-row {
-  margin-bottom: 48px;
+  margin-bottom: var(--section-spacing, 44px);
 }
 
 .anime-catalog .row-scroller {
@@ -7155,9 +7132,9 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
    ========================================================= */
 
 .anime-detail-page-container {
-  max-width: 1440px;
+  max-width: var(--site-max-width, 1440px);
   margin: 0 auto;
-  padding: 0 16px 3rem;
+  padding: 0 var(--site-gutter, 24px) var(--bottom-nav-clearance, 3rem);
 }
 
 .anime-detail-section {
@@ -8220,8 +8197,8 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   z-index: 3;
   margin: 0;
   width: 100%;
-  padding: 12px 34px 90px;
-  background: #050505;
+  padding: 24px var(--site-gutter, 34px) var(--bottom-nav-clearance, 110px);
+  background: #030712;
 }
 
 .top-ten-container {
@@ -8230,11 +8207,12 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   -webkit-backdrop-filter: blur(14px);
   position: relative;
   width: 100%;
-  max-width: 1560px;
+  max-width: var(--site-max-width, 1440px);
   margin: 0 auto;
   padding: 34px 26px 38px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: #060913;
 }
 
 /* Header */
@@ -10181,7 +10159,7 @@ CARD-SKELETON
 }
 
 .catalog-row {
-  margin-bottom: 10px;
+  margin-bottom: var(--section-spacing, 44px);
 }
 
 /* =========================================================
@@ -10190,8 +10168,10 @@ CARD-SKELETON
 
 .browse-page {
   min-height: 100vh;
-  padding: 100px 34px 120px;
-  background: #050505;
+  max-width: var(--site-max-width, 1440px);
+  margin-inline: auto;
+  padding: clamp(80px, 8vw, 100px) var(--site-gutter, 24px) var(--bottom-nav-clearance, 110px);
+  background: #030712;
   color: #f5f5f5;
 }
 
@@ -11273,7 +11253,9 @@ CARD-SKELETON
    ========================================================= */
 .schedule-page {
   min-height: 100vh;
-  padding: 44px 20px 124px;
+  max-width: var(--site-max-width, 1440px);
+  margin-inline: auto;
+  padding: clamp(48px, 6vw, 64px) var(--site-gutter, 20px) var(--bottom-nav-clearance, 124px);
   background:
     radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0, 242, 254, 0.08), transparent 60%),
     radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.02), transparent 45%),
@@ -12015,32 +11997,32 @@ CARD-SKELETON
 }
 
 /* =========================================================
-   FINAL CASCADE FOR LIMELIGHT NAVBAR
+   FINAL CASCADE FOR LIMELIGHT NAVBAR (Compact Floating Dock)
    ========================================================= */
 .anime-navbar {
   position: fixed;
   left: 50%;
   right: auto;
   top: auto;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   z-index: 1000;
   display: flex;
   align-items: stretch;
   gap: 0;
-  width: min(670px, calc(100vw - 20px));
-  max-width: calc(100vw - 20px);
-  height: 54px;
+  width: min(320px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+  height: 44px;
   min-height: 0;
-  padding: 4px 10px;
+  padding: 3px 5px;
   overflow: hidden;
   scrollbar-width: none;
   transform: translateX(-50%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  background: rgba(3, 7, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+  background: rgba(3, 7, 18, 0.82);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75), 0 0 20px rgba(6, 182, 212, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75), 0 0 16px rgba(6, 182, 212, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .anime-navbar::-webkit-scrollbar {
@@ -12064,14 +12046,14 @@ CARD-SKELETON
 
 .anime-navbar-limelight {
   position: absolute;
-  top: 4px;
+  top: 2px;
   left: 0;
   z-index: 0;
   width: calc(100% / var(--nav-item-count));
-  height: 46px;
+  height: 38px;
   pointer-events: none;
   transform: translateX(calc(var(--active-index, 0) * 100%));
-  transition: transform 220ms ease, opacity 200ms ease;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease;
   opacity: var(--limelight-opacity, 1);
 }
 
@@ -12080,25 +12062,25 @@ CARD-SKELETON
   position: absolute;
   top: 0;
   left: 50%;
-  width: 34px;
-  height: 4px;
-  border-radius: 999px;
+  width: 18px;
+  height: 2.5px;
+  border-radius: 9999px;
   background: #00f2fe;
-  box-shadow: 0 0 12px rgba(0, 242, 254, 0.95), 0 0 24px rgba(6, 182, 212, 0.55);
+  box-shadow: 0 0 8px rgba(0, 242, 254, 0.9), 0 0 16px rgba(6, 182, 212, 0.55);
   transform: translateX(-50%);
 }
 
 .anime-navbar-limelight::after {
   content: "";
   position: absolute;
-  top: 5px;
+  top: 3px;
   left: 50%;
-  width: 52px;
-  height: 42px;
-  background: linear-gradient(180deg, rgba(6, 182, 212, 0.35), rgba(6, 182, 212, 0.08) 42%, transparent 100%);
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(180deg, rgba(6, 182, 212, 0.28), rgba(6, 182, 212, 0.04) 40%, transparent 100%);
   clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
-  filter: blur(6px);
-  opacity: 0.9;
+  filter: blur(4px);
+  opacity: 0.85;
   transform: translateX(-50%);
 }
 
@@ -12109,20 +12091,20 @@ CARD-SKELETON
   flex: 1 1 0;
   width: auto;
   min-width: 0;
-  height: 46px;
+  height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 9999px;
   background: transparent;
   color: rgba(255, 255, 255, 0.45);
   cursor: pointer;
   text-decoration: none;
-  transition: color 180ms ease, transform 180ms ease;
+  transition: color 160ms ease, transform 160ms ease;
 }
 
 .anime-nav-item:hover {
   color: #fff;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.04);
   border-color: transparent;
   box-shadow: none;
   transform: translateY(-1px);
@@ -12131,10 +12113,10 @@ CARD-SKELETON
 .anime-nav-item svg {
   position: relative;
   z-index: 2;
-  width: 19px;
-  height: 19px;
+  width: 17px;
+  height: 17px;
   filter: none;
-  transition: color 180ms ease, filter 180ms ease;
+  transition: color 160ms ease, filter 160ms ease;
 }
 
 .anime-nav-active,
@@ -12152,7 +12134,7 @@ CARD-SKELETON
 
 .anime-nav-active svg {
   color: #fff;
-  filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.75));
+  filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.75));
 }
 
 .anime-nav-disabled,
@@ -12168,67 +12150,71 @@ CARD-SKELETON
 
 .anime-nav-item:focus-visible {
   outline: 1px solid rgba(6, 182, 212, 0.75);
-  outline-offset: -5px;
+  outline-offset: -3px;
   box-shadow: none;
 }
 
 @media (max-width: 640px) {
   .anime-navbar {
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    width: calc(100vw - 16px);
-    max-width: calc(100vw - 16px);
-    height: 50px;
-    padding: 4px 6px;
-    border-radius: 13px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: min(290px, calc(100vw - 20px));
+    max-width: calc(100vw - 20px);
+    height: 40px;
+    padding: 2px 4px;
+    border-radius: 9999px;
   }
 
   .anime-navbar-limelight {
-    top: 3px;
+    top: 2px;
     left: 0;
     width: calc(100% / var(--nav-item-count));
-    height: 42px;
-  }
-
-  .anime-navbar-limelight::before {
-    width: 26px;
-    height: 3px;
-  }
-
-  .anime-navbar-limelight::after {
-    width: 40px;
     height: 36px;
   }
 
+  .anime-navbar-limelight::before {
+    width: 15px;
+    height: 2px;
+  }
+
+  .anime-navbar-limelight::after {
+    width: 24px;
+    height: 26px;
+  }
+
   .anime-nav-item {
-    height: 42px;
+    height: 36px;
   }
 
   .anime-nav-item svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
   }
 }
 
 @media (max-width: 360px) {
   .anime-navbar {
-    padding: 3px 4px;
-    height: 48px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: min(260px, calc(100vw - 16px));
+    padding: 2px 3px;
+    height: 38px;
   }
 
   .anime-navbar-limelight {
-    height: 40px;
+    height: 34px;
   }
 
   .anime-navbar-limelight::before {
-    width: 20px;
+    width: 13px;
+    height: 2px;
   }
 
   .anime-navbar-limelight::after {
-    width: 30px;
+    width: 20px;
+    height: 22px;
   }
 
   .anime-nav-item {
-    height: 40px;
+    height: 34px;
   }
 
   .anime-nav-item svg {

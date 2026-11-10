@@ -31,7 +31,13 @@ export default function ContinueWatchingPage() {
         fetchWatchProgress(user.uid)
             .then((res) => {
                 if (!cancelled) {
-                    setItems(res);
+                    // Only show anime with genuine watch progress or completed status
+                    const validItems = res.filter(
+                        (item) =>
+                            (item.currentTime !== null && item.currentTime > 0) ||
+                            item.completed
+                    );
+                    setItems(validItems);
                     setLoading(false);
                 }
             })
@@ -186,7 +192,15 @@ export default function ContinueWatchingPage() {
                                     <Link
                                         href={`/anime/${encodeURIComponent(
                                             item.animeId
-                                        )}/watch?episode=${item.episode}&type=sub`}
+                                        )}/watch?episode=${item.episode}&type=${
+                                            item.audio ?? "sub"
+                                        }${
+                                            item.provider
+                                                ? `&provider=${encodeURIComponent(
+                                                      item.provider
+                                                  )}`
+                                                : ""
+                                        }`}
                                         className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-200"
                                         aria-label={`Watch ${item.title}`}
                                     >

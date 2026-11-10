@@ -1,14 +1,11 @@
 "use client";
 
 import {
-    ArrowLeft,
-    ArrowRight,
     Bookmark,
     Calendar,
     Eye,
     Grid2X2,
     Home,
-    RotateCw,
     User,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -43,33 +40,12 @@ export default function AnimeNavbar() {
     const isScheduleActive = pathname === "/schedule" || pathname.startsWith("/schedule/");
     const isProfileActive = pathname === "/profile";
     const isBookmarksActive = pathname === "/profile/my-list" || pathname === "/library";
-    const isRecentActive = pathname === "/recently-viewed";
+    const isRecentActive = pathname === "/profile/recently-watched" || pathname === "/recently-viewed";
     const accountHref = user ? "/profile" : "/auth";
-    const goBack = () => window.history.back();
-    const goForward = () => window.history.forward();
-    const refresh = () => window.location.reload();
     const navItems: NavItem[] = [
         {
-            id: "back",
-            icon: <ArrowLeft size={19} aria-hidden="true" />,
-            label: "Go back",
-            onClick: goBack,
-        },
-        {
-            id: "forward",
-            icon: <ArrowRight size={19} aria-hidden="true" />,
-            label: "Go forward",
-            onClick: goForward,
-        },
-        {
-            id: "refresh",
-            icon: <RotateCw size={18} aria-hidden="true" />,
-            label: "Refresh",
-            onClick: refresh,
-        },
-        {
             id: "home",
-            icon: <Home size={19} aria-hidden="true" />,
+            icon: <Home size={18} aria-hidden="true" />,
             label: "Home",
             href: "/anime",
             active: isHomeActive,
@@ -77,7 +53,7 @@ export default function AnimeNavbar() {
         },
         {
             id: "browse",
-            icon: <Grid2X2 size={19} aria-hidden="true" />,
+            icon: <Grid2X2 size={18} aria-hidden="true" />,
             label: "Browse",
             href: "/browse",
             active: isBrowseActive,
@@ -85,7 +61,7 @@ export default function AnimeNavbar() {
         },
         {
             id: "schedule",
-            icon: <Calendar size={19} aria-hidden="true" />,
+            icon: <Calendar size={18} aria-hidden="true" />,
             label: "Schedule",
             href: "/schedule",
             active: isScheduleActive,
@@ -93,7 +69,7 @@ export default function AnimeNavbar() {
         },
         {
             id: "profile",
-            icon: <User size={19} aria-hidden="true" />,
+            icon: <User size={18} aria-hidden="true" />,
             label: "Profile",
             href: user ? undefined : accountHref,
             active: isProfileActive,
@@ -105,7 +81,7 @@ export default function AnimeNavbar() {
         },
         {
             id: "bookmark",
-            icon: <Bookmark size={19} aria-hidden="true" />,
+            icon: <Bookmark size={18} aria-hidden="true" />,
             label: "Bookmarks",
             href: "/profile/my-list",
             active: isBookmarksActive,
@@ -113,9 +89,9 @@ export default function AnimeNavbar() {
         },
         {
             id: "recent",
-            icon: <Eye size={19} aria-hidden="true" />,
+            icon: <Eye size={18} aria-hidden="true" />,
             label: "Recently viewed",
-            href: "/recently-viewed",
+            href: "/profile/recently-watched",
             active: isRecentActive,
             ariaCurrent: isRecentActive ? "page" : undefined,
         },

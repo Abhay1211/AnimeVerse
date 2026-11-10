@@ -3,7 +3,7 @@
 import { Bookmark } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AnimeNavbar from "../components/AnimeNavbar";
 import LibraryCard from "../components/LibraryCard";
@@ -19,8 +19,9 @@ import {
     type LibraryFilter,
 } from "../lib/library";
 import {
-    fetchSavedAnime,
     setLibraryStatus,
+    subscribeSavedAnime,
+    unsaveAnime,
     type LibraryStatus,
     type SavedAnimeItem,
 } from "../lib/saved";
@@ -29,12 +30,6 @@ import {
     fetchWatchProgress,
     type WatchProgressItem,
 } from "../lib/watchProgress";
-
-type RawLibrary = {
-    saved: SavedAnimeItem[];
-    favorites: FavoriteAnimeItem[];
-    watchProgress: WatchProgressItem[];
-};
 
 export default function LibraryView() {
     const router = useRouter();
@@ -46,13 +41,32 @@ export default function LibraryView() {
         isLibraryFilter(paramFilter) ? paramFilter : "all"
     );
 
-    const [raw, setRaw] = useState<RawLibrary | null>(null);
+    const [savedList, setSavedList] = useState<SavedAnimeItem[] | null>(null);
+    const [favorites, setFavorites] = useState<FavoriteAnimeItem[]>([]);
+    const [watchProgress, setWatchProgress] = useState<WatchProgressItem[]>([]);
     const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
         "loading"
     );
     const [overrides, setOverrides] = useState<Record<string, LibraryStatus>>({});
     const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
     const [actionError, setActionError] = useState<string | null>(null);
+    const [toast, setToast] = useState<string | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const showToast = useCallback((message: string) => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast(message);
+        toastTimerRef.current = setTimeout(() => {
+            setToast(null);
+            toastTimerRef.current = null;
+        }, 2500);
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         if (authLoading) return;
@@ -62,38 +76,60 @@ export default function LibraryView() {
         }
 
         let cancelled = false;
-        Promise.all([
-            fetchSavedAnime(user.uid),
+        Promise.allSettled([
             fetchFavorites(user.uid),
             fetchWatchProgress(user.uid),
-        ])
-            .then(([saved, favorites, watchProgress]) => {
+        ]).then(([favResult, wpResult]) => {
+            if (cancelled) return;
+            if (favResult.status === "fulfilled") {
+                setFavorites(favResult.value);
+            }
+            if (wpResult.status === "fulfilled") {
+                setWatchProgress(wpResult.value);
+            }
+        });
+
+        const unsubscribe = subscribeSavedAnime(
+            user.uid,
+            (items) => {
                 if (cancelled) return;
-                setRaw({ saved, favorites, watchProgress });
+                setSavedList(items);
+                setOverrides((current) => {
+                    let hasChanges = false;
+                    const next = { ...current };
+                    for (const item of items) {
+                        if (next[item.animeId] && next[item.animeId] === item.status) {
+                            delete next[item.animeId];
+                            hasChanges = true;
+                        }
+                    }
+                    return hasChanges ? next : current;
+                });
                 setLoadState("ready");
-            })
-            .catch((error) => {
+            },
+            (error) => {
                 if (cancelled) return;
                 if (process.env.NODE_ENV !== "production") {
                     console.error("Failed to load library:", error);
                 }
                 setLoadState("error");
-            });
+            }
+        );
 
         return () => {
             cancelled = true;
+            unsubscribe();
         };
     }, [authLoading, router, user]);
 
     const entries = useMemo<LibraryEntry[]>(() => {
-        if (!raw) return [];
-        return buildLibrary(raw.saved, raw.favorites, raw.watchProgress).map(
-            (entry) =>
-                overrides[entry.animeId]
-                    ? { ...entry, status: overrides[entry.animeId], statusPinned: true }
-                    : entry
+        if (!savedList) return [];
+        return buildLibrary(savedList, favorites, watchProgress).map((entry) =>
+            overrides[entry.animeId]
+                ? { ...entry, status: overrides[entry.animeId], statusPinned: true }
+                : entry
         );
-    }, [raw, overrides]);
+    }, [savedList, favorites, watchProgress, overrides]);
 
     const counts = useMemo(() => countByFilter(entries), [entries]);
     const visible = useMemo(
@@ -115,7 +151,7 @@ export default function LibraryView() {
         async (entry: LibraryEntry, status: LibraryStatus) => {
             if (!user || status === entry.status) return;
 
-            const previous = overrides[entry.animeId];
+            const previous = overrides[entry.animeId] ?? entry.status;
             setActionError(null);
             setOverrides((current) => ({ ...current, [entry.animeId]: status }));
             setPendingIds((current) => new Set(current).add(entry.animeId));
@@ -130,14 +166,14 @@ export default function LibraryView() {
                     },
                     status
                 );
+                showToast(`Moved to "${STATUS_LABELS[status]}"`);
             } catch (error) {
                 if (process.env.NODE_ENV !== "production") {
                     console.error("Failed to set library status:", error);
                 }
                 setOverrides((current) => {
                     const next = { ...current };
-                    if (previous) next[entry.animeId] = previous;
-                    else delete next[entry.animeId];
+                    next[entry.animeId] = previous;
                     return next;
                 });
                 setActionError("Couldn’t update that title. Please try again.");
@@ -149,7 +185,42 @@ export default function LibraryView() {
                 });
             }
         },
-        [overrides, user]
+        [overrides, showToast, user]
+    );
+
+    const handleRemove = useCallback(
+        async (entry: LibraryEntry) => {
+            if (!user) return;
+
+            setActionError(null);
+            setPendingIds((curr) => new Set(curr).add(entry.animeId));
+
+            setSavedList((curr) =>
+                curr ? curr.filter((item) => item.animeId !== entry.animeId) : []
+            );
+            setOverrides((curr) => {
+                const next = { ...curr };
+                delete next[entry.animeId];
+                return next;
+            });
+
+            try {
+                await unsaveAnime(user.uid, entry.animeId);
+                showToast(`Removed "${entry.title}" from your list`);
+            } catch (err) {
+                if (process.env.NODE_ENV !== "production") {
+                    console.error("Failed to remove anime from list:", err);
+                }
+                setActionError("Couldn’t remove that title. Please try again.");
+            } finally {
+                setPendingIds((curr) => {
+                    const next = new Set(curr);
+                    next.delete(entry.animeId);
+                    return next;
+                });
+            }
+        },
+        [showToast, user]
     );
 
     const totalTitles = entries.length;
@@ -178,77 +249,88 @@ export default function LibraryView() {
                             key={tab.key}
                             type="button"
                             className={`library-tab ${filter === tab.key ? "is-active" : ""}`}
-                            aria-pressed={filter === tab.key}
                             onClick={() => selectTab(tab.key)}
                         >
-                            {tab.label}
-                            <span className="library-tab-count">{counts[tab.key]}</span>
+                            <span>{tab.label}</span>
+                            <span className="library-tab-count">
+                                {counts[tab.key]}
+                            </span>
                         </button>
                     ))}
                 </nav>
 
                 {actionError && (
-                    <p className="library-action-error" role="alert">
+                    <p className="library-feedback is-error" role="alert">
                         {actionError}
                     </p>
                 )}
 
                 {view === "loading" && (
-                    <div className="anime-browse-loading">LOADING…</div>
+                    <div className="library-empty">
+                        <div className="library-spinner" aria-hidden="true" />
+                        <p>Loading your list…</p>
+                    </div>
                 )}
 
                 {view === "error" && (
                     <div className="library-empty">
-                        <p>Couldn’t load your list. Please try again later.</p>
+                        <p>Couldn’t load your list. Please try again.</p>
+                        <button
+                            type="button"
+                            className="library-empty-action"
+                            onClick={() => window.location.reload()}
+                        >
+                            Retry
+                        </button>
                     </div>
                 )}
 
                 {view === "ready" && visible.length === 0 && (
                     <div className="library-empty">
-                        {entries.length === 0 ? (
-                            <>
-                                <p>Your list is empty.</p>
-                                <span>
-                                    Open any anime and use <strong>Save</strong> or{" "}
-                                    <strong>Favorite</strong> to add it here.
-                                </span>
-                                <Link href="/anime" className="library-empty-link">
-                                    Browse anime →
-                                </Link>
-                            </>
+                        <Bookmark size={40} strokeWidth={1.5} aria-hidden="true" />
+                        <h2>
+                            {totalTitles === 0
+                                ? "Your list is empty"
+                                : `No titles in ${STATUS_LABELS[filter as LibraryStatus] ?? "this shelf"}`}
+                        </h2>
+                        <p>
+                            {totalTitles === 0
+                                ? "Explore anime and add titles to your list to track what you're watching."
+                                : "Titles you sort into this shelf will show up here."}
+                        </p>
+                        {totalTitles === 0 ? (
+                            <Link href="/anime" className="library-empty-action">
+                                Browse anime
+                            </Link>
                         ) : (
-                            <>
-                                <p>
-                                    Nothing on your{" "}
-                                    <strong>
-                                        {filter === "all"
-                                            ? "list"
-                                            : STATUS_LABELS[filter]}
-                                    </strong>{" "}
-                                    shelf yet.
-                                </p>
-                                <button
-                                    type="button"
-                                    className="library-empty-link"
-                                    onClick={() => selectTab("all")}
-                                >
-                                    View all titles →
-                                </button>
-                            </>
+                            <button
+                                type="button"
+                                className="library-empty-action"
+                                onClick={() => selectTab("all")}
+                            >
+                                View all titles ({totalTitles})
+                            </button>
                         )}
                     </div>
                 )}
 
                 {view === "ready" && visible.length > 0 && (
-                    <div className="anime-browse-grid library-grid">
+                    <div className="library-grid">
                         {visible.map((entry) => (
                             <LibraryCard
                                 key={entry.animeId}
                                 entry={entry}
                                 pending={pendingIds.has(entry.animeId)}
                                 onStatusChange={handleStatusChange}
+                                onRemove={handleRemove}
                             />
                         ))}
+                    </div>
+                )}
+
+                {toast && (
+                    <div className="anime-detail-toast" role="status">
+                        {toast}
                     </div>
                 )}
             </main>

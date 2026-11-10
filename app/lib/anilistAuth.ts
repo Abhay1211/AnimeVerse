@@ -224,3 +224,34 @@ export async function syncEpisodeToAniList(
 
     return data as SyncResult;
 }
+
+/**
+ * Fetch current AniList media list status and progress for an anime.
+ */
+export async function fetchAniListMediaEntry(animeId: string): Promise<{
+    connected: boolean;
+    mediaList?: {
+        id: number;
+        progress: number | null;
+        status: string | null;
+        repeat: number | null;
+    } | null;
+} | null> {
+    const auth = getFirebaseAuth();
+    const user = auth.currentUser;
+    if (!user || !animeId || !/^\d+$/.test(animeId)) return null;
+
+    try {
+        const idToken = await user.getIdToken();
+        const res = await fetch(
+            `/api/anilist/sync?animeId=${encodeURIComponent(animeId)}`,
+            {
+                headers: { Authorization: `Bearer ${idToken}` },
+            }
+        );
+        if (!res.ok) return null;
+        return await res.json();
+    } catch {
+        return null;
+    }
+}
