@@ -51,7 +51,7 @@ export default function AuthExperience() {
 
                     <header className="auth-head">
                         <span className="auth-eyebrow">
-                            {"/// ANIMEVERSE ACCESS"}
+                            ANIMEVERSE ACCESS
                         </span>
                         <h1 className="auth-heading">{copy.heading}</h1>
                         <p className="auth-subtitle">{copy.subtitle}</p>

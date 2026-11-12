@@ -1,19 +1,12 @@
 import {
-    Activity,
     Clock,
     ExternalLink,
-    Film,
-    Layers,
     Radio,
-    Sparkles,
-    Star,
-    Tv,
+    ShieldAlert,
 } from "lucide-react";
-import { formatScore, type Anime } from "../../data/anime";
+import { type Anime } from "../../data/anime";
 
-/** AniList `countryOfOrigin` (ISO 3166-1 alpha-2) for the handful of
- *  countries anime/manga adaptations actually originate from — anything
- *  else just falls back to showing the raw code. */
+/** AniList `countryOfOrigin` (ISO 3166-1 alpha-2) */
 const COUNTRY_NAMES: Record<string, string> = {
     JP: "Japan",
     KR: "South Korea",
@@ -52,11 +45,9 @@ export type AnimeDetailStatsProps = {
 
 export default function AnimeDetailStats({
     anime,
-    totalSeasons,
     displayStudios,
     timeLeft,
 }: AnimeDetailStatsProps) {
-    const scoreVal = formatScore(anime.score);
     const isMovie = anime.type?.toUpperCase() === "MOVIE";
 
     return (
@@ -68,7 +59,7 @@ export default function AnimeDetailStats({
                         <div className="anime-detail-airing-badge">
                             <span className="anime-detail-pulse-dot" />
                             <Radio size={13} aria-hidden="true" />
-                            <span>NEXT AIRING</span>
+                            <span>NEXT BROADCAST</span>
                         </div>
                         <span className="anime-detail-airing-ep">
                             Episode {anime.nextAiringEpisode.episode}
@@ -76,133 +67,37 @@ export default function AnimeDetailStats({
                     </div>
 
                     <div className="anime-detail-airing-countdown">
-                        <Clock size={16} aria-hidden="true" />
+                        <Clock size={15} aria-hidden="true" />
                         <strong>
                             {timeLeft !== null
                                 ? formatTimeLeft(timeLeft)
-                                : "Calculating..."}
+                                : "Calculating…"}
                         </strong>
                     </div>
                 </div>
             )}
 
-            {/* KEY FACTS GRID */}
-            <div className="anime-detail-facts-section">
-                <div className="anime-detail-facts-heading">
-                    <span>OVERVIEW</span>
-                    <h4>Key Facts</h4>
-                </div>
-
-                <div className="anime-detail-facts-grid">
-                    {/* Score */}
-                    <div className="anime-detail-fact-card">
-                        <div className="anime-detail-fact-icon score-icon">
-                            <Star size={15} />
-                        </div>
-                        <div className="anime-detail-fact-content">
-                            <span className="anime-detail-fact-label">Score</span>
-                            <strong className="anime-detail-fact-value score-value">
-                                {scoreVal ? `${scoreVal} / 10` : "N/A"}
-                            </strong>
-                        </div>
-                    </div>
-
-                    {/* Format */}
-                    <div className="anime-detail-fact-card">
-                        <div className="anime-detail-fact-icon">
-                            {isMovie ? <Film size={15} /> : <Tv size={15} />}
-                        </div>
-                        <div className="anime-detail-fact-content">
-                            <span className="anime-detail-fact-label">Format</span>
-                            <strong className="anime-detail-fact-value">
-                                {anime.type ?? "Unknown"}
-                            </strong>
-                        </div>
-                    </div>
-
-                    {/* Episodes */}
-                    <div className="anime-detail-fact-card">
-                        <div className="anime-detail-fact-icon">
-                            <Layers size={15} />
-                        </div>
-                        <div className="anime-detail-fact-content">
-                            <span className="anime-detail-fact-label">Episodes</span>
-                            <strong className="anime-detail-fact-value">
-                                {isMovie
-                                    ? "1 Movie"
-                                    : anime.episodes
-                                      ? `${anime.episodes} Eps`
-                                      : "Unknown"}
-                            </strong>
-                        </div>
-                    </div>
-
-                    {/* Seasons */}
-                    <div className="anime-detail-fact-card">
-                        <div className="anime-detail-fact-icon">
-                            <Sparkles size={15} />
-                        </div>
-                        <div className="anime-detail-fact-content">
-                            <span className="anime-detail-fact-label">Seasons</span>
-                            <strong className="anime-detail-fact-value">
-                                {isMovie
-                                    ? "—"
-                                    : totalSeasons
-                                      ? `${totalSeasons} ${totalSeasons === 1 ? "Season" : "Seasons"}`
-                                      : "—"}
-                            </strong>
-                        </div>
-                    </div>
-
-                    {/* Status */}
-                    <div className="anime-detail-fact-card">
-                        <div className="anime-detail-fact-icon">
-                            <Activity size={15} />
-                        </div>
-                        <div className="anime-detail-fact-content">
-                            <span className="anime-detail-fact-label">Status</span>
-                            <strong className="anime-detail-fact-value">
-                                {anime.status || "Unknown"}
-                            </strong>
-                        </div>
-                    </div>
-
-                    {/* Duration */}
-                    <div className="anime-detail-fact-card">
-                        <div className="anime-detail-fact-icon">
-                            <Clock size={15} />
-                        </div>
-                        <div className="anime-detail-fact-content">
-                            <span className="anime-detail-fact-label">Duration</span>
-                            <strong className="anime-detail-fact-value">
-                                {anime.duration ? `${anime.duration} min` : "Unknown"}
-                            </strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* DETAILED SPECIFICATIONS LIST */}
+            {/* CURATOR'S ARCHIVE DOSSIER (Unified editorial specifications) */}
             <div className="anime-detail-specs-section">
                 <div className="anime-detail-facts-heading">
-                    <span>SPECIFICATIONS</span>
-                    <h4>Information</h4>
+                    <span>ARCHIVE INDEX</span>
+                    <h4>Production Dossier</h4>
                 </div>
 
                 <div className="anime-detail-specs-list">
                     {/* Studio */}
                     <div className="anime-detail-spec-row">
-                        <span className="anime-detail-spec-label">Studio</span>
+                        <span className="anime-detail-spec-label">Animation Studio</span>
                         <span className="anime-detail-spec-val highlight">
                             {displayStudios.length
                                 ? displayStudios.join(", ")
-                                : "Unknown"}
+                                : "Unknown Studio"}
                         </span>
                     </div>
 
                     {/* Season / Year */}
                     <div className="anime-detail-spec-row">
-                        <span className="anime-detail-spec-label">Season</span>
+                        <span className="anime-detail-spec-label">Release Window</span>
                         <span className="anime-detail-spec-val">
                             {anime.season && anime.seasonYear
                                 ? `${anime.season} ${anime.seasonYear}`
@@ -212,10 +107,22 @@ export default function AnimeDetailStats({
                         </span>
                     </div>
 
+                    {/* Runtime / Duration */}
+                    {anime.duration ? (
+                        <div className="anime-detail-spec-row">
+                            <span className="anime-detail-spec-label">
+                                {isMovie ? "Feature Length" : "Episode Length"}
+                            </span>
+                            <span className="anime-detail-spec-val">
+                                {anime.duration} min
+                            </span>
+                        </div>
+                    ) : null}
+
                     {/* Source */}
                     {anime.source && (
                         <div className="anime-detail-spec-row">
-                            <span className="anime-detail-spec-label">Source</span>
+                            <span className="anime-detail-spec-label">Source Origin</span>
                             <span className="anime-detail-spec-val">
                                 {formatEnumLabel(anime.source)}
                             </span>
@@ -225,7 +132,7 @@ export default function AnimeDetailStats({
                     {/* Country of Origin */}
                     {anime.countryOfOrigin && (
                         <div className="anime-detail-spec-row">
-                            <span className="anime-detail-spec-label">Origin</span>
+                            <span className="anime-detail-spec-label">Country</span>
                             <span className="anime-detail-spec-val">
                                 {COUNTRY_NAMES[anime.countryOfOrigin] ??
                                     anime.countryOfOrigin}
@@ -235,7 +142,7 @@ export default function AnimeDetailStats({
 
                     {/* Aired Date */}
                     <div className="anime-detail-spec-row">
-                        <span className="anime-detail-spec-label">Aired</span>
+                        <span className="anime-detail-spec-label">Broadcast Run</span>
                         <span className="anime-detail-spec-val">
                             {anime.startDate?.year
                                 ? `${anime.startDate.year}-${String(
@@ -268,7 +175,7 @@ export default function AnimeDetailStats({
                     {/* Popularity */}
                     {anime.popularity ? (
                         <div className="anime-detail-spec-row">
-                            <span className="anime-detail-spec-label">Popularity</span>
+                            <span className="anime-detail-spec-label">Archive Rank</span>
                             <span className="anime-detail-spec-val">
                                 #{anime.popularity.toLocaleString()}
                             </span>
@@ -278,17 +185,18 @@ export default function AnimeDetailStats({
                     {/* Content Rating */}
                     {anime.isAdult && (
                         <div className="anime-detail-spec-row">
-                            <span className="anime-detail-spec-label">Rating</span>
-                            <span className="anime-detail-spec-val mature">
+                            <span className="anime-detail-spec-label">Content Advisory</span>
+                            <span className="anime-detail-spec-val mature flex items-center gap-1 justify-end">
+                                <ShieldAlert size={12} />
                                 Mature (18+)
                             </span>
                         </div>
                     )}
 
-                    {/* MAL ID */}
+                    {/* MAL ID Link */}
                     {anime.idMal && (
                         <div className="anime-detail-spec-row">
-                            <span className="anime-detail-spec-label">MyAnimeList</span>
+                            <span className="anime-detail-spec-label">MAL Registry</span>
                             <a
                                 href={`https://myanimelist.net/anime/${anime.idMal}`}
                                 target="_blank"
@@ -304,7 +212,7 @@ export default function AnimeDetailStats({
                     {/* Also Known As (Synonyms) */}
                     {anime.synonyms.length > 0 && (
                         <div className="anime-detail-spec-row synonyms-row">
-                            <span className="anime-detail-spec-label">Also Known As</span>
+                            <span className="anime-detail-spec-label">Alternative Titles</span>
                             <span className="anime-detail-spec-val synonyms-val">
                                 {anime.synonyms.slice(0, 3).join(" • ")}
                             </span>
@@ -315,4 +223,3 @@ export default function AnimeDetailStats({
         </div>
     );
 }
-

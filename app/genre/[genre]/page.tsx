@@ -13,6 +13,7 @@ import {
 
 import AnimeCard from "../../components/AnimeCard";
 import AnimeNavbar from "../../components/AnimeNavbar";
+import { AnimeGridSkeleton } from "../../components/ui/AnimeSkeletons";
 import GenreFilter from "../../components/GenreFilter";
 import { GENRES, resolveGenre } from "../../data/genres";
 import type { Anime } from "../../data/anime";
@@ -309,16 +310,7 @@ export default function GenrePage() {
                 </section>
 
                 {loading ? (
-                    <div className="anime-browse-grid">
-                        {Array.from({
-                            length: PER_PAGE,
-                        }).map((_, index) => (
-                            <div
-                                key={index}
-                                className="anime-card anime-card-skeleton"
-                            />
-                        ))}
-                    </div>
+                    <AnimeGridSkeleton count={PER_PAGE} />
                 ) : anime.length === 0 ? (
                     <div className="anime-browse-empty">
                         NO ANIME FOUND.

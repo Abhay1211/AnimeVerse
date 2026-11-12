@@ -115,7 +115,7 @@ export default function ProviderModal({
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[max(1.5rem,env(safe-area-inset-top,0px))] backdrop-blur-md"
+            className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[max(1.5rem,env(safe-area-inset-top,0px))]"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                     onClose();
@@ -126,14 +126,14 @@ export default function ProviderModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="provider-modal-title"
-                className="relative my-auto max-h-full w-full max-w-[400px] overflow-y-auto rounded-2xl border border-cyan-400/25 bg-[#060913]/95 shadow-[0_30px_100px_rgba(0,0,0,0.85),0_0_30px_rgba(6,182,212,0.15)] backdrop-blur-xl"
+                className="relative my-auto max-h-full w-full max-w-[400px] overflow-y-auto rounded-2xl border border-[#2e2720] bg-[#171411]"
             >
                 <div className="p-5">
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Close provider selector"
-                        className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-white/45 transition hover:bg-cyan-950/30 hover:text-cyan-300"
+                        className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-[#6e665b] transition hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
                     >
                         <svg
                             width="18"
@@ -151,12 +151,12 @@ export default function ProviderModal({
                     <div className="pr-10">
                         <h2
                             id="provider-modal-title"
-                            className="font-mono text-xl font-bold tracking-tight text-white"
+                            className="font-mono text-xl font-bold tracking-tight text-[#f5f0e8]"
                         >
                             Choose Provider
                         </h2>
 
-                        <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wide text-white/40">
+                        <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wide text-[#a89f91]">
                             Select your preferred streaming provider before
                             watching.
                         </p>
@@ -174,15 +174,15 @@ export default function ProviderModal({
                                     onClick={() => onSelect(provider.id)}
                                     className={`group flex w-full items-center gap-4 rounded-xl border p-3 text-left transition-all ${
                                         selected
-                                            ? "border-cyan-400 bg-cyan-950/40 shadow-[0_0_18px_rgba(6,182,212,0.2)]"
-                                            : "border-white/10 bg-[#030712]/60 hover:border-cyan-400/30 hover:bg-[#060913]"
+                                            ? "border-[#c29b68] bg-[#1e1a16]"
+                                            : "border-[#2e2720] bg-[#0f0d0b] hover:border-[#6e665b] hover:bg-[#171411]"
                                     }`}
                                 >
                                     <div
                                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                                             selected
-                                                ? "border-cyan-400/50 bg-cyan-950/60 text-cyan-300"
-                                                : "border-white/10 bg-white/[0.04] text-white/55 group-hover:text-cyan-200"
+                                                ? "border-[#c29b68] bg-[#171411] text-[#c29b68]"
+                                                : "border-[#2e2720] bg-[#1e1a16] text-[#a89f91] group-hover:text-[#f5f0e8]"
                                         }`}
                                     >
                                         <ProviderIcon
@@ -192,22 +192,22 @@ export default function ProviderModal({
 
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
-                                            <span className="font-mono text-sm font-bold text-white group-hover:text-cyan-200">
+                                            <span className="font-mono text-sm font-bold text-[#f5f0e8] group-hover:text-[#c29b68]">
                                                 {provider.name}
                                             </span>
 
                                             {index === 0 && (
-                                                <span className="rounded-full border border-cyan-400/30 bg-cyan-950/40 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider text-cyan-300">
+                                                <span className="rounded-full border border-[#2e2720] bg-[#171411] px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider text-[#c29b68]">
                                                     Primary
                                                 </span>
                                             )}
                                         </div>
 
-                                        <p className="mt-1 font-mono text-[10px] text-white/45">
+                                        <p className="mt-1 font-mono text-[10px] text-[#a89f91]">
                                             {provider.description}
                                         </p>
 
-                                        <p className="mt-0.5 font-mono text-[9px] text-white/25">
+                                        <p className="mt-0.5 font-mono text-[9px] text-[#6e665b]">
                                             {provider.meta}
                                         </p>
                                     </div>
@@ -215,12 +215,12 @@ export default function ProviderModal({
                                     <div
                                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                                             selected
-                                                ? "border-cyan-400 bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
-                                                : "border-white/20"
+                                                ? "border-[#c29b68] bg-[#c29b68]"
+                                                : "border-[#2e2720]"
                                         }`}
                                     >
                                         {selected && (
-                                            <span className="h-2 w-2 rounded-full bg-black" />
+                                            <span className="h-2 w-2 rounded-full bg-[#0f0d0b]" />
                                         )}
                                     </div>
                                 </button>
@@ -231,7 +231,7 @@ export default function ProviderModal({
                     <button
                         type="button"
                         onClick={onStart}
-                        className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white font-mono text-xs font-bold tracking-wide text-black shadow-[0_0_24px_rgba(6,182,212,0.35)] transition hover:bg-cyan-50 hover:shadow-[0_0_32px_rgba(6,182,212,0.55)] active:scale-[0.99]"
+                        className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#c29b68] font-mono text-xs font-semibold tracking-wide text-[#0f0d0b] transition hover:bg-[#d4a373] active:scale-[0.99]"
                     >
                         <svg
                             width="14"

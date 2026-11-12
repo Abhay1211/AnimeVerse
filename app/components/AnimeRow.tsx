@@ -10,7 +10,7 @@ import CarouselNavButton from "./ui/CarouselNavButton";
 
 type AnimeRowProps = {
     title: string;
-    label: string;
+    label?: string;
     anime: Anime[];
     /**
      * Destination for the compact "SHOW ALL" header action — an existing
@@ -46,7 +46,7 @@ export default function AnimeRow({
         >
             <div className="row-heading">
                 <h2 className="row-title">
-                    <span>{label}</span>
+                    {label ? <span>{label}</span> : null}
                     {title}
                 </h2>
 

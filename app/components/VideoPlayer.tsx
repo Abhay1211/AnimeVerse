@@ -8,6 +8,7 @@ import {
     useState,
 } from "react";
 import PlaybackSurface from "./PlaybackSurface";
+import { AnimeVerseLoader } from "./ui/AnimeVerseLoader";
 import type {
     VideoSourceKind,
     VideoSubtitle,
@@ -194,31 +195,7 @@ function CollapseIcon({ className }: { className?: string }) {
     );
 }
 
-function Spinner({ className }: { className?: string }) {
-    return (
-        <svg
-            className={`animate-spin ${className ?? ""}`}
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-        >
-            <circle
-                cx="12"
-                cy="12"
-                r="9"
-                stroke="currentColor"
-                strokeOpacity="0.2"
-                strokeWidth="3"
-            />
-            <path
-                d="M21 12a9 9 0 0 0-9-9"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-            />
-        </svg>
-    );
-}
+
 
 export default function VideoPlayer({
     src,
@@ -412,19 +389,19 @@ export default function VideoPlayer({
         : "group relative w-full aspect-video overflow-hidden rounded-xl border border-white/10 bg-black";
 
     const iconButton =
-        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-black/45 text-white/75 backdrop-blur-md transition hover:border-white/30 hover:bg-black/65 hover:text-white";
+        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#2e2720] bg-[#171411]/90 text-[#f5f0e8]/85 transition hover:border-[#c29b68] hover:bg-[#1e1a16] hover:text-[#f5f0e8]";
 
     // --- Upstream states ----------------------------------------------------
 
     if (loading) {
         return (
             <div className={shellClassName} ref={containerRef}>
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950">
-                    <Spinner className="h-7 w-7 text-white/70" />
-                    <p className="font-mono text-xs tracking-wide text-white/50">
-                        Resolving stream…
-                    </p>
-                </div>
+                <AnimeVerseLoader
+                    variant="player"
+                    title={title ? `LOADING ${title}` : "PREPARING STREAM"}
+                    subtitle="Resolving stream provider and manifest..."
+                    badge="ANIMEVERSE // PLAYBACK ENGINE"
+                />
             </div>
         );
     }
@@ -493,8 +470,13 @@ export default function VideoPlayer({
 
             {/* Buffering veil while the surface boots */}
             {started && !frameLoaded && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black">
-                    <Spinner className="h-7 w-7 text-white/70" />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0f0d0b]">
+                    <AnimeVerseLoader
+                        variant="player"
+                        title="INITIALIZING STREAM"
+                        subtitle="Connecting to secure playback embed..."
+                        badge="ANIMEVERSE // PLAYBACK"
+                    />
                 </div>
             )}
 
@@ -529,7 +511,7 @@ export default function VideoPlayer({
                                     onPreviousEpisode();
                                 }}
                                 aria-label="Previous episode"
-                                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white/85 backdrop-blur-md transition hover:bg-black/65 hover:text-white md:h-12 md:w-12"
+                                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#2e2720] bg-[#171411]/90 text-[#f5f0e8]/85 transition hover:border-[#c29b68] hover:bg-[#1e1a16] hover:text-[#f5f0e8] md:h-12 md:w-12"
                             >
                                 <PrevEpisodeIcon className="h-4 w-4 md:h-5 md:w-5" />
                             </button>
@@ -539,7 +521,7 @@ export default function VideoPlayer({
                             type="button"
                             onClick={handleStartPlayback}
                             aria-label={title ? `Play ${title}` : "Play episode"}
-                            className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/30 bg-white/15 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-white/25 md:h-20 md:w-20"
+                            className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#c29b68] bg-[#c29b68] text-[#0f0d0b] shadow-xl transition hover:scale-105 hover:bg-[#d4a373] md:h-20 md:w-20"
                         >
                             <PlayIcon className="ml-0.5 h-7 w-7 md:h-8 md:w-8" />
                         </button>
@@ -552,7 +534,7 @@ export default function VideoPlayer({
                                     onNextEpisode();
                                 }}
                                 aria-label="Next episode"
-                                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white/85 backdrop-blur-md transition hover:bg-black/65 hover:text-white md:h-12 md:w-12"
+                                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#2e2720] bg-[#171411]/90 text-[#f5f0e8]/85 transition hover:border-[#c29b68] hover:bg-[#1e1a16] hover:text-[#f5f0e8] md:h-12 md:w-12"
                             >
                                 <NextEpisodeIcon className="h-4 w-4 md:h-5 md:w-5" />
                             </button>
@@ -562,7 +544,7 @@ export default function VideoPlayer({
             )}
 
             {/* Language badge */}
-            <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-white/75 backdrop-blur-md">
+            <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-[#2e2720] bg-[#171411]/90 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5f0e8]">
                 {languageLabel}
             </div>
 

@@ -591,6 +591,7 @@ export type WatchStructure = {
     currentIsMovie: boolean;
     /** Episodes for the season currently being watched. */
     episodeCount: number;
+    totalSeasons: number;
 };
 
 const TV_SEASON_FORMATS = new Set(["TV", "TV_SHORT"]);
@@ -619,6 +620,7 @@ const ROMAN: Record<string, number> = {
 
 /** Extract an explicit season number from an AniList title, or null. */
 function seasonNumberFromTitle(title: string): number | null {
+    if (!title) return null;
     const t = ` ${title.toLowerCase()} `;
 
     const nth = t.match(/(\d+)(?:st|nd|rd|th)\s+season/);
@@ -626,6 +628,23 @@ function seasonNumberFromTitle(title: string): number | null {
 
     const digits = t.match(/season\s+(\d+)/);
     if (digits) return Number(digits[1]);
+
+    const ordinals: [RegExp, number][] = [
+        [/first\s+season/i, 1],
+        [/second\s+season/i, 2],
+        [/third\s+season/i, 3],
+        [/fourth\s+season/i, 4],
+        [/fifth\s+season/i, 5],
+        [/sixth\s+season/i, 6],
+        [/2nd\s+season/i, 2],
+        [/3rd\s+season/i, 3],
+        [/4th\s+season/i, 4],
+        [/5th\s+season/i, 5],
+        [/6th\s+season/i, 6],
+    ];
+    for (const [re, num] of ordinals) {
+        if (re.test(t)) return num;
+    }
 
     const romanNamed = t.match(
         /season\s+(viii|vii|vi|iv|iii|ii|ix|x|v|i)\b/
@@ -636,6 +655,152 @@ function seasonNumberFromTitle(title: string): number | null {
     if (romanTrailing) return ROMAN[romanTrailing[1].trim()] ?? null;
 
     return null;
+}
+
+/** Extract explicit part or cour marker from title (e.g. "Part 2", "Cour 2"). */
+function extractPartMarker(title: string): string | null {
+    const partMatch = title.match(/(?:part|cour)\s+(\d+|[ivx]+)/i);
+    if (partMatch) return `Part ${partMatch[1].toUpperCase()}`;
+    const ordPart = title.match(/(\d+(?:st|nd|rd|th)|first|second|third|final)\s+(?:part|cour)/i);
+    if (ordPart) {
+        const p = ordPart[1].toLowerCase();
+        if (p === "first" || p === "1st") return "Part 1";
+        if (p === "second" || p === "2nd") return "Part 2";
+        if (p === "third" || p === "3rd") return "Part 3";
+        if (p === "final") return "Final Part";
+        return `Part ${ordPart[1]}`;
+    }
+    return null;
+}
+
+/** Canonical season clustering and part grouping. */
+export function groupSeasonChain(
+    chain: {
+        id: string;
+        title: string;
+        format?: string | null;
+        episodeCount?: number | null;
+        seasonYear?: number | null;
+    }[],
+    currentAnimeId?: string
+): { seasons: WatchSeason[]; totalSeasons: number } {
+    if (!chain || chain.length === 0) {
+        return { seasons: [], totalSeasons: 1 };
+    }
+
+    type Cluster = {
+        seasonNumber: number;
+        baseTitle: string;
+        hasSplitPart: boolean;
+        nodes: {
+            id: string;
+            title: string;
+            format: string;
+            episodeCount: number | null;
+            seasonYear: number | null;
+            part: string | null;
+        }[];
+    };
+
+    const clusters: Cluster[] = [];
+    let currentCluster: Cluster | null = null;
+
+    for (const node of chain) {
+        const parsedNum = seasonNumberFromTitle(node.title);
+        const baseTitle = stripSeasonSplitMarkers(node.title).toLowerCase();
+        const part = extractPartMarker(node.title);
+
+        let belongsToCurrent = false;
+
+        if (currentCluster) {
+            // 1) Explicitly same season number (e.g. S3 and S3 Part 2 both have season 3)
+            if (parsedNum != null && currentCluster.seasonNumber === parsedNum) {
+                belongsToCurrent = true;
+            }
+            // 2) Shares the same stripped base title (e.g. "attack on titan final season" and "attack on titan final season part 2")
+            else if (baseTitle === currentCluster.baseTitle) {
+                belongsToCurrent = true;
+            }
+            // 3) Has an explicit part marker following an entry in the same cluster
+            else if (part && parsedNum == null && currentCluster.hasSplitPart) {
+                belongsToCurrent = true;
+            }
+        }
+
+        if (belongsToCurrent && currentCluster) {
+            currentCluster.nodes.push({
+                id: String(node.id),
+                title: node.title,
+                format: node.format || "TV",
+                episodeCount: node.episodeCount ?? null,
+                seasonYear: node.seasonYear ?? null,
+                part,
+            });
+        } else {
+            const nextSeasonNumber: number =
+                parsedNum != null
+                    ? parsedNum
+                    : clusters.length > 0
+                    ? clusters[clusters.length - 1].seasonNumber + 1
+                    : 1;
+
+            currentCluster = {
+                seasonNumber: nextSeasonNumber,
+                baseTitle,
+                hasSplitPart: Boolean(part),
+                nodes: [
+                    {
+                        id: String(node.id),
+                        title: node.title,
+                        format: node.format || "TV",
+                        episodeCount: node.episodeCount ?? null,
+                        seasonYear: node.seasonYear ?? null,
+                        part,
+                    },
+                ],
+            };
+            clusters.push(currentCluster);
+        }
+    }
+
+    const totalSeasons = Math.max(1, clusters.length);
+    const seasons: WatchSeason[] = [];
+
+    for (const cluster of clusters) {
+        const isMultiPart = cluster.nodes.length > 1;
+        cluster.nodes.forEach((node, nodeIdx) => {
+            let label: string;
+            const lowerTitle = node.title.toLowerCase();
+            const isFinal = lowerTitle.includes("final season");
+
+            if (isMultiPart) {
+                const partLabel = node.part || `Part ${nodeIdx + 1}`;
+                if (isFinal) {
+                    label = `Final Season ${partLabel}`;
+                } else {
+                    label = `Season ${cluster.seasonNumber} ${partLabel}`;
+                }
+            } else {
+                if (isFinal) {
+                    label = "Final Season";
+                } else {
+                    label = `Season ${cluster.seasonNumber}`;
+                }
+            }
+
+            seasons.push({
+                seasonNumber: cluster.seasonNumber,
+                id: node.id,
+                title: node.title,
+                label,
+                format: node.format,
+                episodeCount: node.episodeCount,
+                isCurrent: currentAnimeId ? node.id === currentAnimeId : false,
+            });
+        });
+    }
+
+    return { seasons, totalSeasons };
 }
 
 export function buildWatchStructure(anime: Anime): WatchStructure {
@@ -670,6 +835,7 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
             currentSeasonNumber: 0,
             currentIsMovie: true,
             episodeCount: 1,
+            totalSeasons: 1,
         };
     }
 
@@ -746,35 +912,7 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
         return a.title.localeCompare(b.title);
     });
 
-    const parsed = chain.map((node) =>
-        seasonNumberFromTitle(node.title)
-    );
-    const useParsed =
-        parsed.every((value) => value != null) &&
-        new Set(parsed).size === parsed.length;
-
-    let seasons: WatchSeason[] = chain.map((node, index) => {
-        const number = useParsed
-            ? (parsed[index] as number)
-            : index + 1;
-
-        return {
-            seasonNumber: number,
-            id: node.id,
-            title: node.title,
-            label: `Season ${number}`,
-            format: node.format,
-            episodeCount: node.episodeCount,
-            isCurrent: node.id === anime.id,
-        };
-    });
-
-    if (useParsed) {
-        seasons = [...seasons].sort(
-            (a, b) => a.seasonNumber - b.seasonNumber
-        );
-    }
-
+    const { seasons, totalSeasons } = groupSeasonChain(chain, anime.id);
     const current = seasons.find((season) => season.isCurrent);
 
     return {
@@ -793,6 +931,7 @@ export function buildWatchStructure(anime: Anime): WatchStructure {
             airedFallback,
             0
         ),
+        totalSeasons,
     };
 }
 
@@ -866,30 +1005,21 @@ function stripSeasonSplitMarkers(title: string): string {
  * never hardcodes a number.
  */
 export function countFranchiseSeasons(
-    chain: { title: string }[]
+    chain: {
+        id?: string | number;
+        title: string;
+        type?: string | null;
+        episodes?: number | null;
+        seasonYear?: number | null;
+    }[]
 ): number {
-    if (chain.length === 0) return 1;
-
-    const numbered = new Set<number>();
-    let unnumberedClusters = 0;
-    let prevUnnumberedBase: string | null = null;
-
-    for (const entry of chain) {
-        const n = seasonNumberFromTitle(entry.title);
-
-        if (n != null) {
-            numbered.add(n);
-            prevUnnumberedBase = null;
-            continue;
-        }
-
-        const base = stripSeasonSplitMarkers(entry.title).toLowerCase();
-
-        if (base !== prevUnnumberedBase) {
-            unnumberedClusters += 1;
-            prevUnnumberedBase = base;
-        }
-    }
-
-    return Math.max(1, numbered.size + unnumberedClusters);
+    if (!chain || chain.length === 0) return 1;
+    const normalized = chain.map((n) => ({
+        id: String(n.id ?? ""),
+        title: n.title,
+        format: n.type ?? "TV",
+        episodeCount: n.episodes ?? null,
+        seasonYear: n.seasonYear ?? null,
+    }));
+    return groupSeasonChain(normalized).totalSeasons;
 }

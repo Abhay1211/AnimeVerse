@@ -88,25 +88,25 @@ export default function WatchEpisodeHeader({
     }, [statusMenuOpen]);
 
     const navButtonClass =
-        "inline-flex min-h-[38px] h-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 text-xs font-medium text-white/80 transition-colors duration-150 hover:border-white/20 hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.03] disabled:hover:text-white/80 cursor-pointer";
+        "inline-flex min-h-[38px] h-9 items-center justify-center gap-1.5 rounded-lg border border-[#2e2720] bg-[#171411] px-3.5 text-xs font-medium text-[#a89f91] transition-colors duration-150 hover:border-[#6e665b] hover:bg-[#1e1a16] hover:text-[#f5f0e8] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-[#2e2720] disabled:hover:bg-[#171411] disabled:hover:text-[#a89f91] cursor-pointer";
 
     const actionButtonClass = (active: boolean) =>
         `inline-flex min-h-[38px] h-9 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium transition-colors duration-150 cursor-pointer ${
             active
-                ? "border-cyan-400/60 bg-cyan-950/40 text-cyan-200"
-                : "border-white/10 bg-white/[0.03] text-white/70 hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+                ? "border-[#c29b68] bg-[#1e1a16] text-[#c29b68]"
+                : "border-[#2e2720] bg-[#171411] text-[#a89f91] hover:border-[#6e665b] hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
         } disabled:cursor-not-allowed disabled:opacity-50`;
 
     return (
         <section
             aria-label="Episode information and actions"
-            className="rounded-xl border border-white/[0.08] bg-[#070b16] p-4 sm:p-5"
+            className="rounded-xl border border-[#2e2720] bg-[#171411] p-4 sm:p-5"
         >
             {/* Top row: Episode title & Series metadata */}
             <div className="flex flex-col gap-2">
                 {/* Heading */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h1 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white break-words leading-snug">
+                    <h1 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-[#f5f0e8] break-words leading-snug">
                         {isMovie ? (
                             <span>{anime?.title ?? "Full Movie"}</span>
                         ) : (
@@ -115,7 +115,7 @@ export default function WatchEpisodeHeader({
                                     ? `Season ${seasonNumber} · Episode ${episode}`
                                     : `Episode ${episode}`}
                                 {episodeTitle && (
-                                    <span className="font-normal text-white/70">
+                                    <span className="font-normal text-[#a89f91]">
                                         {" — "}
                                         {episodeTitle}
                                     </span>
@@ -126,21 +126,21 @@ export default function WatchEpisodeHeader({
                 </div>
 
                 {/* Subtitle / Series metadata bar */}
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-white/60">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#a89f91]">
                     <Link
                         href={`/anime/${animeId}`}
-                        className="font-medium text-cyan-300 transition-colors hover:text-cyan-200 hover:underline"
+                        className="font-medium text-[#c29b68] transition-colors hover:text-[#d4a373] hover:underline"
                     >
                         {anime?.title ?? "Anime details"}
                     </Link>
 
                     {formattedScore && (
                         <>
-                            <span className="text-white/30">•</span>
-                            <span className="inline-flex items-center gap-1 text-white/80">
+                            <span className="text-[#6e665b]">•</span>
+                            <span className="inline-flex items-center gap-1 text-[#f5f0e8]">
                                 <Star
                                     size={12}
-                                    className="fill-[#00f2fe] text-[#00f2fe]"
+                                    className="fill-[#c29b68] text-[#c29b68]"
                                 />
                                 {formattedScore}
                             </span>
@@ -149,23 +149,23 @@ export default function WatchEpisodeHeader({
 
                     {anime?.year && (
                         <>
-                            <span className="text-white/30">•</span>
+                            <span className="text-[#6e665b]">•</span>
                             <span>{anime.year}</span>
                         </>
                     )}
 
                     {anime?.type && (
                         <>
-                            <span className="text-white/30">•</span>
+                            <span className="text-[#6e665b]">•</span>
                             <span>{anime.type}</span>
                         </>
                     )}
 
                     {isAniListConnected && (
                         <>
-                            <span className="text-white/30">•</span>
-                            <span className="inline-flex items-center gap-1 text-cyan-300">
-                                <Radio size={11} className="text-cyan-400" />
+                            <span className="text-[#6e665b]">•</span>
+                            <span className="inline-flex items-center gap-1 text-[#c29b68]">
+                                <Radio size={11} className="text-[#c29b68]" />
                                 AniList Sync Active
                             </span>
                         </>
@@ -174,7 +174,7 @@ export default function WatchEpisodeHeader({
             </div>
 
             {/* Bottom row: Interactive Actions Toolbar */}
-            <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-white/[0.07] pt-3.5">
+            <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-[#2e2720] pt-3.5">
                 {/* Left: Previous / Next Episode buttons */}
                 {!isMovie && (
                     <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
@@ -216,11 +216,11 @@ export default function WatchEpisodeHeader({
                             className={`${actionButtonClass(saved)} w-full sm:w-auto`}
                         >
                             {savedPending || savedLoading ? (
-                                <Loader2 size={14} className="animate-spin text-cyan-300" />
+                                <Loader2 size={14} className="animate-spin text-[#c29b68]" />
                             ) : (
                                 <Bookmark
                                     size={14}
-                                    className={saved ? "fill-cyan-300 text-cyan-300" : ""}
+                                    className={saved ? "fill-[#c29b68] text-[#c29b68]" : ""}
                                 />
                             )}
                             <span className="truncate">
@@ -243,10 +243,10 @@ export default function WatchEpisodeHeader({
 
                         {statusMenuOpen && (
                             <div
-                                className="absolute right-0 top-[calc(100%+6px)] z-50 w-48 overflow-hidden rounded-xl border border-cyan-400/30 bg-[#070b16]/95 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150"
+                                className="absolute right-0 top-[calc(100%+6px)] z-50 w-48 overflow-hidden rounded-xl border border-[#2e2720] bg-[#171411] p-1.5 animate-in fade-in zoom-in-95 duration-150"
                                 role="menu"
                             >
-                                <div className="px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white/40 border-b border-white/[0.07] mb-1">
+                                <div className="px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#6e665b] border-b border-[#2e2720] mb-1">
                                     {saved ? "Update Status" : "Add to List"}
                                 </div>
                                 {LIBRARY_STATUSES.map((status) => {
@@ -266,20 +266,20 @@ export default function WatchEpisodeHeader({
                                             }}
                                             className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs font-medium transition cursor-pointer ${
                                                 isCurrent
-                                                    ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-400/30"
-                                                    : "text-white/80 hover:bg-white/[0.08] hover:text-white"
+                                                    ? "bg-[#1e1a16] text-[#c29b68] font-semibold border border-[#2e2720]"
+                                                    : "text-[#a89f91] hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
                                             }`}
                                         >
                                             <span>{LIBRARY_STATUS_LABELS[status]}</span>
                                             {isCurrent && (
-                                                <Check size={13} className="text-cyan-400" />
+                                                <Check size={13} className="text-[#c29b68]" />
                                             )}
                                         </button>
                                     );
                                 })}
 
                                 {saved && onRemoveSaved && (
-                                    <div className="mt-1 border-t border-white/[0.07] pt-1">
+                                    <div className="mt-1 border-t border-[#2e2720] pt-1">
                                         <button
                                             type="button"
                                             role="menuitem"

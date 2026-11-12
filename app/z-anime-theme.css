@@ -1,224 +1,229 @@
 /* =========================================================
-   Z-ANIME STYLE THEME ADD-ON
+   ANIMEVERSE EDITORIAL THEME
+   Creative Direction: The Classic Anime Editorial Archive
+   Palette: Earthy Sepia & Ink
+   Elevation: Pure Flat Editorial
    Import this AFTER globals.css:
    @import "./z-anime-theme.css";
    ========================================================= */
 :root {
-    --bg-primary: #030712;
-    --bg-surface: #060913;
-    --bg-card: rgba(10, 15, 29, 0.7);
+    --bg-primary: #0f0d0b;
+    --bg-surface: #171411;
+    --bg-card: #1e1a16;
 
-    --glow-white: rgba(255, 255, 255, 0.85);
-    --glow-cyan: #00f2fe;
-    --glow-cyan-soft: rgba(6, 182, 212, 0.55);
-    --glow-cyan-subtle: rgba(6, 182, 212, 0.18);
-    --glow-gold: #ffb347;
-    --glow-gold-soft: rgba(255, 179, 71, 0.5);
+    --color-primary: #c29b68;
+    --color-primary-hover: #d4a373;
+    --accent-gold: #d4a373;
 
-    --glass-dark-bg: rgba(3, 7, 18, 0.78);
-    --glass-dark-bg-hover: rgba(6, 11, 25, 0.9);
-    --glass-dark-border: rgba(255, 255, 255, 0.08);
-    --glass-dark-border-hover: rgba(6, 182, 212, 0.35);
-    --glass-dark-blur: 24px;
+    --border-color: #2e2720;
+    --border-subtle: #231e19;
+
+    --text-primary: #f5f0e8;
+    --text-muted: #a89f91;
+    --text-faint: #6e665b;
+
+    /* Legacy mapping fallback tokens so components gracefully adopt the editorial palette */
+    --glow-white: #f5f0e8;
+    --glow-cyan: #c29b68;
+    --glow-cyan-soft: rgba(194, 155, 104, 0.4);
+    --glow-cyan-subtle: rgba(194, 155, 104, 0.15);
+    --glow-gold: #d4a373;
+    --glow-gold-soft: rgba(212, 163, 115, 0.4);
+
+    --glass-dark-bg: #171411;
+    --glass-dark-bg-hover: #1e1a16;
+    --glass-dark-border: #2e2720;
+    --glass-dark-border-hover: #c29b68;
+    --glass-dark-blur: 0px;
 
     /* Website-Wide Architecture, Layout & Spacing Tokens */
     --site-max-width: 1440px;
-    --site-gutter: clamp(16px, 3.2vw, 36px);
-    --section-spacing: clamp(36px, 5vw, 52px);
+    --site-gutter: clamp(16px, 3.2vw, 40px);
+    --section-spacing: clamp(32px, 4.5vw, 56px);
     --bottom-nav-clearance: calc(6rem + env(safe-area-inset-bottom, 16px));
 
     /* Standardized Card & Control Dimensions */
-    --card-radius: 12px;
-    --btn-radius: 10px;
-    --pill-radius: 9999px;
+    --card-radius: 6px;
+    --btn-radius: 4px;
+    --pill-radius: 4px;
 
-    /* Transitions */
-    --transition-fast: 150ms ease;
-    --transition-base: 200ms ease;
-    --transition-spring: 300ms cubic-bezier(0.16, 1, 0.3, 1);
+    /* Pure Flat Editorial Transitions */
+    --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    --transition-base: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    --transition-spring: 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* =========================
    MONOSPACE DISPLAY FONT
-   Use on logo / big headings, the way Z-Anime does
+   Structured catalog & technical indexation
 ========================= */
 
 .font-mono-display {
     font-family: "JetBrains Mono", monospace;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
 }
 
 /* =========================
-   GLOW TEXT UTILITIES
-   Add these classnames directly onto headings/logo text
+   EDITORIAL TEXT UTILITIES
+   Flat, high-contrast, zero-glow typography
 ========================= */
 
 .text-glow {
-    color: #fff;
-    text-shadow:
-        0 0 8px rgba(255, 255, 255, 0.55),
-        0 0 24px rgba(255, 255, 255, 0.28),
-        0 0 48px rgba(255, 255, 255, 0.12);
+    color: var(--text-primary);
+    text-shadow: none;
 }
 
 .text-glow-cyan {
-    color: var(--glow-cyan);
-    text-shadow:
-        0 0 8px var(--glow-cyan-soft),
-        0 0 22px rgba(79, 216, 255, 0.35),
-        0 0 44px rgba(79, 216, 255, 0.15);
+    color: var(--color-primary);
+    text-shadow: none;
 }
 
 .text-glow-gold {
-    color: var(--glow-gold);
-    text-shadow:
-        0 0 8px var(--glow-gold-soft),
-        0 0 22px rgba(255, 179, 71, 0.32),
-        0 0 44px rgba(255, 179, 71, 0.14);
+    color: var(--accent-gold);
+    text-shadow: none;
 }
 
-/* Split-color logo like "Z-ANIME" (dark -> cyan gradient across letters) */
+/* Editorial header gradient (warm cream -> muted bronze) */
 .logo-gradient-glow {
-    background: linear-gradient(90deg, #0a0a0a 0%, #1c2a3a 22%, #4fd8ff 55%, #9fefff 100%);
+    background: linear-gradient(90deg, #f5f0e8 0%, #edd7ba 40%, #c29b68 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 18px rgba(79, 216, 255, 0.45));
+    filter: none;
 }
 
-/* Slow pulsing glow, use sparingly (e.g. hero title only) */
+/* Pulse animation removed for editorial calm */
 @keyframes glow-pulse {
-
     0%,
     100% {
-        filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.25));
+        opacity: 1;
     }
-
     50% {
-        filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.5));
+        opacity: 0.85;
     }
 }
 
 .text-glow-pulse {
-    animation: glow-pulse 3.2s ease-in-out infinite;
+    animation: none;
 }
 
 /* =========================
-   HEAVY GLASS CARDS (Z-ANIME STYLE)
-   Swap onto .overview-card / .experience-card / .features-tabs
-   or add as an EXTRA class: className="overview-card glass-card-glow"
+   PURE FLAT EDITORIAL CARDS
+   Zero-shadow, 1px crisp border framing
 ========================= */
 
 .glass-card-glow {
     position: relative;
-    background: var(--glass-dark-bg) !important;
-    border: 1px solid var(--glass-dark-border) !important;
-    border-radius: 14px !important;
-    backdrop-filter: blur(var(--glass-dark-blur)) saturate(120%);
-    -webkit-backdrop-filter: blur(var(--glass-dark-blur)) saturate(120%);
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.04),
-        0 12px 40px rgba(0, 0, 0, 0.45);
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--card-radius) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
     transition:
-        background 0.3s ease,
-        border-color 0.3s ease,
-        box-shadow 0.3s ease,
-        transform 0.3s ease;
+        background var(--transition-fast),
+        border-color var(--transition-fast),
+        transform var(--transition-fast);
 }
 
 .glass-card-glow:hover {
-    background: var(--glass-dark-bg-hover) !important;
-    border-color: var(--glass-dark-border-hover) !important;
-    transform: translateY(-4px);
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.06),
-        0 0 0 1px rgba(79, 216, 255, 0.12),
-        0 20px 60px rgba(0, 0, 0, 0.55),
-        0 0 30px rgba(79, 216, 255, 0.10);
+    background: var(--bg-card) !important;
+    border-color: var(--color-primary) !important;
+    transform: translateY(-2px);
+    box-shadow: none !important;
 }
 
-/* Small badge pill like "Popular" / "International" / "Essential" in Z-Anime cards */
+/* Metadata badge pill */
 .glow-badge {
     position: absolute;
-    top: 16px;
-    right: 16px;
-    padding: 4px 10px;
+    top: 14px;
+    right: 14px;
+    padding: 3px 8px;
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    border-radius: 999px;
-    color: var(--glow-cyan);
-    background: rgba(79, 216, 255, 0.08);
-    border: 1px solid rgba(79, 216, 255, 0.35);
-    text-shadow: 0 0 8px rgba(79, 216, 255, 0.6);
+    border-radius: var(--pill-radius);
+    color: var(--color-primary);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    text-shadow: none;
 }
 
 /* =========================
-   GLOWING PILL BUTTONS (Get Started / Watch Now style)
+   EDITORIAL BUTTONS
+   Zero-shadow, restrained borders & hover states
 ========================= */
 
 .btn-glow-primary {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    padding: 0 22px;
-    height: 48px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    background: #fff;
-    color: #000;
+    padding: 0 20px;
+    height: 44px;
+    border-radius: var(--btn-radius);
+    border: 1px solid var(--color-primary);
+    background: var(--color-primary);
+    color: var(--bg-primary);
     font-family: "JetBrains Mono", monospace;
-    font-weight: 600;
-    font-size: 13px;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     cursor: pointer;
-    box-shadow: 0 0 20px rgba(255, 255, 255, 0.25);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: none !important;
+    transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
 .btn-glow-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 0 30px rgba(255, 255, 255, 0.4);
+    background: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+    transform: none;
+    box-shadow: none !important;
 }
 
 .btn-glow-outline {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    padding: 0 22px;
-    height: 48px;
-    border-radius: 999px;
-    border: 1px solid var(--glass-dark-border-hover);
-    background: rgba(0, 0, 0, 0.35);
-    color: #fff;
+    padding: 0 18px;
+    height: 44px;
+    border-radius: var(--btn-radius);
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-primary);
     font-family: "JetBrains Mono", monospace;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     cursor: pointer;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: none !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .btn-glow-outline:hover {
-    transform: translateY(-2px);
-    border-color: var(--glow-cyan-soft);
-    box-shadow: 0 0 22px rgba(79, 216, 255, 0.18);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    transform: none;
+    box-shadow: none !important;
 }
 
 /* =========================
-   SECTION EYEBROW (small uppercase glowing label)
-   Use on: WELCOME TO ANIMEVERSE / YOUR EXPERIENCE / etc.
+   SECTION EYEBROW
+   Uppercase catalog index label
 ========================= */
 
 .eyebrow-glow {
     font-family: "JetBrains Mono", monospace;
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.35em;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--glow-cyan);
-    text-shadow: 0 0 10px var(--glow-cyan-soft);
+    color: var(--color-primary);
+    text-shadow: none;
 }
 
 /* =========================
@@ -227,15 +232,13 @@
 
 @media (max-width: 700px) {
     .glass-card-glow {
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
     .text-glow,
     .text-glow-cyan,
     .text-glow-gold {
-        text-shadow:
-            0 0 6px rgba(255, 255, 255, 0.4),
-            0 0 16px rgba(255, 255, 255, 0.2);
+        text-shadow: none;
     }
 }

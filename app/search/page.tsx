@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import AnimeCard from "../components/AnimeCard";
 import AnimeNavbar from "../components/AnimeNavbar";
+import { AnimeGridSkeleton } from "../components/ui/AnimeSkeletons";
 import { useAnimeSearch } from "../components/useAnimeSearch";
 
 type Mode = "search" | "ai";
@@ -41,6 +42,13 @@ export default function SearchPage() {
             <AnimeNavbar />
 
             <main className="anime-browse-page search-page">
+                <header className="search-page-header">
+                    <span className="search-page-eyebrow">
+                        ARCHIVE SEARCH
+                    </span>
+                    <h1 className="search-page-title">Search Catalog</h1>
+                </header>
+
                 <div className="search-page-toggle">
                     <button
                         type="button"
@@ -157,8 +165,11 @@ export default function SearchPage() {
                                     />
                                 ))}
                             </div>
+                        ) : searching ? (
+                            <div className="pt-2">
+                                <AnimeGridSkeleton count={12} />
+                            </div>
                         ) : (
-                            !searching &&
                             !error &&
                             term.length > 0 && (
                                 <div className="anime-browse-empty">

@@ -30,8 +30,8 @@ export default function GlobalError({
                     justifyContent: "center",
                     gap: 20,
                     padding: "64px 24px",
-                    background: "#000",
-                    color: "#fff",
+                    background: "#0f0d0b",
+                    color: "#f5f0e8",
                     fontFamily:
                         '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
                     textAlign: "center",
@@ -44,39 +44,39 @@ export default function GlobalError({
                         fontWeight: 700,
                         letterSpacing: "0.24em",
                         textTransform: "uppercase",
-                        color: "rgba(255,255,255,0.35)",
+                        color: "#c29b68",
                     }}
                 >
-                    {"/// error"}
+                    {"ERROR"}
                 </p>
 
-                <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
+                <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "#f5f0e8" }}>
                     AnimeVerse ran into a problem
                 </h1>
 
                 <p
                     style={{
                         margin: 0,
-                        maxWidth: 360,
-                        fontSize: 12,
+                        maxWidth: 380,
+                        fontSize: 13,
                         lineHeight: 1.6,
-                        color: "rgba(255,255,255,0.45)",
+                        color: "#a89f91",
                     }}
                 >
                     The app failed to load. Please try again, or reload the page.
                 </p>
 
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
                     <button
                         type="button"
                         onClick={reset}
                         style={{
-                            height: 44,
-                            padding: "0 20px",
-                            border: 0,
+                            height: 42,
+                            padding: "0 22px",
+                            border: "1px solid #c29b68",
                             borderRadius: 8,
-                            background: "#fff",
-                            color: "#000",
+                            background: "#c29b68",
+                            color: "#0f0d0b",
                             fontFamily: "inherit",
                             fontSize: 12,
                             fontWeight: 700,
@@ -93,20 +93,21 @@ export default function GlobalError({
                     <button
                         type="button"
                         onClick={() => {
+                            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                             window.location.href = "/anime";
                         }}
                         style={{
                             display: "inline-flex",
                             alignItems: "center",
-                            height: 44,
-                            padding: "0 20px",
+                            height: 42,
+                            padding: "0 22px",
                             borderRadius: 8,
-                            border: "1px solid rgba(255,255,255,0.18)",
-                            background: "transparent",
-                            color: "rgba(255,255,255,0.8)",
+                            border: "1px solid #2e2720",
+                            background: "#171411",
+                            color: "#f5f0e8",
                             fontFamily: "inherit",
                             fontSize: 12,
-                            fontWeight: 500,
+                            fontWeight: 600,
                             cursor: "pointer",
                         }}
                     >

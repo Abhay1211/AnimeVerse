@@ -46,13 +46,11 @@ export function CarouselNavButton({
             title={label || defaultLabel}
             className={`
                 group relative inline-flex shrink-0 items-center justify-center
-                rounded-full border border-white/15 bg-[#060913]/85 text-white/75
-                shadow-[0_4px_16px_rgba(0,0,0,0.45)] backdrop-blur-md
+                rounded-full border border-[#2e2720] bg-[#171411] text-[#a89f91]
                 transition-all duration-200 cursor-pointer select-none
-                hover:border-cyan-400/60 hover:bg-cyan-950/40 hover:text-cyan-300
-                hover:shadow-[0_0_16px_rgba(6,182,212,0.35)]
+                hover:border-[#c29b68] hover:bg-[#1e1a16] hover:text-[#f5f0e8]
                 active:scale-95
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#030712]
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c29b68] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f0d0b]
                 disabled:opacity-20 disabled:cursor-not-allowed disabled:pointer-events-none disabled:border-white/5 disabled:shadow-none
                 ${sizeClasses}
                 ${className}

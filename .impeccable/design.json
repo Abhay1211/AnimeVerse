@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-11T17:42:00.000Z",
+  "title": "Design System: AnimeVerse",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Muted Bronze",
+        "canonical": "#c29b68",
+        "tonalRamp": ["#edd7ba", "#dfbe95", "#c29b68", "#9e7747", "#6b4d2a"]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Warm Bronze Hover",
+        "canonical": "#d4a373",
+        "tonalRamp": ["#f7e8da", "#e9caa6", "#d4a373", "#ad7b4a", "#785028"]
+      },
+      "neutral-bg": {
+        "role": "neutral",
+        "displayName": "Deep Espresso",
+        "canonical": "#0f0d0b",
+        "tonalRamp": ["#29241f", "#1f1b17", "#171411", "#0f0d0b", "#080706"]
+      },
+      "neutral-surface": {
+        "role": "neutral",
+        "displayName": "Espresso Surface",
+        "canonical": "#171411",
+        "tonalRamp": ["#363028", "#27221c", "#1e1a16", "#171411", "#100d0a"]
+      },
+      "neutral-card": {
+        "role": "neutral",
+        "displayName": "Espresso Card",
+        "canonical": "#1e1a16",
+        "tonalRamp": ["#423a31", "#2e2822", "#231e19", "#1e1a16", "#14110e"]
+      },
+      "neutral-border": {
+        "role": "neutral",
+        "displayName": "Crisp Divider Border",
+        "canonical": "#2e2720",
+        "tonalRamp": ["#54483b", "#3e352b", "#2e2720", "#211c16", "#16130f"]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Warm Cream",
+        "canonical": "#f5f0e8",
+        "tonalRamp": ["#ffffff", "#fbf8f4", "#f5f0e8", "#ddd6cb", "#b5aca0"]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Muted Sand",
+        "canonical": "#a89f91",
+        "tonalRamp": ["#d8d3cb", "#bfb8ad", "#a89f91", "#7f766a", "#564f45"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero titles and major section anchors." },
+      "headline": { "displayName": "Headline", "purpose": "Section titles and main headers." },
+      "title": { "displayName": "Title", "purpose": "Anime card titles and dialog headers." },
+      "body": { "displayName": "Body", "purpose": "Editorial copy, synopsis, and descriptions." },
+      "label": { "displayName": "Label", "purpose": "Metadata, chips, format badges, and indexing." }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-editorial",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Snappy, restrained state transitions."
+      },
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Immediate interactive feedback."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid warm bronze button for primary actions.",
+      "html": "<button class=\"ds-btn-primary\">WATCH EPISODE</button>",
+      "css": ".ds-btn-primary { background: #c29b68; color: #0f0d0b; padding: 8px 18px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border: none; border-radius: 4px; cursor: pointer; transition: background 0.15s ease; } .ds-btn-primary:hover { background: #d4a373; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined button for secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\">VIEW DETAILS</button>",
+      "css": ".ds-btn-secondary { background: transparent; color: #f5f0e8; padding: 8px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid #2e2720; border-radius: 4px; cursor: pointer; transition: border-color 0.15s, color 0.15s; } .ds-btn-secondary:hover { border-color: #c29b68; color: #c29b68; }"
+    },
+    {
+      "name": "Genre Chip",
+      "kind": "chip",
+      "refersTo": "chip-default",
+      "description": "Tactile genre selector button.",
+      "html": "<button class=\"ds-chip\"><span class=\"ds-chip-idx\">#01</span><span>ACTION</span></button>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #171411; border: 1px solid #2e2720; border-radius: 4px; color: #a89f91; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; cursor: pointer; transition: border-color 0.15s, color 0.15s; } .ds-chip:hover { border-color: #c29b68; color: #f5f0e8; } .ds-chip-idx { font-size: 9px; color: #6e665b; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Classic Anime Editorial Archive",
+    "overview": "A timeless, refined anime discovery experience inspired by premium editorial magazines and classic Japanese publication design. The visual atmosphere balances a deep espresso base with warm cream typography and muted bronze highlights. Whitespace is intentional and rhythmic, providing breathing room for cover artwork and thoughtful metadata.",
+    "keyCharacteristics": [
+      "Warm Architectural Tone: Earthy dark espresso foundations replace synthetic cold blacks",
+      "Pure Flat Surfaces: Zero box-shadows, structured purely through crisp 1px borders and tonal canvas tiers",
+      "Editorial Typography: Humanist body sans (Manrope) paired with structured indexing (JetBrains Mono)",
+      "Tactile Restraint: Snappy 150ms transitions, understated borders, zero visual slop"
+    ],
+    "rules": [
+      {
+        "name": "The Editorial Restraint Rule",
+        "body": "Bronze accents are restricted to key focal points. When everything glows, nothing is important. The ink and cream palette does the heavy lifting.",
+        "section": "colors"
+      },
+      {
+        "name": "The Zero-Shadow Rule",
+        "body": "Box-shadows are prohibited on cards, buttons, and headers. Floating utility docks use crisp 1px borders rather than diffuse blur clouds.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Strict Hierarchy Rule",
+        "body": "Section headers never exceed 1.85rem inside content sections. Hierarchy is communicated through weight, case, and spacing rather than oversized type scale.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do prioritize anime artwork, editorial typography, and generous whitespace.",
+      "Do use 1px crisp borders (#2e2720) to define hierarchy instead of shadows.",
+      "Do maintain the Earthy Sepia & Ink palette (#0f0d0b, #171411, #f5f0e8, #c29b68).",
+      "Do format technical metadata with JetBrains Mono in uppercase with subtle letter-spacing (0.12em)."
+    ],
+    "donts": [
+      "Don't add cyberpunk effects, futuristic HUD brackets, sci-fi scanner overlays, or neon glows.",
+      "Don't use heavy drop shadows, neon underglows, or multi-stop radial gradient bleeds.",
+      "Don't use oversized typography that forces unnatural line breaks on anime titles.",
+      "Don't use pure cold blue or purple-tinted blacks; keep the foundational ground warm espresso."
+    ]
+  }
+}
+

@@ -2,18 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { Anime } from "../data/anime";
+import { seedAnimePreview } from "./anime-detail/AnimeArchiveLoader";
 import {
     Flame,
     CalendarDays,
     Clock3,
-    ChevronDown,
-    ChevronUp,
 } from "lucide-react";
 
-const INITIAL_VISIBLE = 9;
-const PAGE_SIZE = 9;
-const TOP_LIMIT = 50;
+const TOP_LIMIT = 10;
 
 type Period = "day" | "week" | "month";
 
@@ -29,7 +27,6 @@ export default function TopTen({
     month,
 }: TopTenProps) {
     const [period, setPeriod] = useState<Period>("day");
-    const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
 
     const rankings = {
         day,
@@ -37,29 +34,26 @@ export default function TopTen({
         month,
     };
 
-    const totalAnime = Math.min(rankings[period].length, TOP_LIMIT);
-    const anime = rankings[period].slice(
-        0,
-        Math.min(visibleCount, totalAnime)
-    );
+    const anime = rankings[period].slice(0, TOP_LIMIT);
 
     const selectPeriod = (nextPeriod: Period) => {
         setPeriod(nextPeriod);
-        setVisibleCount(INITIAL_VISIBLE);
     };
 
     return (
         <section className="top-ten-section">
             <div className="top-ten-container">
-                <span className="top-ten-corner top-ten-corner-tl" />
-                <span className="top-ten-corner top-ten-corner-tr" />
-                <span className="top-ten-corner top-ten-corner-bl" />
-                <span className="top-ten-corner top-ten-corner-br" />
+                <span className="top-ten-corner top-ten-corner-tl" aria-hidden="true">+</span>
+                <span className="top-ten-corner top-ten-corner-tr" aria-hidden="true">+</span>
+                <span className="top-ten-corner top-ten-corner-bl" aria-hidden="true">+</span>
+                <span className="top-ten-corner top-ten-corner-br" aria-hidden="true">+</span>
 
                 <div className="top-ten-header">
                     <div className="top-ten-heading">
-                        <span className="top-ten-label">{"///"}</span>
-                        <h2>TOP 50</h2>
+                        <span className="top-ten-label">RANKINGS</span>
+                        <h2>
+                            TOP <span className="top-ten-number">010</span>
+                        </h2>
                     </div>
 
                     <div className="top-ten-tabs-wrapper">
@@ -93,7 +87,7 @@ export default function TopTen({
                         </div>
 
                         <p className="top-ten-ranked-label">
-                            {"/// TOP RANKED ANIME"}
+                            TOP RANKED ANIME
                         </p>
                     </div>
                 </div>
@@ -107,33 +101,40 @@ export default function TopTen({
                             };
                         };
 
+                        const rankNum = String(index + 1).padStart(2, "0");
+
                         return (
                             <Link
                                 key={item.id}
                                 href={`/anime/${item.id}`}
                                 className="top-ten-card"
+                                onClick={() => {
+                                    seedAnimePreview({
+                                        id: item.id,
+                                        title: item.title,
+                                        poster: item.poster,
+                                    });
+                                }}
                             >
-                                <img
+                                <Image
                                     src={item.poster}
-                                    alt=""
+                                    alt={item.title || ""}
+                                    fill
+                                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                                     className="top-ten-card-background"
                                     loading="lazy"
-                                    decoding="async"
                                 />
 
                                 <div className="top-ten-card-overlay" />
 
                                 <div className="top-ten-card-rank">
                                     <span>RNK</span>
-                                    <strong>
-                                        {String(index + 1).padStart(2, "0")}
-                                    </strong>
+                                    <strong>{rankNum}</strong>
                                 </div>
 
                                 <div className="top-ten-card-content">
                                     <span className="top-ten-card-category">
-                                        $ CAT /TOP10/
-                                        {String(index + 1).padStart(2, "0")}
+                                        $ CAT /TOP10/{rankNum}
                                     </span>
 
                                     <h3>{item.title}</h3>
@@ -148,53 +149,6 @@ export default function TopTen({
                         );
                     })}
                 </div>
-
-                {(visibleCount > INITIAL_VISIBLE ||
-                    visibleCount < totalAnime) && (
-                    <div className="latest-episodes-more top-ten-actions">
-                        {visibleCount < totalAnime && (
-                            <button
-                                type="button"
-                                className="latest-episodes-toggle"
-                                onClick={() =>
-                                    setVisibleCount((current) =>
-                                        Math.min(
-                                            current + PAGE_SIZE,
-                                            totalAnime
-                                        )
-                                    )
-                                }
-                            >
-                                <ChevronDown
-                                    size={13}
-                                    aria-hidden="true"
-                                />
-                                LOAD MORE
-                            </button>
-                        )}
-
-                        {visibleCount > INITIAL_VISIBLE && (
-                            <button
-                                type="button"
-                                className="latest-episodes-toggle"
-                                onClick={() =>
-                                    setVisibleCount((current) =>
-                                        Math.max(
-                                            current - PAGE_SIZE,
-                                            INITIAL_VISIBLE
-                                        )
-                                    )
-                                }
-                            >
-                                <ChevronUp
-                                    size={13}
-                                    aria-hidden="true"
-                                />
-                                SHOW LESS
-                            </button>
-                        )}
-                    </div>
-                )}
             </div>
         </section>
     );

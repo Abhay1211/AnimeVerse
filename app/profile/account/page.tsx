@@ -102,12 +102,12 @@ export default function AccountPage() {
 
     return (
         <div className="space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-2xl space-y-6">
+            <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-6 sm:p-7 space-y-6">
                 <div>
-                    <h1 className="font-mono text-base font-bold text-white uppercase tracking-wider">
+                    <h1 className="font-mono text-base font-bold text-[#f5f0e8] uppercase tracking-wider">
                         Account Information
                     </h1>
-                    <p className="font-mono text-xs text-white/45 mt-0.5">
+                    <p className="font-mono text-xs text-[#a89f91] mt-0.5">
                         Manage your public identity, contact details, and account credentials.
                     </p>
                 </div>
@@ -117,7 +117,7 @@ export default function AccountPage() {
                     <div
                         className={`flex items-center gap-2 p-3 rounded-lg border font-mono text-xs ${
                             accountMsg.ok
-                                ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-300"
+                                ? "border-[#c29b68]/40 bg-[#1e1a16] text-[#c29b68]"
                                 : "border-red-500/30 bg-red-500/10 text-red-400"
                         }`}
                     >
@@ -136,11 +136,11 @@ export default function AccountPage() {
                         <div className="flex items-center justify-between mb-1.5">
                             <label
                                 htmlFor="profile-displayname"
-                                className="block font-mono text-[11px] text-white/50 uppercase tracking-wider"
+                                className="block font-mono text-[11px] text-[#6e665b] uppercase tracking-wider"
                             >
                                 Display Name
                             </label>
-                            <span className="font-mono text-[10px] text-white/40">
+                            <span className="font-mono text-[10px] text-[#6e665b]">
                                 {nameDraft.length} / {MAX_NAME_LENGTH}
                             </span>
                         </div>
@@ -149,7 +149,7 @@ export default function AccountPage() {
                                 <input
                                     id="profile-displayname"
                                     type="text"
-                                    className="w-full h-10 px-3.5 pl-9 rounded-lg border border-white/15 bg-[#030712] text-white font-mono text-xs focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition"
+                                    className="w-full h-10 px-3.5 pl-9 rounded-lg border border-[#2e2720] bg-[#0f0d0b] text-[#f5f0e8] font-mono text-xs focus:outline-none focus:border-[#c29b68] focus:ring-1 focus:ring-[#c29b68]/40 transition"
                                     value={nameDraft}
                                     maxLength={MAX_NAME_LENGTH}
                                     autoComplete="nickname"
@@ -161,13 +161,13 @@ export default function AccountPage() {
                                 />
                                 <UserIcon
                                     size={14}
-                                    className="absolute left-3 top-3 text-white/40"
+                                    className="absolute left-3 top-3 text-[#6e665b]"
                                 />
                             </div>
                             <button
                                 type="submit"
                                 disabled={savingName || !nameDirty || Boolean(nameError)}
-                                className="h-10 px-4 rounded-lg bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_16px_rgba(6,182,212,0.35)] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                                className="h-10 px-4 rounded-lg bg-[#c29b68] text-[#0f0d0b] font-mono text-xs font-semibold hover:bg-[#d4a373] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
                             >
                                 {savingName ? "Saving…" : "Save Name"}
                             </button>
@@ -183,7 +183,7 @@ export default function AccountPage() {
                         <div
                             className={`flex items-center gap-2 p-3 rounded-lg border font-mono text-xs ${
                                 nameMsg.ok
-                                    ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-300"
+                                    ? "border-[#c29b68]/40 bg-[#1e1a16] text-[#c29b68]"
                                     : "border-red-500/30 bg-red-500/10 text-red-400"
                             }`}
                         >
@@ -200,16 +200,16 @@ export default function AccountPage() {
                 {/* Credentials Grid: Email & Password */}
                 <div className="grid grid-cols-1 gap-3 pt-1">
                     {/* Email Address Card */}
-                    <div className="p-4 rounded-xl border border-white/10 bg-[#030712]/60 hover:border-cyan-400/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <div className="p-4 rounded-xl border border-[#2e2720] bg-[#1e1a16] hover:border-[#6e665b] transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-10 w-10 rounded-lg bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400 shrink-0">
+                            <div className="h-10 w-10 rounded-lg bg-[#171411] border border-[#2e2720] flex items-center justify-center text-[#c29b68] shrink-0">
                                 <Mail size={18} />
                             </div>
                             <div className="min-w-0">
-                                <strong className="block font-mono text-xs text-white">
+                                <strong className="block font-mono text-xs text-[#f5f0e8]">
                                     Email Address
                                 </strong>
-                                <span className="font-mono text-[11px] text-white/50 truncate block">
+                                <span className="font-mono text-[11px] text-[#a89f91] truncate block">
                                     {email}
                                 </span>
                             </div>
@@ -219,7 +219,7 @@ export default function AccountPage() {
                                 <button
                                     type="button"
                                     onClick={() => setChangeEmailOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-400 font-mono text-xs font-semibold hover:bg-cyan-400/20 hover:border-cyan-400/50 hover:shadow-[0_0_12px_rgba(6,182,212,0.25)] transition cursor-pointer"
+                                    className="px-3.5 py-1.5 rounded-lg border border-[#2e2720] bg-[#171411] text-[#c29b68] font-mono text-xs font-semibold hover:border-[#c29b68] hover:bg-[#2e2720] transition cursor-pointer"
                                 >
                                     Change Email
                                 </button>
@@ -233,16 +233,16 @@ export default function AccountPage() {
                     </div>
 
                     {/* Password Card */}
-                    <div className="p-4 rounded-xl border border-white/10 bg-[#030712]/60 hover:border-cyan-400/30 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <div className="p-4 rounded-xl border border-[#2e2720] bg-[#1e1a16] hover:border-[#6e665b] transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-10 w-10 rounded-lg bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400 shrink-0">
+                            <div className="h-10 w-10 rounded-lg bg-[#171411] border border-[#2e2720] flex items-center justify-center text-[#c29b68] shrink-0">
                                 {isPasswordProvider ? <KeyRound size={18} /> : <Shield size={18} />}
                             </div>
                             <div className="min-w-0">
-                                <strong className="block font-mono text-xs text-white">
+                                <strong className="block font-mono text-xs text-[#f5f0e8]">
                                     {isPasswordProvider ? "Password" : `Sign-in Provider: ${signInProvider}`}
                                 </strong>
-                                <span className="font-mono text-[11px] text-white/50 truncate block">
+                                <span className="font-mono text-[11px] text-[#a89f91] truncate block">
                                     {isPasswordProvider
                                         ? "•••••••••••• (Encrypted)"
                                         : "Password and security are managed by your provider."}
@@ -254,7 +254,7 @@ export default function AccountPage() {
                                 <button
                                     type="button"
                                     onClick={() => setChangePasswordOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-400 font-mono text-xs font-semibold hover:bg-cyan-400/20 hover:border-cyan-400/50 hover:shadow-[0_0_12px_rgba(6,182,212,0.25)] transition cursor-pointer"
+                                    className="px-3.5 py-1.5 rounded-lg border border-[#2e2720] bg-[#171411] text-[#c29b68] font-mono text-xs font-semibold hover:border-[#c29b68] hover:bg-[#2e2720] transition cursor-pointer"
                                 >
                                     Change Password
                                 </button>

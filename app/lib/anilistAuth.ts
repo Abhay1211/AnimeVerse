@@ -225,6 +225,43 @@ export async function syncEpisodeToAniList(
     return data as SyncResult;
 }
 
+export interface LibrarySyncResult {
+    success: boolean;
+    importedCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    totalEntries: number;
+    message: string;
+}
+
+/**
+ * Synchronize all user's anime list entries from AniList into AnimeVerse.
+ */
+export async function syncAniListLibrary(): Promise<LibrarySyncResult> {
+    const auth = getFirebaseAuth();
+    const user = auth.currentUser;
+    if (!user) {
+        throw new Error("You must be signed in to sync your AniList library.");
+    }
+
+    const idToken = await user.getIdToken();
+    const response = await fetch("/api/anilist/sync", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ action: "sync_library" }),
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to synchronize AniList library.");
+    }
+
+    return data as LibrarySyncResult;
+}
+
 /**
  * Fetch current AniList media list status and progress for an anime.
  */

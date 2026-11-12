@@ -94,7 +94,7 @@ export default function LibraryCard({
                             event.preventDefault();
                             onRemove(entry);
                         }}
-                        className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md border border-white/15 bg-[#060913]/90 text-white/60 transition hover:border-rose-500/50 hover:bg-rose-950/40 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md border border-[#2e2720] bg-[#171411]/90 text-[#a89f91] transition hover:border-rose-500/50 hover:bg-rose-950/40 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                     >
                         <Trash2 size={12} aria-hidden="true" />
                     </button>

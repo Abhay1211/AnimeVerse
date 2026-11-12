@@ -84,7 +84,7 @@ export default function AnimeSearch() {
         <div className="anime-search" ref={containerRef}>
             <div className="anime-search-bar">
                 <span className="anime-search-prefix">
-                    {"/// QUERY >>>"}
+                    CATALOG SEARCH
                 </span>
 
                 <Search
@@ -112,7 +112,7 @@ export default function AnimeSearch() {
                     className="anime-search-ai"
                     onClick={() => router.push("/search")}
                 >
-                    <span>AI_READY</span>
+                    <span>AI SEARCH</span>
                     <Sparkles size={13} aria-hidden="true" />
                 </button>
             </div>
@@ -122,6 +122,21 @@ export default function AnimeSearch() {
                     <div className="anime-search-panel-meta">
                         {metaLabel}
                     </div>
+
+                    {loading && results.length === 0 && (
+                        <div className="space-y-2 p-3" role="status" aria-label="Searching catalog">
+                            <span className="sr-only">Searching catalog...</span>
+                            {Array.from({ length: 3 }, (_, i) => (
+                                <div key={i} className="flex items-center gap-3 p-2 rounded-lg border border-[#2e2720] bg-[#1e1a16] animate-pulse">
+                                    <div className="h-12 w-9 rounded bg-[#2e2720] shrink-0" />
+                                    <div className="flex-1 space-y-1.5">
+                                        <div className="h-3 w-3/4 rounded bg-[#2e2720]" />
+                                        <div className="h-2.5 w-1/3 rounded bg-[#25201b]" />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
                     {!loading &&
                         !error &&

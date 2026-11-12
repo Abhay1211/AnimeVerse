@@ -103,7 +103,7 @@ export default function ChangeEmailModal({
 
     return createPortal(
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fade-in"
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget && !busy) onClose();
             }}
@@ -113,15 +113,15 @@ export default function ChangeEmailModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={`${baseId}-title`}
-                className="w-full max-w-md rounded-2xl border border-cyan-400/25 bg-[#060913]/95 backdrop-blur-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.8)] space-y-5 text-white"
+                className="w-full max-w-md rounded-xl border border-[#2e2720] bg-[#171411] p-6 space-y-5 text-[#f5f0e8]"
             >
                 {/* Header */}
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="flex items-center justify-between pb-3 border-b border-[#2e2720]">
                     <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-lg bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-400">
+                        <div className="h-8 w-8 rounded-lg bg-[#1e1a16] border border-[#2e2720] flex items-center justify-center text-[#c29b68]">
                             <Mail size={16} />
                         </div>
-                        <h3 id={`${baseId}-title`} className="font-mono text-sm font-bold uppercase tracking-wider text-white">
+                        <h3 id={`${baseId}-title`} className="font-mono text-sm font-bold uppercase tracking-wider text-[#f5f0e8]">
                             Change Email Address
                         </h3>
                     </div>
@@ -129,7 +129,7 @@ export default function ChangeEmailModal({
                         type="button"
                         onClick={onClose}
                         disabled={busy}
-                        className="text-white/40 hover:text-cyan-400 transition disabled:opacity-30 cursor-pointer p-1"
+                        className="text-[#6e665b] hover:text-[#f5f0e8] transition disabled:opacity-30 cursor-pointer p-1"
                         aria-label="Close"
                     >
                         <X size={18} />
@@ -145,17 +145,17 @@ export default function ChangeEmailModal({
 
                     {/* Current Email Display */}
                     <div>
-                        <label className="block font-mono text-[11px] text-white/50 mb-1 uppercase tracking-wider">
+                        <label className="block font-mono text-[11px] text-[#6e665b] mb-1 uppercase tracking-wider">
                             Current Email
                         </label>
-                        <div className="px-3.5 py-2 rounded-lg border border-white/10 bg-[#030712]/60 text-white/40 font-mono text-xs truncate">
+                        <div className="px-3.5 py-2 rounded-lg border border-[#2e2720] bg-[#0f0d0b] text-[#6e665b] font-mono text-xs truncate">
                             {currentEmail}
                         </div>
                     </div>
 
                     {/* New Email Input */}
                     <div>
-                        <label htmlFor={`${baseId}-new-email`} className="block font-mono text-[11px] text-white/50 mb-1 uppercase tracking-wider">
+                        <label htmlFor={`${baseId}-new-email`} className="block font-mono text-[11px] text-[#6e665b] mb-1 uppercase tracking-wider">
                             New Email Address
                         </label>
                         <div className="relative">
@@ -170,15 +170,15 @@ export default function ChangeEmailModal({
                                     setError(null);
                                 }}
                                 placeholder="name@example.com"
-                                className="w-full h-10 px-3.5 pl-9 rounded-lg border border-white/15 bg-[#030712] text-white font-mono text-xs focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition"
+                                className="w-full h-10 px-3.5 pl-9 rounded-lg border border-[#2e2720] bg-[#0f0d0b] text-[#f5f0e8] font-mono text-xs focus:outline-none focus:border-[#c29b68] focus:ring-1 focus:ring-[#c29b68]/40 transition"
                             />
-                            <Mail size={14} className="absolute left-3 top-3 text-white/40" />
+                            <Mail size={14} className="absolute left-3 top-3 text-[#6e665b]" />
                         </div>
                     </div>
 
                     {/* Current Password Input */}
                     <div>
-                        <label htmlFor={`${baseId}-current-password`} className="block font-mono text-[11px] text-white/50 mb-1 uppercase tracking-wider">
+                        <label htmlFor={`${baseId}-current-password`} className="block font-mono text-[11px] text-[#6e665b] mb-1 uppercase tracking-wider">
                             Current Password
                         </label>
                         <div className="relative">
@@ -192,13 +192,13 @@ export default function ChangeEmailModal({
                                     setError(null);
                                 }}
                                 placeholder="••••••••••••"
-                                className="w-full h-10 px-3.5 pl-9 pr-9 rounded-lg border border-white/15 bg-[#030712] text-white font-mono text-xs focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition"
+                                className="w-full h-10 px-3.5 pl-9 pr-9 rounded-lg border border-[#2e2720] bg-[#0f0d0b] text-[#f5f0e8] font-mono text-xs focus:outline-none focus:border-[#c29b68] focus:ring-1 focus:ring-[#c29b68]/40 transition"
                             />
-                            <Lock size={14} className="absolute left-3 top-3 text-white/40" />
+                            <Lock size={14} className="absolute left-3 top-3 text-[#6e665b]" />
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-2.5 text-white/40 hover:text-cyan-400 transition cursor-pointer"
+                                className="absolute right-3 top-2.5 text-[#6e665b] hover:text-[#f5f0e8] transition cursor-pointer"
                                 aria-label={showPassword ? "Hide password" : "Show password"}
                             >
                                 {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -220,14 +220,14 @@ export default function ChangeEmailModal({
                             type="button"
                             onClick={onClose}
                             disabled={busy}
-                            className="px-4 py-2 rounded-lg border border-white/15 bg-white/5 text-white/70 hover:text-white hover:bg-white/10 font-mono text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+                            className="px-4 py-2 rounded-lg border border-[#2e2720] bg-[#1e1a16] text-[#a89f91] hover:text-[#f5f0e8] hover:bg-[#2e2720] font-mono text-xs font-semibold transition cursor-pointer disabled:opacity-40"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={busy || !newEmail.trim() || !currentPassword}
-                            className="px-5 py-2 rounded-lg bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_16px_rgba(6,182,212,0.35)] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
+                            className="px-5 py-2 rounded-lg bg-[#c29b68] text-[#0f0d0b] font-mono text-xs font-semibold hover:bg-[#d4a373] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
                         >
                             {busy ? (
                                 "Updating…"

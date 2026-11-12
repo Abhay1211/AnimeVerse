@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import ConfirmModal from "../../components/ConfirmModal";
+import { ProfileCardSkeleton } from "../../components/ui/AnimeSkeletons";
 import { formatMinutes } from "../../lib/dateFormat";
 import { useAuthUser } from "../../lib/useAuthUser";
 import {
@@ -86,21 +87,21 @@ export default function ContinueWatchingPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2e2720]">
                 <div>
                     <div className="flex items-center gap-2">
-                        <PlayCircle className="text-cyan-400" size={22} />
-                        <h1 className="font-mono text-xl font-bold tracking-tight text-white uppercase">
+                        <PlayCircle className="text-[#c29b68]" size={22} />
+                        <h1 className="font-mono text-xl font-bold tracking-tight text-[#f5f0e8] uppercase">
                             CONTINUE WATCHING
                         </h1>
                     </div>
-                    <p className="font-mono text-xs text-white/40 mt-1">
+                    <p className="font-mono text-xs text-[#a89f91] mt-1">
                         Resume your anime exactly where you left off.
                     </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-cyan-400/20 bg-cyan-400/10 text-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]">
                         {items.length} {items.length === 1 ? "TITLE" : "TITLES"}
                     </span>
 
@@ -123,24 +124,31 @@ export default function ContinueWatchingPage() {
             )}
 
             {loading ? (
-                <div className="profile-panel-loading py-16">
-                    <span>LOADING WATCH PROGRESS…</span>
+                <div
+                    className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"
+                    role="status"
+                    aria-label="Loading watch progress"
+                >
+                    <span className="sr-only">Loading watch progress...</span>
+                    {Array.from({ length: 4 }, (_, i) => (
+                        <ProfileCardSkeleton key={i} aspect="video" />
+                    ))}
                 </div>
             ) : items.length === 0 ? (
-                <div className="border border-white/10 rounded-2xl bg-[#060913]/90 backdrop-blur-xl p-10 text-center my-6 shadow-2xl">
+                <div className="border border-[#2e2720] rounded-xl bg-[#171411] p-10 text-center my-6">
                     <PlayCircle
                         size={40}
-                        className="mx-auto text-cyan-400/40 mb-3"
+                        className="mx-auto text-[#6e665b] mb-3"
                     />
-                    <h2 className="font-mono text-sm font-bold mb-1 text-white">
+                    <h2 className="font-mono text-sm font-bold mb-1 text-[#f5f0e8]">
                         No anime to resume yet.
                     </h2>
-                    <p className="font-mono text-xs text-white/40 mb-5 max-w-sm mx-auto leading-relaxed">
+                    <p className="font-mono text-xs text-[#a89f91] mb-5 max-w-sm mx-auto leading-relaxed">
                         Whenever you start watching an anime on AnimeVerse, your progress is automatically saved here so you can easily resume anytime.
                     </p>
                     <Link
                         href="/anime"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-black font-mono text-xs font-bold hover:bg-neutral-200 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)] transition"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#c29b68] text-[#0f0d0b] font-mono text-xs font-semibold hover:bg-[#d4a373] transition"
                     >
                         BROWSE ANIME <ArrowRight size={13} />
                     </Link>
@@ -170,7 +178,7 @@ export default function ContinueWatchingPage() {
                         return (
                             <div
                                 key={item.animeId}
-                                className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#060913] transition hover:border-cyan-400/40 hover:shadow-[0_0_24px_rgba(6,182,212,0.15)]"
+                                className="group relative flex flex-col overflow-hidden rounded-xl border border-[#2e2720] bg-[#171411] transition hover:border-[#6e665b]"
                             >
                                 {/* Media Thumbnail */}
                                 <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
@@ -186,7 +194,7 @@ export default function ContinueWatchingPage() {
                                     )}
 
                                     {/* Gradient overlay */}
-                                    <div className="absolute inset-0 bg-gradient-to-t from-[#060913] via-black/40 to-transparent" />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-[#171411] via-black/40 to-transparent" />
 
                                     {/* Play icon overlay on hover */}
                                     <Link
@@ -204,7 +212,7 @@ export default function ContinueWatchingPage() {
                                         className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-200"
                                         aria-label={`Watch ${item.title}`}
                                     >
-                                        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cyan-400/20 text-cyan-400 border border-cyan-400/40 shadow-[0_0_16px_rgba(6,182,212,0.5)] backdrop-blur-md transition hover:scale-110">
+                                        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#c29b68] text-[#0f0d0b] border border-[#c29b68] shadow-lg transition hover:scale-110 hover:bg-[#d4a373]">
                                             {isFinished ? (
                                                 <RotateCcw size={20} />
                                             ) : (
@@ -219,11 +227,11 @@ export default function ContinueWatchingPage() {
 
                                     {/* Badges */}
                                     <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                                        <span className="rounded bg-[#060913]/80 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-400 backdrop-blur-md border border-cyan-400/30 shadow-[0_0_8px_rgba(6,182,212,0.2)]">
+                                        <span className="rounded bg-[#171411] px-2 py-0.5 font-mono text-[10px] font-bold text-[#c29b68] border border-[#2e2720]">
                                             EP {item.episode}
                                         </span>
                                         {isFinished && (
-                                            <span className="rounded bg-cyan-400 px-1.5 py-0.5 font-mono text-[9px] font-bold text-black uppercase shadow-[0_0_10px_rgba(6,182,212,0.6)]">
+                                            <span className="rounded bg-[#c29b68] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#0f0d0b] uppercase">
                                                 FINISHED
                                             </span>
                                         )}
@@ -233,7 +241,7 @@ export default function ContinueWatchingPage() {
                                     <button
                                         type="button"
                                         onClick={() => setPendingRemoval(item)}
-                                        className="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-[#060913]/80 text-white/70 backdrop-blur-md transition hover:border-red-400/40 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
+                                        className="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-[#2e2720] bg-[#171411] text-[#a89f91] transition hover:border-red-400/40 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
                                         aria-label={`Remove ${item.title} from progress`}
                                         title="Remove from Continue Watching"
                                     >
@@ -243,11 +251,7 @@ export default function ContinueWatchingPage() {
                                     {/* Progress Bar */}
                                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20">
                                         <div
-                                            className={`h-full ${
-                                                isFinished
-                                                    ? "bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
-                                                    : "bg-[#00f2fe] shadow-[0_0_8px_rgba(0,242,254,0.8)]"
-                                            }`}
+                                            className="h-full bg-[#c29b68]"
                                             style={{
                                                 width: `${
                                                     isFinished ? 100 : percent
@@ -264,13 +268,13 @@ export default function ContinueWatchingPage() {
                                             href={`/anime/${encodeURIComponent(
                                                 item.animeId
                                             )}`}
-                                            className="line-clamp-1 font-mono text-sm font-bold text-white hover:text-cyan-400 transition"
+                                            className="line-clamp-1 font-mono text-sm font-bold text-[#f5f0e8] hover:text-[#c29b68] transition"
                                             title={item.title}
                                         >
                                             {item.title}
                                         </Link>
 
-                                        <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-white/50">
+                                        <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-[#a89f91]">
                                             <span>
                                                 {isFinished
                                                     ? "Watched full episode"
@@ -284,12 +288,12 @@ export default function ContinueWatchingPage() {
                                     </div>
 
                                     {/* Action button */}
-                                    <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between">
+                                    <div className="mt-3 pt-2.5 border-t border-[#2e2720] flex items-center justify-between">
                                         <Link
                                             href={`/anime/${encodeURIComponent(
                                                 item.animeId
                                             )}/watch?episode=${item.episode}&type=sub`}
-                                            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-cyan-400 hover:text-cyan-300 transition"
+                                            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#c29b68] hover:text-[#d4a373] transition"
                                         >
                                             {isFinished ? (
                                                 <>

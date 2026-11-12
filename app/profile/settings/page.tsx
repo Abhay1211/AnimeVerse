@@ -90,15 +90,15 @@ export default function SettingsPage() {
             </div>
 
             {/* Audio Preferences */}
-            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
-                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
-                    <Headphones size={17} className="text-cyan-400" />
-                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+            <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-5">
+                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#2e2720]">
+                    <Headphones size={17} className="text-[#c29b68]" />
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#f5f0e8]">
                         Default Audio Track
                     </h2>
                 </div>
 
-                <p className="font-mono text-xs text-white/50 mb-4">
+                <p className="font-mono text-xs text-[#a89f91] mb-4">
                     Choose your default audio experience when opening episodes.
                 </p>
 
@@ -108,26 +108,26 @@ export default function SettingsPage() {
                         onClick={() => handleAudioChange("sub")}
                         className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                             audioPref === "sub"
-                                ? "border-cyan-400/60 bg-cyan-400/10 text-white shadow-[0_0_16px_rgba(6,182,212,0.25)]"
-                                : "border-white/10 bg-[#030712]/60 text-white/60 hover:border-cyan-400/30 hover:text-white"
+                                ? "border-[#c29b68] bg-[#1e1a16] text-[#f5f0e8]"
+                                : "border-[#2e2720] bg-[#0f0d0b] text-[#a89f91] hover:border-[#6e665b] hover:text-[#f5f0e8]"
                         }`}
                     >
                         <div
                             className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                                 audioPref === "sub"
-                                    ? "border-cyan-400 bg-cyan-400 text-black shadow-[0_0_8px_rgba(6,182,212,0.6)]"
-                                    : "border-white/40"
+                                    ? "border-[#c29b68] bg-[#c29b68]"
+                                    : "border-[#2e2720]"
                             }`}
                         >
                             {audioPref === "sub" && (
-                                <div className="h-1.5 w-1.5 rounded-full bg-black" />
+                                <div className="h-1.5 w-1.5 rounded-full bg-[#0f0d0b]" />
                             )}
                         </div>
                         <div>
                             <span className="block font-mono text-xs font-bold">
                                 English Subtitles (SUB)
                             </span>
-                            <span className="font-mono text-[11px] text-white/40 mt-0.5 block">
+                            <span className="font-mono text-[11px] text-[#6e665b] mt-0.5 block">
                                 Original Japanese voice acting with English subtitles.
                             </span>
                         </div>
@@ -138,26 +138,26 @@ export default function SettingsPage() {
                         onClick={() => handleAudioChange("dub")}
                         className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition ${
                             audioPref === "dub"
-                                ? "border-cyan-400/60 bg-cyan-400/10 text-white shadow-[0_0_16px_rgba(6,182,212,0.25)]"
-                                : "border-white/10 bg-[#030712]/60 text-white/60 hover:border-cyan-400/30 hover:text-white"
+                                ? "border-[#c29b68] bg-[#1e1a16] text-[#f5f0e8]"
+                                : "border-[#2e2720] bg-[#0f0d0b] text-[#a89f91] hover:border-[#6e665b] hover:text-[#f5f0e8]"
                         }`}
                     >
                         <div
                             className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                                 audioPref === "dub"
-                                    ? "border-cyan-400 bg-cyan-400 text-black shadow-[0_0_8px_rgba(6,182,212,0.6)]"
-                                    : "border-white/40"
+                                    ? "border-[#c29b68] bg-[#c29b68]"
+                                    : "border-[#2e2720]"
                             }`}
                         >
                             {audioPref === "dub" && (
-                                <div className="h-1.5 w-1.5 rounded-full bg-black" />
+                                <div className="h-1.5 w-1.5 rounded-full bg-[#0f0d0b]" />
                             )}
                         </div>
                         <div>
                             <span className="block font-mono text-xs font-bold">
                                 English Dubbed (DUB)
                             </span>
-                            <span className="font-mono text-[11px] text-white/40 mt-0.5 block">
+                            <span className="font-mono text-[11px] text-[#6e665b] mt-0.5 block">
                                 English voice acting when available for the series.
                             </span>
                         </div>
@@ -166,21 +166,21 @@ export default function SettingsPage() {
             </div>
 
             {/* AniList Automation */}
-            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
-                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
-                    <BookmarkCheck size={17} className="text-cyan-400" />
-                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+            <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-5">
+                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#2e2720]">
+                    <BookmarkCheck size={17} className="text-[#c29b68]" />
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#f5f0e8]">
                         AniList Automation
                     </h2>
                 </div>
 
                 <div className="space-y-4 max-w-xl">
-                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/10 bg-[#030712]/60">
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-[#2e2720] bg-[#1e1a16]">
                         <div>
-                            <strong className="block font-mono text-xs text-white">
+                            <strong className="block font-mono text-xs text-[#f5f0e8]">
                                 Resume Paused & Dropped Anime
                             </strong>
-                            <span className="font-mono text-[11px] text-white/40">
+                            <span className="font-mono text-[11px] text-[#a89f91]">
                                 Automatically transition Paused or Dropped titles back to Watching when you resume playback. When disabled, your paused and dropped statuses are strictly preserved.
                             </span>
                         </div>
@@ -190,11 +190,11 @@ export default function SettingsPage() {
                             aria-checked={resumePausedDropped}
                             onClick={handleResumePausedDroppedToggle}
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                resumePausedDropped ? "bg-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.5)]" : "bg-neutral-800"
+                                resumePausedDropped ? "bg-[#c29b68]" : "bg-[#2e2720]"
                             }`}
                         >
                             <span
-                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow ring-0 transition duration-200 ease-in-out ${
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[#0f0d0b] shadow ring-0 transition duration-200 ease-in-out ${
                                     resumePausedDropped ? "translate-x-5" : "translate-x-0"
                                 }`}
                             />
@@ -204,7 +204,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Session / Sign out */}
-            <div className="rounded-xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-5 shadow-lg">
+            <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-5">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/10">
                     <LogOut size={17} className="text-white/60" />
                     <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">

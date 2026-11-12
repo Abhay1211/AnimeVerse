@@ -781,7 +781,7 @@ export default function AnimeVerseVideoPlayer({
         : "Quality information unavailable";
 
     const popoverClass =
-        "absolute bottom-full right-0 mb-2 min-w-[9rem] overflow-hidden rounded-lg border border-white/10 bg-[#111]/95 p-1 text-xs shadow-2xl backdrop-blur-xl";
+        "absolute bottom-full right-0 mb-2 min-w-[9rem] overflow-hidden rounded-lg border border-[#2e2720] bg-[#171411] p-1 text-xs shadow-2xl";
     const popoverItem = (active: boolean) =>
         `flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left transition ${
             active
@@ -895,7 +895,7 @@ export default function AnimeVerseVideoPlayer({
                 <button
                     type="button"
                     onClick={togglePlay}
-                    className="absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white/90 shadow-2xl backdrop-blur-sm transition hover:scale-105 hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:h-24 md:w-24"
+                    className="absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#c29b68] bg-[#c29b68] text-[#0f0d0b] shadow-2xl transition hover:scale-105 hover:bg-[#d4a373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c29b68] md:h-24 md:w-24"
                     aria-label="Play video"
                 >
                     <Play className="ml-1 h-9 w-9 fill-current stroke-[1.25] md:h-11 md:w-11" />
@@ -906,7 +906,7 @@ export default function AnimeVerseVideoPlayer({
                 type="button"
                 disabled={locked}
                 onClick={() => setShowSettings((visible) => !visible)}
-                className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/75 backdrop-blur-md transition hover:bg-black/60 hover:text-white ${locked ? "opacity-0" : ""}`}
+                className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#2e2720] bg-[#171411]/90 text-white/80 transition hover:bg-[#1e1a16] hover:text-white ${locked ? "opacity-0" : ""}`}
                 aria-label="Open player settings"
             >
                 <Settings className="h-5 w-5" />
@@ -916,7 +916,7 @@ export default function AnimeVerseVideoPlayer({
                 <button
                     type="button"
                     onClick={() => setLocked(false)}
-                    className="absolute right-3 top-3 z-30 rounded-md border border-white/15 bg-black/60 px-3 py-2 text-xs text-white/80 backdrop-blur-md"
+                    className="absolute right-3 top-3 z-30 rounded-md border border-[#2e2720] bg-[#171411]/95 px-3 py-2 text-xs text-white/90"
                 >
                     Unlock
                 </button>

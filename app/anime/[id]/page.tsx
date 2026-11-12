@@ -1,23 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import {
     ChevronDown,
-    ChevronLeft,
-    ChevronRight,
     ChevronUp,
+    Play,
+    RotateCcw,
     Share2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import AnimeCard from "../../components/AnimeCard";
 import AnimeNavbar from "../../components/AnimeNavbar";
 import ProviderModal, { PROVIDERS } from "../../components/ProviderModal";
 import AnimeDetailCastAndStaff from "../../components/anime-detail/AnimeDetailCastAndStaff";
 import AnimeDetailEpisodesTab from "../../components/anime-detail/AnimeDetailEpisodesTab";
 import AnimeDetailHero from "../../components/anime-detail/AnimeDetailHero";
-import AnimeDetailRelatedMedia from "../../components/anime-detail/AnimeDetailRelatedMedia";
+import AnimeDetailArchiveSection from "../../components/anime-detail/AnimeDetailArchiveSection";
+import AnimeDetailRelatedSection from "../../components/anime-detail/AnimeDetailRelatedSection";
 import AnimeDetailStats from "../../components/anime-detail/AnimeDetailStats";
+import AnimeArchiveLoader from "../../components/anime-detail/AnimeArchiveLoader";
 
 import {
     buildWatchStructure,
@@ -25,46 +27,149 @@ import {
 } from "../../data/anime";
 import { useAnimeInteractions } from "../../hooks/useAnimeInteractions";
 import { useAuthUser } from "../../lib/useAuthUser";
-
-const EPISODE_PAGE_SIZE = 9;
-
-
-
-
-
+import { getCachedAnime, setCachedAnime } from "../../lib/animeCache";
 
 export default function AnimeDetailPage() {
     const params = useParams();
-    const router = useRouter();
+    const id = (params?.id as string) || "";
 
-    const id = params.id as string;
-
-    const [anime, setAnime] = useState<Anime | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [prevId, setPrevId] = useState(id);
+    const [anime, setAnime] = useState<Anime | null>(() => (id ? getCachedAnime(id) : null));
+    const [loading, setLoading] = useState<boolean>(() => (id ? !getCachedAnime(id) : true));
     const [error, setError] = useState(false);
+
+    // Synchronize route ID changes during render
+    if (id !== prevId) {
+        setPrevId(id);
+        const cached = id ? getCachedAnime(id) : null;
+        setAnime(cached);
+        setLoading(!cached);
+        setError(false);
+    }
+
+    useEffect(() => {
+        if (!id) return;
+
+        // If valid cached entry exists, it is already rendered in state
+        const cached = getCachedAnime(id);
+        if (cached) {
+            return;
+        }
+
+        const controller = new AbortController();
+        let isCurrent = true;
+
+        const loadAnime = async () => {
+            try {
+                const response = await fetch(`/api/anime/${id}`, {
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch anime: ${response.status}`);
+                }
+
+                const data: Anime = await response.json();
+
+                // Validate that returned data matches requested ID
+                if (!data || typeof data !== "object" || String(data.id) !== String(id)) {
+                    throw new Error("Invalid anime data returned");
+                }
+
+                // Cache successfully validated response
+                setCachedAnime(id, data);
+
+                // Update UI only if this request is still for the current route ID
+                if (isCurrent) {
+                    setAnime(data);
+                    setError(false);
+                }
+            } catch (err: unknown) {
+                if (err instanceof Error && err.name === "AbortError") {
+                    return;
+                }
+                if (isCurrent) {
+                    console.error("Failed to load anime:", err);
+                    setError(true);
+                }
+            } finally {
+                if (isCurrent) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        loadAnime();
+
+        return () => {
+            isCurrent = false;
+            controller.abort();
+        };
+    }, [id]);
+
+    if (loading) {
+        return (
+            <>
+                <AnimeNavbar />
+                <main className="anime-detail-page">
+                    <AnimeArchiveLoader animeId={id} />
+                </main>
+            </>
+        );
+    }
+
+    if (error || !anime) {
+        return (
+            <>
+                <AnimeNavbar />
+                <main className="anime-detail-page">
+                    <div className="anime-detail-error">
+                        <h1>Anime not found</h1>
+                        <Link href="/anime">Back to Anime</Link>
+                    </div>
+                </main>
+            </>
+        );
+    }
+
+    return <AnimeDetailContent key={anime.id} anime={anime} />;
+}
+
+type DetailTab = "overview" | "episodes" | "characters" | "archive" | "related";
+const VALID_TABS: DetailTab[] = [
+    "overview",
+    "episodes",
+    "characters",
+    "archive",
+    "related",
+];
+
+function AnimeDetailContent({ anime }: { anime: Anime }) {
+    const router = useRouter();
+    const id = anime.id;
+
     const [timeLeft, setTimeLeft] = useState<number | null>(null);
-
     const [showProviderModal, setShowProviderModal] = useState(false);
-    // Defaults to whichever provider ProviderModal lists first (its "Primary"
-    // badge follows the same index), so the two never fall out of sync.
-    const [selectedProvider, setSelectedProvider] =
-        useState<string>(PROVIDERS[0].id);
-
+    const [selectedProvider, setSelectedProvider] = useState<string>(PROVIDERS[0].id);
     const [toast, setToast] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<
-        "overview" | "episodes" | "characters" | "more"
-    >("overview");
+    const [activeTab, setActiveTab] = useState<DetailTab>(() => {
+        if (typeof window !== "undefined") {
+            const hash = window.location.hash.replace("#", "") as DetailTab;
+            if (VALID_TABS.includes(hash)) {
+                return hash;
+            }
+        }
+        return "overview";
+    });
+    const tabRefs = useRef<Map<DetailTab, HTMLButtonElement | null>>(new Map());
     const [synopsisExpanded, setSynopsisExpanded] = useState(false);
-    const [visibleEpisodeCount, setVisibleEpisodeCount] =
-        useState(EPISODE_PAGE_SIZE);
     const [selectedEpisode, setSelectedEpisode] = useState(1);
     const [tmdbEpisodes, setTmdbEpisodes] = useState<{
         animeId: string;
-        /** TMDB metadata keyed by ABSOLUTE (franchise-wide) episode number. */
         map: Map<number, { title: string | null; thumbnail: string | null }>;
-        /** Highest absolute episode number TMDB returned for the franchise. */
         total: number;
     } | null>(null);
+
     const { user, loading: authLoading } = useAuthUser();
 
     const showToast = useCallback((message: string) => {
@@ -72,26 +177,22 @@ export default function AnimeDetailPage() {
         window.setTimeout(() => setToast(null), 2200);
     }, []);
 
-    // Franchise season count. The detail API walks the full AniList
-    // prequel/sequel chain and returns `totalSeasons`; fall back to the
-    // 1-hop client calculation only if that field is missing.
-    const totalSeasons = useMemo(() => {
-        if (!anime) return null;
-        return (
-            anime.totalSeasons ??
-            Math.max(1, buildWatchStructure(anime).seasons.length)
-        );
-    }, [anime]);
-
     const watchStructure = useMemo(
         () => (anime ? buildWatchStructure(anime) : null),
         [anime]
     );
 
-    // Per-episode stills / titles come from the same TMDB endpoint the watch
-    // page uses. Fetch for any episodic entry that has a title (movies have
-    // no episode list); the season → absolute-number mapping is handled in
-    // `detailEpisodes` below.
+    const totalSeasons = useMemo(() => {
+        if (!anime) return null;
+        return (
+            anime.totalSeasons ??
+            watchStructure?.totalSeasons ??
+            1
+        );
+    }, [anime, watchStructure]);
+
+    const isMovie = anime.type?.toUpperCase() === "MOVIE" || (watchStructure?.currentIsMovie ?? false);
+
     const canFetchEpisodes =
         !!anime?.title &&
         watchStructure != null &&
@@ -140,7 +241,7 @@ export default function AnimeDetailPage() {
                 }
             )
             .catch(() => {
-                /* non-critical — falls back to AniList data / artwork */
+                /* non-critical */
             });
 
         return () => {
@@ -153,10 +254,7 @@ export default function AnimeDetailPage() {
             return [];
         }
 
-        // This entry's own episode list: 1..N local numbers, sized the same
-        // way the watch page sizes it. Watch links use these local numbers.
         const localCount = watchStructure.episodeCount;
-
         const metadata = new Map(
             anime.streamingEpisodes.map((episode) => [
                 episode.number,
@@ -166,11 +264,6 @@ export default function AnimeDetailPage() {
         const tmdb =
             tmdbEpisodes?.animeId === anime.id ? tmdbEpisodes : null;
 
-        // AniList `streamingEpisodes` and TMDB both number episodes ABSOLUTELY
-        // across the whole franchise, while this page shows one season's local
-        // 1..N. Work out how many franchise episodes precede this season so the
-        // two line up — but only when we can pin it with confidence, so a card
-        // never shows another season's title.
         const seasons = watchStructure.seasons;
         let absoluteOffset: number | null = tmdb ? 0 : null;
 
@@ -191,23 +284,22 @@ export default function AnimeDetailPage() {
                 currentIndex === 0 &&
                 watchStructure.currentSeasonNumber <= 1
             ) {
-                absoluteOffset = 0; // genuine first season
+                absoluteOffset = 0;
             } else if (before + localCount + after === tmdb.total) {
-                absoluteOffset = before; // chain covers every season → exact
+                absoluteOffset = before;
             } else if (
                 after === 0 &&
                 tmdb.total - localCount >= before
             ) {
-                absoluteOffset = tmdb.total - localCount; // newest season = tail
+                absoluteOffset = tmdb.total - localCount;
             } else {
-                absoluteOffset = null; // can't place it — skip TMDB
+                absoluteOffset = null;
             }
         } else if (
             tmdb &&
             seasons.length <= 1 &&
             watchStructure.currentSeasonNumber > 1
         ) {
-            // Titled as a later season but AniList gave us no prequel chain.
             absoluteOffset = null;
         }
 
@@ -225,11 +317,7 @@ export default function AnimeDetailPage() {
 
             return {
                 number,
-                // Real title only: AniList streaming listing, then TMDB, else
-                // null → the card shows "Episode N".
                 title: entry?.title ?? stillTitle ?? null,
-                // Episode-specific still first, then the AniList thumbnail,
-                // then the anime artwork so the card never breaks.
                 thumbnail:
                     still?.thumbnail ||
                     entry?.thumbnail ||
@@ -239,12 +327,7 @@ export default function AnimeDetailPage() {
         });
     }, [anime, watchStructure, tmdbEpisodes]);
 
-    const episodeTotal = detailEpisodes.length;
-    const visibleEpisodes = detailEpisodes.slice(0, visibleEpisodeCount);
-    const canLoadMoreEpisodes = visibleEpisodeCount < episodeTotal;
-    const canShowLessEpisodes =
-        visibleEpisodeCount > EPISODE_PAGE_SIZE &&
-        visibleEpisodes.length > EPISODE_PAGE_SIZE;
+    const hasEpisodes = !isMovie && detailEpisodes.length > 0;
 
     const {
         saved,
@@ -259,6 +342,7 @@ export default function AnimeDetailPage() {
         favoritePending,
         toggleFavorite,
         continueEpisode,
+        watchProgress,
     } = useAnimeInteractions({
         anime,
         user,
@@ -280,7 +364,7 @@ export default function AnimeDetailPage() {
                 });
                 return;
             } catch {
-                // user cancelled the share sheet — fall through to copy
+                // fall through
             }
         }
 
@@ -292,35 +376,6 @@ export default function AnimeDetailPage() {
         }
     };
 
-    useEffect(() => {
-        if (!id) return;
-
-        const loadAnime = async () => {
-            try {
-                const response = await fetch(`/api/anime/${id}`);
-
-                if (!response.ok) {
-                    throw new Error("Failed to fetch anime");
-                }
-
-                const data: Anime = await response.json();
-                setAnime(data);
-            } catch (error) {
-                console.error("Failed to load anime:", error);
-                setError(true);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        loadAnime();
-    }, [id]);
-
-
-    // Clear the countdown when the current title has no upcoming episode — the
-    // same reset the airing effect used to do inline, moved to an
-    // adjust-state-during-render check so it isn't a synchronous setState in an
-    // effect.
     const hasAiring = Boolean(anime?.nextAiringEpisode);
     const [trackedHasAiring, setTrackedHasAiring] = useState(false);
     if (hasAiring !== trackedHasAiring) {
@@ -340,9 +395,7 @@ export default function AnimeDetailPage() {
         };
 
         updateCountdown();
-
         const interval = setInterval(updateCountdown, 1000);
-
         return () => clearInterval(interval);
     }, [anime]);
 
@@ -356,59 +409,207 @@ export default function AnimeDetailPage() {
         );
     };
 
-    // Same left/right scroll pattern as the Home page's <AnimeRow> catalog
-    // rows — kept local since "More Like This" cards come from
-    // `AnimeRecommendation` (id/title/poster/type only), not the full
-    // `Anime` shape <AnimeRow> requires.
-    const moreLikeThisScrollerRef = useRef<HTMLDivElement>(null);
-    const scrollMoreLikeThis = (direction: "left" | "right") => {
-        moreLikeThisScrollerRef.current?.scrollBy({
-            left: direction === "left" ? -400 : 400,
-            behavior: "smooth",
-        });
-    };
-
-    if (loading) {
-        return (
-            <>
-                {!showProviderModal && <AnimeNavbar />}
-
-                <main className="anime-detail-page">
-                    <div className="anime-detail-loading">
-                        Loading anime...
-                    </div>
-                </main>
-            </>
-        );
-    }
-
-    if (error || !anime) {
-        return (
-            <>
-                {!showProviderModal && <AnimeNavbar />}
-
-                <main className="anime-detail-page">
-                    <div className="anime-detail-error">
-                        <h1>Anime not found</h1>
-
-                        <Link href="/anime">
-                            Back to Anime
-                        </Link>
-                    </div>
-                </main>
-            </>
-        );
-    }
-
-    // `mainStudios` (AniList's edge-level `isMain` flag) is only populated
-    // by this route's own query — prefer it for the animation studio credit
-    // since it excludes producers/publishers, but fall back to the older
-    // `studios` list so nothing regresses if it's ever empty.
     const displayStudios = anime.mainStudios.length
         ? anime.mainStudios
         : anime.studios;
 
     const isSynopsisLong = (anime.description?.length ?? 0) > 350;
+
+    // Calculate dynamic clearance for sticky navigation based on viewport and wrap state
+    const getStickyNavClearance = useCallback(() => {
+        if (typeof window === "undefined") return 130;
+        const stickyNav = document.querySelector(".anime-detail-sticky-nav");
+        const navbar = document.querySelector(".anime-navbar");
+        const stickyRect = stickyNav?.getBoundingClientRect();
+        const navbarRect = navbar?.getBoundingClientRect();
+        const navbarHeight = navbarRect?.height ?? 44;
+        const stickyHeight = stickyRect?.height ?? 67;
+        const total = Math.round(navbarHeight + stickyHeight + 14);
+        return Math.max(120, total);
+    }, []);
+
+    // Update shared CSS custom property whenever sticky nav dimensions change
+    useEffect(() => {
+        const updateOffset = () => {
+            const clearance = getStickyNavClearance();
+            document.documentElement.style.setProperty(
+                "--anime-detail-nav-offset",
+                `${clearance}px`
+            );
+        };
+
+        updateOffset();
+
+        const stickyEl = document.querySelector(".anime-detail-sticky-nav");
+        if (!stickyEl) return;
+
+        const ro = new ResizeObserver(() => {
+            updateOffset();
+        });
+        ro.observe(stickyEl);
+        window.addEventListener("resize", updateOffset);
+
+        return () => {
+            ro.disconnect();
+            window.removeEventListener("resize", updateOffset);
+        };
+    }, [getStickyNavClearance]);
+
+    // Switch active tab and sync URL hash without reload or scroll jump
+    const selectTab = useCallback((tab: DetailTab) => {
+        setActiveTab(tab);
+        if (typeof window !== "undefined") {
+            const nextHash = `#${tab}`;
+            if (window.location.hash !== nextHash) {
+                window.history.replaceState(null, "", nextHash);
+            }
+            // Gentle alignment if user was scrolled deep below sticky nav
+            const stickyNav = document.querySelector(".anime-detail-sticky-nav");
+            if (stickyNav) {
+                const rect = stickyNav.getBoundingClientRect();
+                if (rect.top < 60) {
+                    const navbar = document.querySelector(".anime-navbar");
+                    const navbarHeight = navbar?.getBoundingClientRect().height ?? 44;
+                    const targetY = window.pageYOffset + rect.top - navbarHeight - 8;
+                    window.scrollTo({
+                        top: Math.max(0, targetY),
+                        behavior: "auto",
+                    });
+                }
+            }
+        }
+    }, []);
+
+    // Direct hash links support (e.g. /anime/16498#episodes) on mount & hashchange
+    useEffect(() => {
+        const handleHashChange = () => {
+            const hash = window.location.hash.replace("#", "") as DetailTab;
+            if (VALID_TABS.includes(hash)) {
+                if (hash === "episodes" && !hasEpisodes) {
+                    setActiveTab("overview");
+                } else {
+                    setActiveTab(hash);
+                }
+            }
+        };
+
+        handleHashChange();
+        window.addEventListener("hashchange", handleHashChange);
+        return () => {
+            window.removeEventListener("hashchange", handleHashChange);
+        };
+    }, [hasEpisodes]);
+
+    // Keyboard navigation on tablist (ArrowLeft, ArrowRight, Home, End)
+    const handleTabKeyDown = (
+        e: React.KeyboardEvent<HTMLButtonElement>,
+        currentTab: DetailTab
+    ) => {
+        const availableTabs = [
+            "overview",
+            hasEpisodes ? "episodes" : null,
+            anime.characters.length > 0 || anime.staff.length > 0
+                ? "characters"
+                : null,
+            "archive",
+            "related",
+        ].filter(Boolean) as DetailTab[];
+
+        const currentIndex = availableTabs.indexOf(currentTab);
+        if (currentIndex === -1) return;
+
+        let targetTab: DetailTab | null = null;
+        if (e.key === "ArrowRight") {
+            e.preventDefault();
+            targetTab = availableTabs[(currentIndex + 1) % availableTabs.length];
+        } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            targetTab =
+                availableTabs[
+                    (currentIndex - 1 + availableTabs.length) %
+                        availableTabs.length
+                ];
+        } else if (e.key === "Home") {
+            e.preventDefault();
+            targetTab = availableTabs[0];
+        } else if (e.key === "End") {
+            e.preventDefault();
+            targetTab = availableTabs[availableTabs.length - 1];
+        }
+
+        if (targetTab) {
+            selectTab(targetTab);
+            tabRefs.current.get(targetTab)?.focus();
+        }
+    };
+
+    // Calculate real Next Seasons & Installments for Overview
+    const nextSeasons = useMemo(() => {
+        if (!anime) return [];
+        const results: {
+            id: string;
+            title: string;
+            poster: string;
+            format: string;
+            year: number | null;
+            episodes: number | null;
+            label: string;
+        }[] = [];
+        const seenIds = new Set<string>([anime.id]);
+
+        if (watchStructure?.seasons?.length) {
+            const currentIndex = watchStructure.seasons.findIndex((s) => s.isCurrent);
+            if (currentIndex !== -1) {
+                const futureSeasons = watchStructure.seasons.slice(currentIndex + 1);
+                for (const s of futureSeasons) {
+                    seenIds.add(s.id);
+                    const rel = anime.relatedMedia.find((r) => r.id === s.id);
+                    results.push({
+                        id: s.id,
+                        title: s.title,
+                        poster: rel?.poster || anime.poster,
+                        format: s.format || "TV",
+                        year: rel?.seasonYear ?? null,
+                        episodes: s.episodeCount ?? rel?.episodes ?? null,
+                        label: s.label || "Next Season",
+                    });
+                }
+            }
+        }
+
+        for (const rel of anime.relatedMedia) {
+            if (seenIds.has(rel.id)) continue;
+            if (rel.relationType === "SEQUEL") {
+                seenIds.add(rel.id);
+                results.push({
+                    id: rel.id,
+                    title: rel.title,
+                    poster: rel.poster || anime.poster,
+                    format: (rel.type || "TV").toUpperCase(),
+                    year: rel.seasonYear ?? null,
+                    episodes: rel.episodes ?? null,
+                    label: "Direct Sequel",
+                });
+            }
+        }
+
+        return results;
+    }, [anime, watchStructure]);
+
+    // Format continue watching progress
+    const progressPercent = useMemo(() => {
+        if (!watchProgress || !watchProgress.duration || !watchProgress.currentTime) {
+            return null;
+        }
+        return Math.min(100, Math.round((watchProgress.currentTime / watchProgress.duration) * 100));
+    }, [watchProgress]);
+
+    const formatSeconds = (sec: number | null) => {
+        if (!sec) return "";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${String(s).padStart(2, "0")}`;
+    };
 
     return (
         <>
@@ -439,67 +640,146 @@ export default function AnimeDetailPage() {
 
                 {/* DETAILS CONTAINER */}
                 <div className="anime-detail-page-container">
-                    <section className="anime-detail-section">
-                        {/* NAVIGATION TOOLBAR (SEGMENTED TABS + SHARE) */}
+                    {/* CONTINUE WATCHING STRIP (Rendered when meaningful watch progress exists) */}
+                    {continueEpisode && (
+                        <div className="anime-continue-strip">
+                            <div className="anime-continue-left">
+                                <div className="anime-continue-badge">
+                                    <RotateCcw size={13} className="text-[#c29b68]" />
+                                    <span>CONTINUE WATCHING</span>
+                                </div>
+                                <div className="anime-continue-text">
+                                    <strong>
+                                        {isMovie ? "Resume Feature Film" : `Episode ${continueEpisode}`}
+                                    </strong>
+                                    {watchProgress?.currentTime && watchProgress?.duration && (
+                                        <span className="anime-continue-time">
+                                            {formatSeconds(watchProgress.currentTime)} / {formatSeconds(watchProgress.duration)}
+                                            {progressPercent !== null && ` (${progressPercent}%)`}
+                                        </span>
+                                    )}
+                                </div>
+                                {progressPercent !== null && (
+                                    <div className="anime-continue-bar-wrap">
+                                        <div
+                                            className="anime-continue-bar-fill"
+                                            style={{ width: `${progressPercent}%` }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                className="anime-continue-btn"
+                                onClick={() => {
+                                    setSelectedEpisode(continueEpisode);
+                                    setShowProviderModal(true);
+                                }}
+                            >
+                                <Play size={14} fill="currentColor" />
+                                <span>Resume</span>
+                            </button>
+                        </div>
+                    )}
+
+                    {/* STICKY IN-PAGE SECTION NAVIGATION */}
+                    <nav className="anime-detail-sticky-nav" aria-label="Section navigation">
                         <div className="anime-detail-nav-bar">
-                            <div className="anime-detail-tabs" role="tablist">
+                            <div className="anime-detail-tabs" role="tablist" aria-label="Anime Dossier Sections">
                                 <button
                                     type="button"
                                     role="tab"
+                                    id="tab-overview"
                                     aria-selected={activeTab === "overview"}
-                                    className={
-                                        activeTab === "overview"
-                                            ? "active"
-                                            : ""
-                                    }
-                                    onClick={() => setActiveTab("overview")}
+                                    aria-controls="panel-overview"
+                                    tabIndex={activeTab === "overview" ? 0 : -1}
+                                    className={activeTab === "overview" ? "active" : ""}
+                                    ref={(el) => {
+                                        tabRefs.current.set("overview", el);
+                                    }}
+                                    onClick={() => selectTab("overview")}
+                                    onKeyDown={(e) => handleTabKeyDown(e, "overview")}
                                 >
                                     Overview
                                 </button>
 
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={activeTab === "episodes"}
-                                    className={
-                                        activeTab === "episodes"
-                                            ? "active"
-                                            : ""
-                                    }
-                                    onClick={() => setActiveTab("episodes")}
-                                >
-                                    Episodes
-                                    {episodeTotal > 0 && (
+                                {hasEpisodes && (
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        id="tab-episodes"
+                                        aria-selected={activeTab === "episodes"}
+                                        aria-controls="panel-episodes"
+                                        tabIndex={activeTab === "episodes" ? 0 : -1}
+                                        className={activeTab === "episodes" ? "active" : ""}
+                                        ref={(el) => {
+                                            tabRefs.current.set("episodes", el);
+                                        }}
+                                        onClick={() => selectTab("episodes")}
+                                        onKeyDown={(e) => handleTabKeyDown(e, "episodes")}
+                                    >
+                                        Episodes
                                         <span className="anime-detail-tab-badge">
-                                            {episodeTotal}
+                                            {detailEpisodes.length}
                                         </span>
-                                    )}
+                                    </button>
+                                )}
+
+                                {(anime.characters.length > 0 || anime.staff.length > 0) && (
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        id="tab-characters"
+                                        aria-selected={activeTab === "characters"}
+                                        aria-controls="panel-characters"
+                                        tabIndex={activeTab === "characters" ? 0 : -1}
+                                        className={activeTab === "characters" ? "active" : ""}
+                                        ref={(el) => {
+                                            tabRefs.current.set("characters", el);
+                                        }}
+                                        onClick={() => selectTab("characters")}
+                                        onKeyDown={(e) => handleTabKeyDown(e, "characters")}
+                                    >
+                                        Characters &amp; Staff
+                                        <span className="anime-detail-tab-badge">
+                                            {anime.characters.length + anime.staff.length}
+                                        </span>
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="tab-archive"
+                                    aria-selected={activeTab === "archive"}
+                                    aria-controls="panel-archive"
+                                    tabIndex={activeTab === "archive" ? 0 : -1}
+                                    className={activeTab === "archive" ? "active" : ""}
+                                    ref={(el) => {
+                                        tabRefs.current.set("archive", el);
+                                    }}
+                                    onClick={() => selectTab("archive")}
+                                    onKeyDown={(e) => handleTabKeyDown(e, "archive")}
+                                >
+                                    Archive
                                 </button>
 
                                 <button
                                     type="button"
                                     role="tab"
-                                    aria-selected={activeTab === "characters"}
-                                    className={
-                                        activeTab === "characters"
-                                            ? "active"
-                                            : ""
-                                    }
-                                    onClick={() => setActiveTab("characters")}
+                                    id="tab-related"
+                                    aria-selected={activeTab === "related"}
+                                    aria-controls="panel-related"
+                                    tabIndex={activeTab === "related" ? 0 : -1}
+                                    className={activeTab === "related" ? "active" : ""}
+                                    ref={(el) => {
+                                        tabRefs.current.set("related", el);
+                                    }}
+                                    onClick={() => selectTab("related")}
+                                    onKeyDown={(e) => handleTabKeyDown(e, "related")}
                                 >
-                                    Characters &amp; Staff
-                                </button>
-
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={activeTab === "more"}
-                                    className={
-                                        activeTab === "more" ? "active" : ""
-                                    }
-                                    onClick={() => setActiveTab("more")}
-                                >
-                                    More Like This
+                                    Related Anime
                                 </button>
                             </div>
 
@@ -513,236 +793,228 @@ export default function AnimeDetailPage() {
                                 <span>Share</span>
                             </button>
                         </div>
+                    </nav>
 
-                        {/* EPISODES TAB */}
-                        {activeTab === "episodes" && (
-                            <AnimeDetailEpisodesTab
-                                episodes={visibleEpisodes}
-                                totalEpisodes={detailEpisodes.length}
-                                canLoadMore={canLoadMoreEpisodes}
-                                canShowLess={canShowLessEpisodes}
-                                onSelectEpisode={(episodeNumber) => {
-                                    setSelectedEpisode(episodeNumber);
-                                    setShowProviderModal(true);
-                                }}
-                                onLoadMore={() =>
-                                    setVisibleEpisodeCount((current) =>
-                                        Math.min(
-                                            current + EPISODE_PAGE_SIZE,
-                                            episodeTotal
-                                        )
-                                    )
-                                }
-                                onShowLess={() =>
-                                    setVisibleEpisodeCount((current) =>
-                                        Math.max(
-                                            current - EPISODE_PAGE_SIZE,
-                                            EPISODE_PAGE_SIZE
-                                        )
-                                    )
-                                }
-                            />
-                        )}
+                    {/* TAB PANEL 1: OVERVIEW */}
+                    <div
+                        role="tabpanel"
+                        id="panel-overview"
+                        aria-labelledby="tab-overview"
+                        tabIndex={0}
+                        hidden={activeTab !== "overview"}
+                        className="anime-detail-tabpanel"
+                    >
+                        <div className="anime-detail-overview-grid">
+                            {/* MAIN / LEFT COLUMN */}
+                            <div className="anime-detail-overview-main">
+                                {/* SYNOPSIS CARD */}
+                                <div className="anime-detail-synopsis-card">
+                                    <div className="anime-detail-section-heading">
+                                        <span>STORYLINE</span>
+                                        <h3>Synopsis</h3>
+                                    </div>
 
-                        {/* CHARACTERS & STAFF TAB */}
-                        {activeTab === "characters" && (
-                            <div className="anime-detail-characters-tab-content">
+                                    <div
+                                        className={`anime-detail-synopsis-body${
+                                            !synopsisExpanded && isSynopsisLong
+                                                ? " is-collapsed"
+                                                : ""
+                                        }`}
+                                    >
+                                        <p
+                                            dangerouslySetInnerHTML={{
+                                                __html: anime.description,
+                                            }}
+                                        />
+                                    </div>
+
+                                    {isSynopsisLong && (
+                                        <button
+                                            type="button"
+                                            className="anime-detail-synopsis-toggle"
+                                            onClick={() =>
+                                                setSynopsisExpanded(!synopsisExpanded)
+                                            }
+                                        >
+                                            {synopsisExpanded ? (
+                                                <>
+                                                    <span>Show Less</span>
+                                                    <ChevronUp size={14} aria-hidden="true" />
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <span>Read Full Synopsis</span>
+                                                    <ChevronDown size={14} aria-hidden="true" />
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* NEXT SEASONS / INSTALLMENTS (Strictly inside Overview Tab) */}
+                                <div className="anime-detail-next-seasons-card">
+                                    <div className="anime-detail-section-heading">
+                                        <span>CANONICAL CONTINUATION</span>
+                                        <h3>Next Seasons &amp; Installments</h3>
+                                    </div>
+
+                                    {nextSeasons.length > 0 ? (
+                                        <div className="anime-detail-next-seasons-grid">
+                                            {nextSeasons.map((item) => (
+                                                <Link
+                                                    key={item.id}
+                                                    href={`/anime/${item.id}`}
+                                                    className="anime-detail-next-season-item"
+                                                >
+                                                    <div className="anime-detail-next-season-poster">
+                                                        {item.poster ? (
+                                                            <Image
+                                                                src={item.poster}
+                                                                alt={item.title}
+                                                                fill
+                                                                sizes="54px"
+                                                                className="object-cover"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-full h-full bg-[#1e1a16] flex items-center justify-center text-[#6e665b] text-xs font-mono">
+                                                                N/A
+                                                            </div>
+                                                        )}
+                                                        {item.format && (
+                                                            <span className="anime-detail-next-season-badge">
+                                                                {item.format}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="anime-detail-next-season-info">
+                                                        <span className="anime-detail-next-season-tag">
+                                                            {item.label}
+                                                        </span>
+                                                        <h4
+                                                            className="anime-detail-next-season-title"
+                                                            title={item.title}
+                                                        >
+                                                            {item.title}
+                                                        </h4>
+                                                        <div className="anime-detail-next-season-meta">
+                                                            {item.year && <span>{item.year}</span>}
+                                                            {item.year && item.episodes && <span>•</span>}
+                                                            {item.episodes && <span>{item.episodes} eps</span>}
+                                                        </div>
+                                                    </div>
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="anime-detail-next-seasons-empty">
+                                            <p className="text-xs text-[#a89f91] font-mono m-0">
+                                                This chronicle has concluded or no upcoming sequels are officially announced in the archive.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* SIDEBAR / RIGHT COLUMN: CURATOR'S DOSSIER */}
+                            <aside className="anime-detail-overview-sidebar">
+                                <AnimeDetailStats
+                                    anime={anime}
+                                    totalSeasons={totalSeasons}
+                                    displayStudios={displayStudios}
+                                    timeLeft={timeLeft}
+                                />
+                            </aside>
+                        </div>
+                    </div>
+
+                    {/* TAB PANEL 2: EPISODE EXPLORER (Omitted for feature movies) */}
+                    {hasEpisodes && (
+                        <div
+                            role="tabpanel"
+                            id="panel-episodes"
+                            aria-labelledby="tab-episodes"
+                            tabIndex={0}
+                            hidden={activeTab !== "episodes"}
+                            className="anime-detail-tabpanel"
+                        >
+                            <div className="anime-detail-dossier-section">
+                                <div className="anime-detail-section-heading">
+                                    <span>CHRONICLE</span>
+                                    <h3>Episode Archive</h3>
+                                </div>
+
+                                <AnimeDetailEpisodesTab
+                                    episodes={detailEpisodes}
+                                    totalEpisodes={detailEpisodes.length}
+                                    currentEpisode={continueEpisode}
+                                    seasons={watchStructure?.seasons}
+                                    onSelectEpisode={(episodeNumber) => {
+                                        setSelectedEpisode(episodeNumber);
+                                        setShowProviderModal(true);
+                                    }}
+                                    onSelectSeason={(seasonId) => {
+                                        router.push(`/anime/${seasonId}#episodes`);
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB PANEL 3: FULL CHARACTERS & CREW */}
+                    {(anime.characters.length > 0 || anime.staff.length > 0) && (
+                        <div
+                            role="tabpanel"
+                            id="panel-characters"
+                            aria-labelledby="tab-characters"
+                            tabIndex={0}
+                            hidden={activeTab !== "characters"}
+                            className="anime-detail-tabpanel"
+                        >
+                            <div className="anime-detail-dossier-section">
+                                <div className="anime-detail-section-heading">
+                                    <span>PERSONNEL &amp; VOICES</span>
+                                    <h3>Characters &amp; Production Crew</h3>
+                                </div>
+
                                 <AnimeDetailCastAndStaff
                                     characters={anime.characters}
                                     staff={anime.staff}
                                 />
                             </div>
-                        )}
+                        </div>
+                    )}
 
-                        {/* MORE LIKE THIS TAB */}
-                        {activeTab === "more" && (
-                            <div className="anime-detail-body mt-6 pb-28">
-                                {anime.recommendations.length > 0 ||
-                                anime.relatedMedia.length > 0 ? (
-                                    <>
-                                        {anime.recommendations.length > 0 && (
-                                            <section className="catalog-row anime-detail-more-like-this">
-                                                <div className="row-heading">
-                                                    <h2 className="row-title">
-                                                        More Like This
-                                                    </h2>
+                    {/* TAB PANEL 4: CANONICAL ARCHIVE CHRONOLOGY */}
+                    <div
+                        role="tabpanel"
+                        id="panel-archive"
+                        aria-labelledby="tab-archive"
+                        tabIndex={0}
+                        hidden={activeTab !== "archive"}
+                        className="anime-detail-tabpanel"
+                    >
+                        <AnimeDetailArchiveSection
+                            anime={anime}
+                            seasons={watchStructure?.seasons || []}
+                            relatedMedia={anime.relatedMedia}
+                        />
+                    </div>
 
-                                                    <Link
-                                                        href={`/browse?genres=${encodeURIComponent(
-                                                            anime.genres.join(",")
-                                                        )}`}
-                                                        className="row-show-all"
-                                                        aria-label="Show all anime like this"
-                                                    >
-                                                        SHOW ALL
-                                                        <ChevronRight size={12} aria-hidden="true" />
-                                                    </Link>
-                                                </div>
-
-                                                <div className="row-rail">
-                                                    <button
-                                                        type="button"
-                                                        className="row-nav row-nav-left"
-                                                        onClick={() => scrollMoreLikeThis("left")}
-                                                        aria-label="Scroll More Like This left"
-                                                    >
-                                                        <ChevronLeft size={16} />
-                                                    </button>
-
-                                                    <div
-                                                        className="row-scroller"
-                                                        ref={moreLikeThisScrollerRef}
-                                                    >
-                                                        {anime.recommendations.map((item) => (
-                                                            <AnimeCard
-                                                                key={item.id}
-                                                                id={item.id}
-                                                                title={item.title}
-                                                                image={item.poster}
-                                                                format={item.type ?? undefined}
-                                                            />
-                                                        ))}
-                                                    </div>
-
-                                                    <button
-                                                        type="button"
-                                                        className="row-nav row-nav-right"
-                                                        onClick={() => scrollMoreLikeThis("right")}
-                                                        aria-label="Scroll More Like This right"
-                                                    >
-                                                        <ChevronRight size={16} />
-                                                    </button>
-                                                </div>
-                                            </section>
-                                        )}
-
-                                        <AnimeDetailRelatedMedia
-                                            relatedMedia={anime.relatedMedia}
-                                        />
-                                    </>
-                                ) : (
-                                    <p className="py-12 text-center font-mono text-[13px] text-white/40">
-                                        Nothing related to show yet.
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        {/* OVERVIEW TAB (TWO-COLUMN CINEMATIC GRID) */}
-                        {activeTab === "overview" && (
-                            <div className="anime-detail-overview-grid">
-                                {/* MAIN / LEFT COLUMN */}
-                                <div className="anime-detail-overview-main">
-                                    {/* GENRE TAGS */}
-                                    {anime.genres.length > 0 && (
-                                        <div className="anime-detail-genre-pills">
-                                            {anime.genres.map((genre) => (
-                                                <Link
-                                                    key={genre}
-                                                    href={`/genre/${encodeURIComponent(
-                                                        genre
-                                                    )}`}
-                                                >
-                                                    {genre}
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    )}
-
-                                    {/* SYNOPSIS CARD */}
-                                    <div className="anime-detail-synopsis-card">
-                                        <div className="anime-detail-section-heading">
-                                            <span>SYNOPSIS</span>
-                                            <h3>Storyline</h3>
-                                        </div>
-
-                                        <div
-                                            className={`anime-detail-synopsis-body${
-                                                !synopsisExpanded && isSynopsisLong
-                                                    ? " is-collapsed"
-                                                    : ""
-                                            }`}
-                                        >
-                                            <p
-                                                dangerouslySetInnerHTML={{
-                                                    __html: anime.description,
-                                                }}
-                                            />
-                                        </div>
-
-                                        {isSynopsisLong && (
-                                            <button
-                                                type="button"
-                                                className="anime-detail-synopsis-toggle"
-                                                onClick={() =>
-                                                    setSynopsisExpanded(!synopsisExpanded)
-                                                }
-                                            >
-                                                {synopsisExpanded ? (
-                                                    <>
-                                                        <span>Show Less</span>
-                                                        <ChevronUp size={14} aria-hidden="true" />
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <span>Read Full Synopsis</span>
-                                                        <ChevronDown size={14} aria-hidden="true" />
-                                                    </>
-                                                )}
-                                            </button>
-                                        )}
-                                    </div>
-
-                                    {/* FRANCHISE & RELATED MEDIA */}
-                                    <AnimeDetailRelatedMedia
-                                        relatedMedia={anime.relatedMedia}
-                                    />
-
-                                    {/* CAST & STAFF PREVIEW */}
-                                    {(anime.characters.length > 0 ||
-                                        anime.staff.length > 0) && (
-                                        <div className="anime-detail-cast-preview-card">
-                                            <div className="anime-detail-section-heading-row">
-                                                <div className="anime-detail-section-heading">
-                                                    <span>PEOPLE</span>
-                                                    <h3>Characters &amp; Voice Actors</h3>
-                                                </div>
-
-                                                <button
-                                                    type="button"
-                                                    className="anime-detail-view-all-cast"
-                                                    onClick={() => setActiveTab("characters")}
-                                                >
-                                                    <span>
-                                                        View All (
-                                                        {anime.characters.length +
-                                                            anime.staff.length}
-                                                        )
-                                                    </span>
-                                                    <ChevronRight size={13} aria-hidden="true" />
-                                                </button>
-                                            </div>
-
-                                            <AnimeDetailCastAndStaff
-                                                characters={anime.characters.slice(0, 6)}
-                                                staff={[]}
-                                            />
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* SIDEBAR / RIGHT COLUMN */}
-                                <aside className="anime-detail-overview-sidebar">
-                                    <AnimeDetailStats
-                                        anime={anime}
-                                        totalSeasons={totalSeasons}
-                                        displayStudios={displayStudios}
-                                        timeLeft={timeLeft}
-                                    />
-                                </aside>
-                            </div>
-                        )}
-                    </section>
+                    {/* TAB PANEL 5: RELATED ANIME & RECOMMENDATIONS */}
+                    <div
+                        role="tabpanel"
+                        id="panel-related"
+                        aria-labelledby="tab-related"
+                        tabIndex={0}
+                        hidden={activeTab !== "related"}
+                        className="anime-detail-tabpanel"
+                    >
+                        <AnimeDetailRelatedSection
+                            anime={anime}
+                            relatedMedia={anime.relatedMedia}
+                            recommendations={anime.recommendations}
+                        />
+                    </div>
                 </div>
             </main>
 

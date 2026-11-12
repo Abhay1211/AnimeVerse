@@ -215,11 +215,11 @@ export default function CommentsSection({
                 ) : user ? (
                     <form
                         onSubmit={handleSubmit}
-                        className="rounded-xl border border-white/[0.08] bg-[#070b16] p-3.5 transition focus-within:border-cyan-400/40 sm:p-4"
+                        className="rounded-xl border border-[#2e2720] bg-[#171411] p-3.5 transition focus-within:border-[#c29b68]/60 sm:p-4"
                     >
                         {/* Current User Identity */}
                         <div className="mb-2.5 flex items-center gap-2.5">
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cyan-400/30 bg-cyan-950/30">
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#2e2720] bg-[#1e1a16]">
                                 {user.photoURL ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
@@ -228,14 +228,14 @@ export default function CommentsSection({
                                         className="h-full w-full object-cover"
                                     />
                                 ) : (
-                                    <span className="font-mono text-[10px] font-semibold text-cyan-300">
+                                    <span className="font-mono text-[10px] font-semibold text-[#c29b68]">
                                         {(user.displayName || user.email || "U")
                                             .charAt(0)
                                             .toUpperCase()}
                                     </span>
                                 )}
                             </div>
-                            <span className="truncate text-xs font-semibold text-white/80">
+                            <span className="truncate text-xs font-semibold text-[#f5f0e8]">
                                 {user.displayName || user.email?.split("@")[0] || "Anime Fan"}
                             </span>
                         </div>
@@ -263,7 +263,7 @@ export default function CommentsSection({
                                         : `Leave a comment on episode ${episode}…`
                                 }
                                 aria-label="Write a comment"
-                                className="w-full resize-y rounded-lg border border-white/10 bg-[#030712]/90 p-3 font-sans text-xs sm:text-sm text-white placeholder:text-white/30 focus:border-cyan-400/50 focus:outline-none focus:ring-1 focus:ring-cyan-400/40 disabled:opacity-50"
+                                className="w-full resize-y rounded-lg border border-[#2e2720] bg-[#0f0d0b] p-3 font-sans text-xs sm:text-sm text-[#f5f0e8] placeholder:text-[#6e665b] focus:border-[#c29b68] focus:outline-none focus:ring-1 focus:ring-[#c29b68]/40 disabled:opacity-50"
                             />
                         </div>
 
@@ -295,12 +295,12 @@ export default function CommentsSection({
                                             ? "font-semibold text-rose-400"
                                             : remainingChars < 100
                                             ? "text-amber-400"
-                                            : "text-white/35"
+                                            : "text-[#6e665b]"
                                     }
                                 >
                                     {commentText.length} / {MAX_COMMENT_LENGTH}
                                 </span>
-                                <span className="hidden text-white/25 sm:inline">
+                                <span className="hidden text-[#6e665b] sm:inline">
                                     • Ctrl+Enter to post
                                 </span>
                             </div>
@@ -308,13 +308,13 @@ export default function CommentsSection({
                             <button
                                 type="submit"
                                 disabled={!canSubmit}
-                                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-950/40 px-3.5 py-1.5 font-mono text-xs font-semibold text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-900/50 hover:text-white disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-white/30"
+                                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#2e2720] bg-[#1e1a16] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#c29b68] transition hover:border-[#c29b68] hover:bg-[#2e2720] hover:text-[#f5f0e8] disabled:cursor-not-allowed disabled:border-[#2e2720] disabled:bg-[#171411] disabled:text-[#6e665b]"
                             >
                                 {isSubmitting ? (
                                     <>
                                         <Loader2
                                             size={13}
-                                            className="animate-spin text-cyan-300"
+                                            className="animate-spin text-[#c29b68]"
                                         />
                                         <span>Posting…</span>
                                     </>
@@ -329,18 +329,18 @@ export default function CommentsSection({
                     </form>
                 ) : (
                     /* Logged-out state */
-                    <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#070b16] p-4 sm:flex-row sm:items-center">
+                    <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#2e2720] bg-[#171411] p-4 sm:flex-row sm:items-center">
                         <div>
-                            <p className="text-xs font-semibold text-white/90">
+                            <p className="text-xs font-semibold text-[#f5f0e8]">
                                 Join the episode discussion
                             </p>
-                            <p className="mt-0.5 text-[11px] text-white/40">
+                            <p className="mt-0.5 text-[11px] text-[#6e665b]">
                                 Sign in to share your thoughts, theories, and reactions with the community.
                             </p>
                         </div>
                         <Link
                             href={`/auth?redirect=${encodeURIComponent(pathname)}`}
-                            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-950/20 px-3.5 py-1.5 text-xs font-medium text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-900/30"
+                            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#2e2720] bg-[#1e1a16] px-3.5 py-1.5 text-xs font-medium text-[#c29b68] transition hover:border-[#c29b68] hover:bg-[#2e2720] hover:text-[#f5f0e8]"
                         >
                             <UserIcon size={13} />
                             <span>Sign in</span>
@@ -353,22 +353,23 @@ export default function CommentsSection({
             <div className="mt-6 space-y-3">
                 {isLoading ? (
                     // Loading skeletons
-                    <div className="space-y-3">
+                    <div className="space-y-3" role="status" aria-label="Loading comments">
+                        <span className="sr-only">Loading comments...</span>
                         {[1, 2, 3].map((n) => (
                             <div
                                 key={n}
-                                className="animate-pulse rounded-xl border border-white/5 bg-white/[0.015] p-4"
+                                className="animate-pulse rounded-xl border border-[#2e2720] bg-[#171411] p-4"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="h-8 w-8 rounded-full bg-white/10" />
+                                    <div className="h-8 w-8 rounded-full bg-[#1e1a16] border border-[#2e2720]" />
                                     <div className="space-y-1.5">
-                                        <div className="h-3 w-28 rounded bg-white/10" />
-                                        <div className="h-2.5 w-16 rounded bg-white/5" />
+                                        <div className="h-3 w-28 rounded bg-[#2e2720]" />
+                                        <div className="h-2.5 w-16 rounded bg-[#25201b]" />
                                     </div>
                                 </div>
-                                <div className="mt-3 space-y-1">
-                                    <div className="h-3 w-3/4 rounded bg-white/5" />
-                                    <div className="h-3 w-1/2 rounded bg-white/5" />
+                                <div className="mt-3 space-y-1.5">
+                                    <div className="h-3 w-3/4 rounded bg-[#25201b]" />
+                                    <div className="h-3 w-1/2 rounded bg-[#25201b]" />
                                 </div>
                             </div>
                         ))}
@@ -395,12 +396,12 @@ export default function CommentsSection({
                         return (
                             <article
                                 key={comment.id}
-                                className="group rounded-xl border border-white/[0.08] bg-[#070b16] p-4 transition hover:border-white/15"
+                                className="group rounded-xl border border-[#2e2720] bg-[#171411] p-4 transition hover:border-[#6e665b]"
                             >
                                 <div className="flex items-start justify-between gap-3">
                                     {/* Author & Avatar */}
                                     <div className="flex items-center gap-2.5">
-                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cyan-400/20 bg-cyan-950/20">
+                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#2e2720] bg-[#1e1a16]">
                                             {comment.userAvatar ? (
                                                 // eslint-disable-next-line @next/next/no-img-element
                                                 <img
@@ -413,7 +414,7 @@ export default function CommentsSection({
                                                     }}
                                                 />
                                             ) : (
-                                                <span className="font-mono text-xs font-semibold text-cyan-300">
+                                                <span className="font-mono text-xs font-semibold text-[#c29b68]">
                                                     {(comment.username || "A")
                                                         .charAt(0)
                                                         .toUpperCase()}
@@ -423,17 +424,17 @@ export default function CommentsSection({
 
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2">
-                                                <span className="truncate text-xs font-semibold text-white/90">
+                                                <span className="truncate text-xs font-semibold text-[#f5f0e8]">
                                                     {comment.username}
                                                 </span>
                                                 {isAuthor && (
-                                                    <span className="rounded border border-cyan-400/30 bg-cyan-950/40 px-1.5 py-0.2 font-mono text-[9px] font-medium tracking-wide text-cyan-300">
+                                                    <span className="rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-0.2 font-mono text-[9px] font-medium tracking-wide text-[#c29b68]">
                                                         YOU
                                                     </span>
                                                 )}
                                             </div>
                                             <time
-                                                className="block font-mono text-[10px] text-white/40"
+                                                className="block font-mono text-[10px] text-[#6e665b]"
                                                 dateTime={
                                                     comment.createdAt
                                                         ? comment.createdAt

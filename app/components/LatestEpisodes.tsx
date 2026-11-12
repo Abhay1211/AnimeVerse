@@ -84,7 +84,6 @@ export default function LatestEpisodes({
         >
             <div className="row-heading">
                 <h2 className="row-title">
-                    <span>{"///"}</span>
                     LATEST RELEASES
                 </h2>
             </div>

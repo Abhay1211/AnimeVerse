@@ -12,6 +12,7 @@ interface AniListMedia {
     episodes: number | null;
     status: string | null;
     format: string | null;
+    mediaListEntry?: AniListMediaListEntry | null;
 }
 
 interface AniListMediaListEntry {
@@ -19,6 +20,389 @@ interface AniListMediaListEntry {
     progress: number | null;
     status: "CURRENT" | "PLANNING" | "COMPLETED" | "DROPPED" | "PAUSED" | "REPEATING" | null;
     repeat: number | null;
+    score?: number | null;
+    updatedAt?: number | null;
+}
+
+function mapAniListStatusToAnimeVerse(anilistStatus: string | null): "watching" | "plan" | "on_hold" | "completed" | "dropped" {
+    switch (anilistStatus?.toUpperCase()) {
+        case "CURRENT":
+        case "REPEATING":
+            return "watching";
+        case "PLANNING":
+            return "plan";
+        case "COMPLETED":
+            return "completed";
+        case "PAUSED":
+            return "on_hold";
+        case "DROPPED":
+            return "dropped";
+        default:
+            return "plan";
+    }
+}
+
+async function handleLibrarySync(verifiedUid: string) {
+    const adminDb = getAdminDb();
+    const secretDoc = await adminDb.collection("user_secrets").doc(verifiedUid).get();
+    if (!secretDoc.exists) {
+        return NextResponse.json(
+            {
+                error: "ANILIST_NOT_CONNECTED",
+                message: "No AniList account is currently connected to your profile.",
+            },
+            { status: 400 }
+        );
+    }
+
+    const secretData = secretDoc.data() || {};
+    let accessToken: string;
+    try {
+        accessToken = decryptToken({
+            ciphertext: secretData.ciphertext,
+            iv: secretData.iv,
+            tag: secretData.tag,
+        });
+    } catch {
+        return NextResponse.json(
+            {
+                error: "DECRYPTION_FAILED",
+                message: "Failed to read AniList credentials. Please reconnect in your profile.",
+            },
+            { status: 500 }
+        );
+    }
+
+    // 1. Get Viewer ID
+    const viewerQuery = `
+        query {
+            Viewer {
+                id
+                name
+            }
+        }
+    `;
+
+    const viewerRes = await fetch(ANILIST_GRAPHQL_ENDPOINT, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            Accept: "application/json",
+        },
+        body: JSON.stringify({ query: viewerQuery }),
+    });
+
+    if (viewerRes.status === 401) {
+        return NextResponse.json(
+            {
+                error: "ANILIST_TOKEN_EXPIRED",
+                message: "AniList access token has expired. Please reconnect in your profile.",
+            },
+            { status: 403 }
+        );
+    }
+
+    if (!viewerRes.ok) {
+        return NextResponse.json(
+            {
+                error: "ANILIST_QUERY_FAILED",
+                message: "Unable to reach AniList API. Please try again later.",
+            },
+            { status: 502 }
+        );
+    }
+
+    const viewerJson = await viewerRes.json();
+    const viewerId = viewerJson?.data?.Viewer?.id;
+    if (!viewerId) {
+        return NextResponse.json(
+            {
+                error: "NO_VIEWER",
+                message: "Could not identify AniList authenticated user.",
+            },
+            { status: 400 }
+        );
+    }
+
+    // 2. Fetch full MediaListCollection
+    const collectionQuery = `
+        query GetCollection($userId: Int) {
+            MediaListCollection(userId: $userId, type: ANIME) {
+                lists {
+                    name
+                    isCustomList
+                    status
+                    entries {
+                        id
+                        mediaId
+                        status
+                        score
+                        progress
+                        repeat
+                        updatedAt
+                        createdAt
+                        media {
+                            id
+                            title {
+                                romaji
+                                english
+                                native
+                            }
+                            coverImage {
+                                extraLarge
+                                large
+                                medium
+                            }
+                            episodes
+                            format
+                            status
+                        }
+                    }
+                }
+            }
+        }
+    `;
+
+    const collRes = await fetch(ANILIST_GRAPHQL_ENDPOINT, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            Accept: "application/json",
+        },
+        body: JSON.stringify({
+            query: collectionQuery,
+            variables: { userId: viewerId },
+        }),
+    });
+
+    if (collRes.status === 401) {
+        return NextResponse.json(
+            {
+                error: "ANILIST_TOKEN_EXPIRED",
+                message: "AniList access token has expired. Please reconnect in your profile.",
+            },
+            { status: 403 }
+        );
+    }
+
+    if (!collRes.ok) {
+        return NextResponse.json(
+            {
+                error: "COLLECTION_QUERY_FAILED",
+                message: "Failed to retrieve user's anime list from AniList.",
+            },
+            { status: 502 }
+        );
+    }
+
+    const collJson = await collRes.json();
+    if (collJson?.errors?.length) {
+        return NextResponse.json(
+            {
+                error: "COLLECTION_GRAPHQL_ERROR",
+                message: collJson.errors[0]?.message || "AniList returned an error querying your lists.",
+            },
+            { status: 400 }
+        );
+    }
+
+    type CollectionList = {
+        name: string;
+        entries?: Array<{
+            id: number;
+            mediaId: number;
+            status: string;
+            score: number | null;
+            progress: number | null;
+            repeat: number | null;
+            updatedAt: number | null;
+            createdAt: number | null;
+            media?: {
+                id: number;
+                title?: { romaji?: string; english?: string; native?: string };
+                coverImage?: { extraLarge?: string; large?: string; medium?: string };
+                episodes?: number | null;
+                format?: string | null;
+                status?: string | null;
+            };
+        }>;
+    };
+
+    const lists: CollectionList[] = collJson?.data?.MediaListCollection?.lists || [];
+
+    // Flatten entries across lists and deduplicate by mediaId (prefer most recently updated)
+    const mediaEntries = new Map<number, NonNullable<CollectionList["entries"]>[number]>();
+    for (const list of lists) {
+        for (const entry of list.entries || []) {
+            if (!entry?.mediaId) continue;
+            const existing = mediaEntries.get(entry.mediaId);
+            if (!existing || (entry.updatedAt || 0) > (existing.updatedAt || 0)) {
+                mediaEntries.set(entry.mediaId, entry);
+            }
+        }
+    }
+
+    // 3. Read existing AnimeVerse saved and progress documents to guard newer user data
+    const savedSnap = await adminDb.collection("users").doc(verifiedUid).collection("saved").get();
+    const existingSaved = new Map<string, FirebaseFirestore.DocumentData>();
+    savedSnap.forEach((doc) => existingSaved.set(doc.id, doc.data()));
+
+    const progressSnap = await adminDb.collection("users").doc(verifiedUid).collection("watch-progress").get();
+    const existingProgress = new Map<string, FirebaseFirestore.DocumentData>();
+    progressSnap.forEach((doc) => existingProgress.set(doc.id, doc.data()));
+
+    let importedCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    const batches: FirebaseFirestore.WriteBatch[] = [adminDb.batch()];
+    let currentBatchOps = 0;
+
+    const addOperation = (
+        ref: FirebaseFirestore.DocumentReference,
+        data: FirebaseFirestore.DocumentData,
+        options: { merge: boolean }
+    ) => {
+        let b = batches[batches.length - 1];
+        if (currentBatchOps >= 450) {
+            b = adminDb.batch();
+            batches.push(b);
+            currentBatchOps = 0;
+        }
+        b.set(ref, data, options);
+        currentBatchOps++;
+    };
+
+    for (const entry of mediaEntries.values()) {
+        const animeIdStr = String(entry.mediaId);
+        const title =
+            entry.media?.title?.english ||
+            entry.media?.title?.romaji ||
+            entry.media?.title?.native ||
+            "Untitled";
+        const poster =
+            entry.media?.coverImage?.large ||
+            entry.media?.coverImage?.medium ||
+            "";
+        const anilistUpdatedMs = (entry.updatedAt || 0) * 1000;
+
+        const currentSaved = existingSaved.get(animeIdStr);
+        let savedNeedsUpdate = true;
+
+        if (currentSaved) {
+            const existingUpdated = currentSaved.updatedAt?.toMillis
+                ? currentSaved.updatedAt.toMillis()
+                : typeof currentSaved.updatedAt === "number"
+                ? currentSaved.updatedAt
+                : 0;
+
+            if (existingUpdated > anilistUpdatedMs && currentSaved.source !== "anilist") {
+                // User has newer local changes in AnimeVerse — protect it
+                savedNeedsUpdate = false;
+                skippedCount++;
+            }
+        }
+
+        if (savedNeedsUpdate) {
+            const mappedStatus = mapAniListStatusToAnimeVerse(entry.status);
+            const savedDocRef = adminDb
+                .collection("users")
+                .doc(verifiedUid)
+                .collection("saved")
+                .doc(animeIdStr);
+
+            addOperation(
+                savedDocRef,
+                {
+                    animeId: animeIdStr,
+                    title,
+                    poster,
+                    status: mappedStatus,
+                    score: typeof entry.score === "number" && entry.score > 0 ? entry.score : null,
+                    progress: typeof entry.progress === "number" ? entry.progress : 0,
+                    updatedAt: new Date(anilistUpdatedMs || Date.now()),
+                    savedAt: currentSaved?.savedAt ?? new Date((entry.createdAt || 0) * 1000 || Date.now()),
+                    source: "anilist",
+                },
+                { merge: true }
+            );
+
+            if (currentSaved) updatedCount++;
+            else importedCount++;
+        }
+
+        // Also sync watch progress if AniList progress is greater than 0
+        if (typeof entry.progress === "number" && entry.progress > 0) {
+            const currentProg = existingProgress.get(animeIdStr);
+            let progNeedsUpdate = true;
+
+            if (currentProg) {
+                const existingProgUpdated = currentProg.updatedAt?.toMillis
+                    ? currentProg.updatedAt.toMillis()
+                    : typeof currentProg.updatedAt === "number"
+                    ? currentProg.updatedAt
+                    : 0;
+
+                if (existingProgUpdated > anilistUpdatedMs && (currentProg.episode || 0) >= entry.progress) {
+                    progNeedsUpdate = false;
+                }
+            }
+
+            if (progNeedsUpdate) {
+                const progDocRef = adminDb
+                    .collection("users")
+                    .doc(verifiedUid)
+                    .collection("watch-progress")
+                    .doc(animeIdStr);
+
+                addOperation(
+                    progDocRef,
+                    {
+                        animeId: animeIdStr,
+                        title,
+                        poster,
+                        season: 1,
+                        episode: entry.progress,
+                        currentTime: 0,
+                        duration: 0,
+                        completed: entry.status === "COMPLETED",
+                        updatedAt: new Date(anilistUpdatedMs || Date.now()),
+                        source: "anilist",
+                    },
+                    { merge: true }
+                );
+            }
+        }
+    }
+
+    // Record lastSyncedAt on user's profile metadata
+    const userRef = adminDb.collection("users").doc(verifiedUid);
+    addOperation(
+        userRef,
+        {
+            anilist: {
+                lastSyncedAt: Date.now(),
+                totalSyncedTitles: mediaEntries.size,
+            },
+        },
+        { merge: true }
+    );
+
+    // Commit all batches
+    for (const batch of batches) {
+        await batch.commit();
+    }
+
+    return NextResponse.json({
+        success: true,
+        importedCount,
+        updatedCount,
+        skippedCount,
+        totalEntries: mediaEntries.size,
+        message: `Successfully synchronized ${mediaEntries.size} titles from AniList (${importedCount} imported, ${updatedCount} updated, ${skippedCount} preserved).`,
+    });
 }
 
 export async function POST(request: Request) {
@@ -42,6 +426,12 @@ export async function POST(request: Request) {
 
         // 2. Validate request body
         const body = await request.json().catch(() => ({}));
+
+        // Handle full library sync/import action
+        if (body.action === "sync_library" || body.action === "import_library") {
+            return await handleLibrarySync(verifiedUid);
+        }
+
         const rawAnimeId = typeof body.animeId === "string" ? body.animeId.trim() : "";
         const rawEpisode = body.episode;
         const isConfirmedCompleted = body.completed === true;
@@ -198,7 +588,7 @@ export async function POST(request: Request) {
             );
         }
 
-        // 5. Pre-flight query: check existing AniList media and list entry
+        // 5. Pre-flight query: check existing AniList media and user's list entry
         const preflightQuery = `
             query CheckMediaAndEntry($mediaId: Int) {
                 Media(id: $mediaId) {
@@ -206,12 +596,12 @@ export async function POST(request: Request) {
                     episodes
                     status
                     format
-                }
-                MediaList(mediaId: $mediaId) {
-                    id
-                    progress
-                    status
-                    repeat
+                    mediaListEntry {
+                        id
+                        progress
+                        status
+                        repeat
+                    }
                 }
             }
         `;
@@ -250,9 +640,19 @@ export async function POST(request: Request) {
         }
 
         const preflightData = await preflightResponse.json();
+        if (preflightData?.errors?.length && !preflightData?.data?.Media) {
+            return NextResponse.json(
+                {
+                    error: "ANILIST_GRAPHQL_ERROR",
+                    message: preflightData.errors[0]?.message || "AniList media query failed.",
+                },
+                { status: 400 }
+            );
+        }
+
         const media: AniListMedia | null = preflightData?.data?.Media ?? null;
         const mediaList: AniListMediaListEntry | null =
-            preflightData?.data?.MediaList ?? null;
+            media?.mediaListEntry ?? null;
 
         if (!media) {
             return NextResponse.json(
@@ -489,6 +889,17 @@ export async function POST(request: Request) {
         }
 
         const mutationData = await mutationResponse.json();
+        if (mutationData?.errors?.length) {
+            return NextResponse.json(
+                {
+                    error: "MUTATION_FAILED",
+                    message:
+                        mutationData.errors[0]?.message ||
+                        "Failed to update AniList media list entry.",
+                },
+                { status: 400 }
+            );
+        }
         const savedEntry = mutationData?.data?.SaveMediaListEntry;
 
         if (!savedEntry) {
@@ -589,12 +1000,12 @@ export async function GET(request: Request) {
                     episodes
                     status
                     format
-                }
-                MediaList(mediaId: $mediaId) {
-                    id
-                    progress
-                    status
-                    repeat
+                    mediaListEntry {
+                        id
+                        progress
+                        status
+                        repeat
+                    }
                 }
             }
         `;
@@ -630,11 +1041,13 @@ export async function GET(request: Request) {
         }
 
         const json = await response.json();
+        const media = json?.data?.Media ?? null;
+        const mediaList = media?.mediaListEntry ?? null;
         return NextResponse.json({
             success: true,
             connected: true,
-            media: json?.data?.Media ?? null,
-            mediaList: json?.data?.MediaList ?? null,
+            media,
+            mediaList,
         });
     } catch {
         return NextResponse.json(

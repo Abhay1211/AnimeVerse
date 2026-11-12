@@ -27,32 +27,32 @@ export default function WatchControlsBar({
     return (
         <section
             aria-label="Audio and server controls"
-            className="rounded-xl border border-white/[0.08] bg-[#070b16] p-3 sm:p-3.5"
+            className="rounded-xl border border-[#2e2720] bg-[#171411] p-3 sm:p-3.5"
         >
             {/* Header label */}
-            <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.07]">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-white/90">
-                    <SlidersHorizontal size={13} className="text-cyan-400 shrink-0" />
+            <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#2e2720]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f5f0e8]">
+                    <SlidersHorizontal size={13} className="text-[#c29b68] shrink-0" />
                     <span>Playback Source</span>
                 </div>
 
-                <div className="text-xs text-white/50">
+                <div className="text-xs text-[#a89f91]">
                     Active:{" "}
-                    <span className="font-mono text-[11px] font-semibold text-cyan-300">
+                    <span className="font-mono text-[11px] font-semibold text-[#c29b68]">
                         {selectedProvider ?? "Auto"}
                     </span>{" "}
                     ·{" "}
-                    <span className="font-mono text-[11px] font-semibold text-white/80">
+                    <span className="font-mono text-[11px] font-semibold text-[#f5f0e8]">
                         {type === "dub" ? "DUB" : "SUB"}
                     </span>
                 </div>
             </div>
 
             {/* Control groups: separated and responsive without compressed pills */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6 sm:divide-x sm:divide-white/[0.08]">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6 sm:divide-x sm:divide-[#2e2720]">
                 {/* Audio Group */}
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
-                    <span className="font-mono text-[11px] font-medium tracking-wide text-white/50 sm:mr-1 shrink-0">
+                    <span className="font-mono text-[11px] font-medium tracking-wide text-[#6e665b] sm:mr-1 shrink-0">
                         Audio
                     </span>
 
@@ -84,7 +84,7 @@ export default function WatchControlsBar({
                 {/* Servers Group */}
                 {servers.length > 0 && (
                     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:pl-6">
-                        <span className="font-mono text-[11px] font-medium tracking-wide text-white/50 sm:mr-1 shrink-0">
+                        <span className="font-mono text-[11px] font-medium tracking-wide text-[#6e665b] sm:mr-1 shrink-0">
                             Servers
                         </span>
 

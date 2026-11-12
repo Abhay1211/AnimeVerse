@@ -267,7 +267,7 @@ function ProfileContent() {
                     />
                 ) : (
                     <div className="w-full h-full bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900">
-                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-950/40 via-[#060913]/70 to-[#030712]" />
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1e1a16] via-[#171411] to-[#0f0d0b]" />
                         <div className="absolute inset-0 flex items-center justify-center opacity-10">
                             <ImageIcon size={100} className="text-white" />
                         </div>
@@ -275,8 +275,8 @@ function ProfileContent() {
                 )}
 
                 {/* Subtle gradient overlays so text and cards blend seamlessly */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#030712] via-[#030712]/40 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#030712]/60 via-transparent to-[#030712]/60" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0f0d0b] via-[#0f0d0b]/40 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0f0d0b]/60 via-transparent to-[#0f0d0b]/60" />
 
                 {/* Banner quick indicator */}
                 <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
@@ -284,7 +284,7 @@ function ProfileContent() {
                         type="button"
                         onClick={() => bannerInputRef.current?.click()}
                         disabled={uploadingBanner}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-400/30 bg-[#060913]/80 text-cyan-200 hover:text-white hover:border-cyan-400 hover:bg-[#060913] backdrop-blur-md font-mono text-xs transition cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2e2720] bg-[#171411] text-[#c29b68] hover:text-[#f5f0e8] hover:border-[#c29b68] hover:bg-[#1e1a16] font-mono text-xs transition cursor-pointer"
                         title="Upload a custom profile banner"
                     >
                         <Camera size={13} />
@@ -294,7 +294,7 @@ function ProfileContent() {
                         <button
                             type="button"
                             onClick={() => setConfirmRemoveBanner(true)}
-                            className="flex items-center justify-center h-8 w-8 rounded-lg border border-red-500/30 bg-black/60 text-red-400 hover:text-red-300 hover:bg-red-500/20 backdrop-blur-md transition cursor-pointer"
+                            className="flex items-center justify-center h-8 w-8 rounded-lg border border-red-500/30 bg-[#171411] text-red-400 hover:text-red-300 hover:bg-red-500/20 transition cursor-pointer"
                             title="Remove banner"
                             aria-label="Remove banner"
                         >
@@ -333,7 +333,7 @@ function ProfileContent() {
                 {/* ========================================================
                     LEFT: COMPACT PROFILE CARD
                     ======================================================== */}
-                <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 shadow-xl space-y-6">
+                <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-6 space-y-6">
                     {/* Centered Avatar */}
                     <div className="flex flex-col items-center text-center">
                         <div className="relative group">
@@ -357,7 +357,7 @@ function ProfileContent() {
                                 type="button"
                                 onClick={() => avatarInputRef.current?.click()}
                                 disabled={uploadingAvatar}
-                                className="absolute inset-0 rounded-full bg-black/60 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer backdrop-blur-[2px]"
+                                className="absolute inset-0 rounded-full bg-black/75 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer"
                                 title="Change profile picture"
                                 aria-label="Change profile picture"
                             >
@@ -456,7 +456,7 @@ function ProfileContent() {
                     ======================================================== */}
                 <div className="space-y-6">
                     {/* General Profile Customization Card */}
-                    <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-xl space-y-6">
+                    <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-6 sm:p-7 space-y-6">
                         <div className="flex items-center justify-between pb-4 border-b border-white/10">
                             <div>
                                 <h3 className="font-mono text-sm font-bold text-white uppercase tracking-wider">
@@ -570,9 +570,9 @@ function ProfileContent() {
                     </div>
 
                     {/* Image Guidelines / Recommendations Card */}
-                    <div className="rounded-2xl border border-white/10 bg-[#060913]/90 backdrop-blur-xl p-6 sm:p-7 shadow-xl space-y-4">
+                    <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-6 sm:p-7 space-y-4">
                         <div className="flex items-center gap-2 text-white/80">
-                            <Sparkles size={16} className="text-purple-400" />
+                            <Sparkles size={16} className="text-[#c29b68]" />
                             <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
                                 Recommended Specifications
                             </h4>

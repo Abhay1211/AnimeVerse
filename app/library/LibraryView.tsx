@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AnimeNavbar from "../components/AnimeNavbar";
 import LibraryCard from "../components/LibraryCard";
+import { AnimeCardSkeleton } from "../components/ui/AnimeSkeletons";
 import { fetchFavorites, type FavoriteAnimeItem } from "../lib/favorites";
 import {
     buildLibrary,
@@ -266,9 +267,17 @@ export default function LibraryView() {
                 )}
 
                 {view === "loading" && (
-                    <div className="library-empty">
-                        <div className="library-spinner" aria-hidden="true" />
-                        <p>Loading your list…</p>
+                    <div
+                        className="library-grid"
+                        role="status"
+                        aria-live="polite"
+                        aria-busy="true"
+                        aria-label="Loading your anime library"
+                    >
+                        <span className="sr-only">Loading your anime library...</span>
+                        {Array.from({ length: 8 }, (_, i) => (
+                            <AnimeCardSkeleton key={i} />
+                        ))}
                     </div>
                 )}
 

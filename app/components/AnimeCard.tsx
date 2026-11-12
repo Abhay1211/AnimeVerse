@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatEpisodeMeta, formatScore } from "../data/anime";
 import AnimeCardHoverPreview from "./AnimeCardHoverPreview";
+import { seedAnimePreview } from "./anime-detail/AnimeArchiveLoader";
 
 type AnimeCardProps = {
     id: string;
@@ -113,6 +115,12 @@ export default function AnimeCard({
         );
 
     const openAnime = () => {
+        seedAnimePreview({
+            id,
+            title,
+            image,
+            banner,
+        });
         router.push(`/anime/${id}`);
     };
 
@@ -167,18 +175,22 @@ export default function AnimeCard({
                     }
                 }}
             >
-                <span className="anime-card-frame-corner top-left">+</span>
-                <span className="anime-card-frame-corner top-right">+</span>
-                <span className="anime-card-frame-corner bottom-left">+</span>
-                <span className="anime-card-frame-corner bottom-right">+</span>
+                <span className="anime-card-frame-corner top-left" aria-hidden="true">×</span>
+                <span className="anime-card-frame-corner top-right" aria-hidden="true">×</span>
+                <span className="anime-card-frame-corner bottom-left" aria-hidden="true">×</span>
+                <span className="anime-card-frame-corner bottom-right" aria-hidden="true">×</span>
 
                 <div className="anime-card-image">
-                    {/* Every row renders up to 20 of these at once, most
-                        below the fold — native lazy-loading (already the
-                        established pattern for images on this page, see
-                        AnimeHero's carousel) defers the ones not yet in view
-                        instead of competing with the page's initial requests. */}
-                    <img src={image} alt={title} loading="lazy" decoding="async" />
+                    {/* Next.js Image with responsive sizes for catalog cards (195px / 210px / 155px) */}
+                    <Image
+                        src={image}
+                        alt={title}
+                        fill
+                        sizes="(min-width: 1600px) 210px, (max-width: 640px) 155px, 195px"
+                        loading="lazy"
+                        decoding="async"
+                        className="object-cover"
+                    />
 
                     {rating && (
                         <span className="anime-card-badge anime-card-score">
@@ -220,11 +232,14 @@ export default function AnimeCard({
                             href={`/anime/${id}`}
                             className="anime-card-watch"
                             onClick={(event) => event.stopPropagation()}
+                            aria-label={`Watch ${title}`}
                         >
-                            <span className="anime-card-watch-bottom-left">+</span>
-                            <span className="anime-card-watch-bottom-right">+</span>
-                            <span>WATCH</span>
-                            <span className="anime-card-arrows">&gt;&gt;&gt;</span>
+                            <span className="anime-card-watch-corner top-left" aria-hidden="true">+</span>
+                            <span className="anime-card-watch-corner top-right" aria-hidden="true">+</span>
+                            <span className="anime-card-watch-corner bottom-left" aria-hidden="true">+</span>
+                            <span className="anime-card-watch-corner bottom-right" aria-hidden="true">+</span>
+                            <span className="anime-card-watch-text">WATCH</span>
+                            <span className="anime-card-arrows" aria-hidden="true">&gt;&gt;&gt;</span>
                         </Link>
                     )}
                 </div>

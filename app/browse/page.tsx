@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import AnimeCard from "../components/AnimeCard";
 import AnimeNavbar from "../components/AnimeNavbar";
+import { AnimeGridSkeleton } from "../components/ui/AnimeSkeletons";
+import { AnimeVerseLoader } from "../components/ui/AnimeVerseLoader";
 import FilterDropdown, { type FilterOption } from "../components/FilterDropdown";
 import GenreFilter from "../components/GenreFilter";
 import { GENRES, resolveGenre } from "../data/genres";
@@ -245,7 +247,7 @@ function BrowseContent() {
             <main className="anime-browse-page browse-discovery-page">
                 <header className="anime-browse-header browse-discovery-header">
                     <span className="anime-browse-label">
-                        {isAdult ? "/// 18+" : "/// DISCOVER"}
+                        {isAdult ? "18+" : "DISCOVER"}
                     </span>
                     <h1>{isAdult ? "18+ Browse" : "Browse"}</h1>
                 </header>
@@ -338,9 +340,7 @@ function BrowseContent() {
                 </div>
 
                 {state.loading ? (
-                    <div className="anime-browse-grid">
-                        {Array.from({ length: 12 }, (_, index) => <div key={index} className="anime-card anime-card-skeleton" />)}
-                    </div>
+                    <AnimeGridSkeleton count={12} />
                 ) : state.error ? (
                     <div className="anime-browse-empty">COULDN&apos;T LOAD THE CATALOG. PLEASE TRY AGAIN.</div>
                 ) : state.anime.length === 0 ? (
@@ -382,7 +382,19 @@ function BrowseContent() {
 
 export default function BrowsePage() {
     return (
-        <Suspense fallback={<AnimeNavbar />}>
+        <Suspense
+            fallback={
+                <>
+                    <AnimeVerseLoader
+                        title="EXPLORING THE ARCHIVE"
+                        subtitle="Opening catalog shelves..."
+                        badge="ANIMEVERSE · CATALOG INDEX"
+                        variant="screen"
+                    />
+                    <AnimeNavbar />
+                </>
+            }
+        >
             <BrowseContent />
         </Suspense>
     );

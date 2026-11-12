@@ -379,7 +379,7 @@ export default function EpisodeRail({
             )}
 
             {showCountdown && (
-                <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#070b16]">
+                <div className="relative overflow-hidden rounded-xl border border-[#2e2720] bg-[#171411]">
                     {bannerImage && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -388,21 +388,21 @@ export default function EpisodeRail({
                             className="absolute inset-0 h-full w-full object-cover opacity-25"
                         />
                     )}
-                    <div className="absolute inset-0 bg-[#070b16]/85" />
+                    <div className="absolute inset-0 bg-[#171411]/85" />
 
                     <div className="relative p-3.5">
                         <div className="flex items-center justify-between">
-                            <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide text-white/50">
-                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                            <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide text-[#6e665b]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#c29b68]" />
                                 Next Airing
                             </span>
-                            <span className="font-mono text-[11px] font-semibold text-cyan-300">
+                            <span className="font-mono text-[11px] font-semibold text-[#c29b68]">
                                 EP {nextAiring!.episode}
                             </span>
                         </div>
 
                         {airingLabel && (
-                            <p className="mt-1 font-mono text-xs text-white/60">
+                            <p className="mt-1 font-mono text-xs text-[#a89f91]">
                                 {airingLabel}
                             </p>
                         )}
@@ -418,12 +418,12 @@ export default function EpisodeRail({
                             ).map(([label, value]) => (
                                 <div
                                     key={label}
-                                    className="rounded-lg border border-white/[0.07] bg-black/40 py-1.5 text-center"
+                                    className="rounded-lg border border-[#2e2720] bg-[#1e1a16] py-1.5 text-center"
                                 >
-                                    <div className="font-mono text-xs sm:text-sm font-bold text-white">
+                                    <div className="font-mono text-xs sm:text-sm font-bold text-[#f5f0e8]">
                                         {pad(value)}
                                     </div>
-                                    <div className="font-mono text-[10px] font-medium tracking-wider text-white/45">
+                                    <div className="font-mono text-[10px] font-medium tracking-wider text-[#6e665b]">
                                         {label}
                                     </div>
                                 </div>
@@ -442,7 +442,7 @@ export default function EpisodeRail({
                 </div>
 
                 {isMovie ? (
-                    <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#070b16]">
+                    <div className="relative overflow-hidden rounded-xl border border-[#2e2720] bg-[#171411]">
                         {(fallbackThumbnail || bannerImage) && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -454,26 +454,26 @@ export default function EpisodeRail({
                                 className="absolute inset-0 h-full w-full object-cover opacity-30"
                             />
                         )}
-                        <div className="absolute inset-0 bg-black/60" />
+                        <div className="absolute inset-0 bg-[#0f0d0b]/80" />
                         <div className="relative p-3">
-                            <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-300">
+                            <span className="inline-flex items-center gap-1 rounded border border-[#c29b68]/40 bg-[#1e1a16] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#c29b68]">
                                 <BoltIcon className="h-2.5 w-2.5" />
                                 Now Playing
                             </span>
-                            <p className="mt-1.5 truncate text-xs font-semibold text-white">
+                            <p className="mt-1.5 truncate text-xs font-semibold text-[#f5f0e8]">
                                 {animeTitle}
                             </p>
-                            <p className="mt-1 font-mono text-[11px] text-white/50">
+                            <p className="mt-1 font-mono text-[11px] text-[#a89f91]">
                                 <span>Full Movie</span>
-                                <span className="text-white/25">{" · "}</span>
-                                <span className="text-white/80">{languageLabel}</span>
+                                <span className="text-[#6e665b]">{" · "}</span>
+                                <span className="text-[#f5f0e8]">{languageLabel}</span>
                             </p>
                         </div>
                     </div>
                 ) : (
                     <>
                         <div className="relative mb-2.5">
-                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
+                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#6e665b]">
                                 <SearchIcon />
                             </span>
 
@@ -493,8 +493,21 @@ export default function EpisodeRail({
                             ref={episodeListContainerRef}
                             className={`max-h-[50vh] sm:max-h-[60vh] lg:max-h-[calc(100vh-22rem)] space-y-1.5 ${scrollArea}`}
                         >
-                            {filtered.length === 0 ? (
-                                <p className="py-6 text-center text-xs text-white/40">
+                            {episodes.length === 0 ? (
+                                <div className="space-y-2 py-1" role="status" aria-label="Loading episode list">
+                                    <span className="sr-only">Loading episode list...</span>
+                                    {Array.from({ length: 5 }, (_, i) => (
+                                        <div key={i} className="h-16 rounded-lg border border-[#2e2720] bg-[#171411] p-2.5 flex items-center gap-3 animate-pulse">
+                                            <div className="h-11 w-16 rounded bg-[#1e1a16] shrink-0" />
+                                            <div className="flex-1 space-y-1.5">
+                                                <div className="h-3 w-3/4 rounded bg-[#1e1a16]" />
+                                                <div className="h-2.5 w-1/4 rounded bg-[#1e1a16]" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : filtered.length === 0 ? (
+                                <p className="py-6 text-center text-xs text-[#6e665b]">
                                     No episodes match “{query}”.
                                 </p>
                             ) : (
@@ -524,13 +537,13 @@ export default function EpisodeRail({
                                             aria-current={isCurrent}
                                             className={`group/ep relative flex min-h-[70px] w-full cursor-pointer overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
                                                 isCurrent
-                                                    ? "border-cyan-400/60 bg-cyan-950/30"
-                                                    : "border-white/[0.07] bg-[#070b16] hover:border-white/20 hover:bg-[#0c1224]"
+                                                    ? "border-[#c29b68] bg-[#1e1a16]"
+                                                    : "border-[#2e2720] bg-[#171411] hover:border-[#6e665b] hover:bg-[#1e1a16]"
                                             }`}
                                         >
                                             {/* Left indicator bar for active episode */}
                                             {isCurrent && (
-                                                <div className="absolute left-0 inset-y-0 w-1 bg-cyan-400 rounded-r" />
+                                                <div className="absolute left-0 inset-y-0 w-1 bg-[#c29b68] rounded-r" />
                                             )}
 
                                             {thumb && (
@@ -542,22 +555,22 @@ export default function EpisodeRail({
                                                  />
                                              )}
                                              {/* Readability scrim */}
-                                             <div className="absolute inset-0 bg-[#070b16]/75" />
+                                             <div className="absolute inset-0 bg-[#0f0d0b]/80" />
 
                                              <div className="relative flex w-full items-start justify-between gap-2 p-2.5 pl-3">
                                                  <div className="min-w-0 flex-1">
-                                                     <p className="truncate text-xs font-semibold leading-tight text-white group-hover/ep:text-cyan-200">
+                                                     <p className="truncate text-xs font-semibold leading-tight text-[#f5f0e8] group-hover/ep:text-[#c29b68]">
                                                          {heading}
                                                      </p>
 
-                                                     <p className="mt-1 truncate font-mono text-[11px] text-white/50">
+                                                     <p className="mt-1 truncate font-mono text-[11px] text-[#a89f91]">
                                                          <span>
                                                              EP {episode.number}
                                                          </span>
-                                                         <span className="text-white/25">
+                                                         <span className="text-[#6e665b]">
                                                              {" · "}
                                                          </span>
-                                                         <span className="text-white/80">
+                                                         <span className="text-[#f5f0e8]">
                                                              {languageLabel}
                                                          </span>
                                                      </p>
@@ -567,14 +580,14 @@ export default function EpisodeRail({
                                                              0) && (
                                                          <div className="mt-1 flex flex-wrap items-center gap-1">
                                                              {isCurrent && (
-                                                                 <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-px font-mono text-[11px] font-semibold text-cyan-300">
+                                                                 <span className="inline-flex items-center gap-1 rounded border border-[#c29b68]/40 bg-[#171411] px-1.5 py-px font-mono text-[11px] font-semibold text-[#c29b68]">
                                                                      <BoltIcon className="h-2.5 w-2.5" />
                                                                      Now Playing
                                                                  </span>
                                                              )}
                                                              {providerCount >
                                                                  0 && (
-                                                                 <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.06] px-1.5 py-px font-mono text-[11px] font-medium text-white/60">
+                                                                 <span className="inline-flex items-center gap-1 rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-px font-mono text-[11px] font-medium text-[#a89f91]">
                                                                      <StackIcon className="h-2.5 w-2.5" />
                                                                      {
                                                                          providerCount
@@ -589,7 +602,7 @@ export default function EpisodeRail({
                                                      )}
                                                  </div>
 
-                                                 <span className="shrink-0 rounded border border-white/10 bg-black/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white/80 group-hover/ep:border-cyan-400/30 group-hover/ep:text-cyan-200">
+                                                 <span className="shrink-0 rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#a89f91] group-hover/ep:border-[#c29b68] group-hover/ep:text-[#c29b68]">
                                                      EP {episode.number}
                                                  </span>
                                              </div>
@@ -611,7 +624,7 @@ export default function EpisodeRail({
                              <Link
                                  key={movie.id}
                                  href={`/anime/${movie.id}`}
-                                 className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-white/[0.07] bg-[#070b16] p-2 transition-colors duration-150 hover:border-white/20 hover:bg-[#0c1224]"
+                                 className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#2e2720] bg-[#171411] p-2 transition-colors duration-150 hover:border-[#6e665b] hover:bg-[#1e1a16]"
                              >
                                 <div className="aspect-[2/3] w-10 shrink-0 overflow-hidden rounded bg-white/5">
                                     {movie.poster && (

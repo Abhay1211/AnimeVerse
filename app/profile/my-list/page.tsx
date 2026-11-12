@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import LibraryCard from "../../components/LibraryCard";
+import { ProfileCardSkeleton } from "../../components/ui/AnimeSkeletons";
 import { fetchFavorites, type FavoriteAnimeItem } from "../../lib/favorites";
 import {
     buildLibrary,
@@ -215,26 +216,26 @@ export default function MyListPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2e2720]">
                 <div>
                     <div className="flex items-center gap-2">
-                        <Bookmark className="text-cyan-400" size={22} />
-                        <h1 className="font-mono text-xl font-bold tracking-tight text-white">
+                        <Bookmark className="text-[#c29b68]" size={22} />
+                        <h1 className="font-mono text-xl font-bold tracking-tight text-[#f5f0e8]">
                             MY LIST
                         </h1>
                     </div>
-                    <p className="font-mono text-xs text-white/40 mt-1">
+                    <p className="font-mono text-xs text-[#a89f91] mt-1">
                         Organize your personal anime library across watching shelves.
                     </p>
                 </div>
 
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-cyan-400/20 bg-cyan-950/30 text-cyan-300 self-start sm:self-auto shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md border border-[#2e2720] bg-[#1e1a16] text-[#c29b68] self-start sm:self-auto">
                     {entries.length} {entries.length === 1 ? "TITLE" : "TITLES"}
                 </span>
             </div>
 
             {/* Filter Tabs */}
-            <nav className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3" aria-label="List categories">
+            <nav className="flex flex-wrap items-center gap-2 border-b border-[#2e2720] pb-3" aria-label="List categories">
                 {LIBRARY_TABS.map((tab) => {
                     const active = filter === tab.key;
                     return (
@@ -245,16 +246,16 @@ export default function MyListPage() {
                             aria-pressed={active}
                             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-mono text-xs font-semibold transition ${
                                 active
-                                    ? "bg-white text-black shadow-[0_0_18px_rgba(6,182,212,0.4)]"
-                                    : "bg-[#060913]/70 text-white/60 hover:bg-[#060913] hover:border-cyan-400/30 hover:text-cyan-200 border border-white/10"
+                                    ? "bg-[#c29b68] text-[#0f0d0b]"
+                                    : "bg-[#171411] text-[#a89f91] hover:bg-[#1e1a16] hover:text-[#f5f0e8] border border-[#2e2720]"
                             }`}
                         >
                             <span>{tab.label}</span>
                             <span
                                 className={`text-[10px] px-1.5 py-0.2 rounded ${
                                     active
-                                        ? "bg-black/20 text-black font-bold"
-                                        : "border border-cyan-400/25 bg-cyan-950/30 text-cyan-300"
+                                        ? "bg-[#0f0d0b]/20 text-[#0f0d0b] font-bold"
+                                        : "border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]"
                                 }`}
                             >
                                 {counts[tab.key]}
@@ -277,42 +278,49 @@ export default function MyListPage() {
             )}
 
             {isDisplayLoading ? (
-                <div className="profile-panel-loading py-16">
-                    <span>LOADING LIST…</span>
+                <div
+                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4"
+                    role="status"
+                    aria-label="Loading library list"
+                >
+                    <span className="sr-only">Loading library list...</span>
+                    {Array.from({ length: 6 }, (_, i) => (
+                        <ProfileCardSkeleton key={i} aspect="poster" />
+                    ))}
                 </div>
             ) : visible.length === 0 ? (
-                <div className="border border-cyan-400/20 rounded-2xl bg-[#060913]/85 p-12 text-center my-6 backdrop-blur-md shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
+                <div className="border border-[#2e2720] rounded-xl bg-[#171411] p-12 text-center my-6">
                     <Bookmark
                         size={44}
-                        className="mx-auto text-cyan-400/30 mb-3"
+                        className="mx-auto text-[#6e665b] mb-3"
                     />
                     {entries.length === 0 ? (
                         <>
-                            <h3 className="font-mono text-base font-bold mb-1 text-white">
+                            <h3 className="font-mono text-base font-bold mb-1 text-[#f5f0e8]">
                                 Your List Is Empty
                             </h3>
-                            <p className="font-mono text-xs text-white/40 mb-6 max-w-sm mx-auto leading-relaxed">
+                            <p className="font-mono text-xs text-[#a89f91] mb-6 max-w-sm mx-auto leading-relaxed">
                                 Open any anime details page and click &quot;Add to List&quot; to build your personal library.
                             </p>
                             <Link
                                 href="/anime"
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-cyan-400 bg-white text-black font-mono text-xs font-bold shadow-[0_0_20px_rgba(6,182,212,0.35)] hover:bg-cyan-50 hover:shadow-[0_0_28px_rgba(6,182,212,0.5)] transition"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#c29b68] text-[#0f0d0b] font-mono text-xs font-semibold hover:bg-[#d4a373] transition"
                             >
                                 BROWSE ANIME →
                             </Link>
                         </>
                     ) : (
                         <>
-                            <h3 className="font-mono text-base font-bold mb-1 text-white">
+                            <h3 className="font-mono text-base font-bold mb-1 text-[#f5f0e8]">
                                 No Titles in &quot;{filter === "all" ? "List" : STATUS_LABELS[filter]}&quot;
                             </h3>
-                            <p className="font-mono text-xs text-white/40 mb-4 max-w-sm mx-auto">
+                            <p className="font-mono text-xs text-[#a89f91] mb-4 max-w-sm mx-auto">
                                 You don&apos;t have any anime sorted into this shelf yet.
                             </p>
                             <button
                                 type="button"
                                 onClick={() => setFilter("all")}
-                                className="font-mono text-xs text-cyan-300 hover:text-cyan-200 underline underline-offset-4"
+                                className="font-mono text-xs text-[#c29b68] hover:text-[#d4a373] underline underline-offset-4"
                             >
                                 View all titles ({entries.length}) →
                             </button>

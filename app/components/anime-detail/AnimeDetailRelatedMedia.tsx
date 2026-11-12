@@ -1,5 +1,7 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { AnimeRelatedMedia } from "../../data/anime";
+import { seedAnimePreview } from "./AnimeArchiveLoader";
 
 const RELATION_LABELS: Record<string, string> = {
     ADAPTATION: "Adaptation",
@@ -56,7 +58,14 @@ export default function AnimeDetailRelatedMedia({
 
                     const cardBody = (
                         <>
-                            <img src={item.poster} alt={item.title} />
+                            <Image
+                                src={item.poster}
+                                alt={item.title}
+                                width={96}
+                                height={128}
+                                className="object-cover"
+                                loading="lazy"
+                            />
 
                             <div className="anime-related-media-info">
                                 <span className="anime-related-media-relation">
@@ -102,6 +111,15 @@ export default function AnimeDetailRelatedMedia({
                             key={`${item.id}-${item.relationType}`}
                             href={`/anime/${item.id}`}
                             className="anime-related-media-card"
+                            onClick={() => {
+                                if (item.id) {
+                                    seedAnimePreview({
+                                        id: item.id,
+                                        title: item.title,
+                                        poster: item.poster,
+                                    });
+                                }
+                            }}
                         >
                             {cardBody}
                         </Link>

@@ -25,25 +25,25 @@ export default function WatchBreadcrumbs({
     return (
         <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-2 py-2.5 text-xs text-white/50 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex items-center gap-2 py-2.5 text-xs text-[#a89f91] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
             <Link
                 href="/browse"
-                className="inline-flex items-center gap-1.5 text-white/60 hover:text-white transition-colors duration-150 shrink-0"
+                className="inline-flex items-center gap-1.5 text-[#a89f91] hover:text-[#f5f0e8] transition-colors duration-150 shrink-0"
             >
-                <Home size={13} className="shrink-0 text-white/45" />
+                <Home size={13} className="shrink-0 text-[#6e665b]" />
                 <span>Home</span>
             </Link>
 
             <ChevronRight
                 size={12}
-                className="text-white/20 shrink-0"
+                className="text-[#6e665b] shrink-0"
                 aria-hidden="true"
             />
 
             <Link
                 href={`/anime/${animeId}`}
-                className="max-w-[110px] xs:max-w-[160px] sm:max-w-[280px] md:max-w-[420px] truncate text-white/60 hover:text-white transition-colors duration-150 shrink-0 font-medium"
+                className="max-w-[110px] xs:max-w-[160px] sm:max-w-[280px] md:max-w-[420px] truncate text-[#a89f91] hover:text-[#f5f0e8] transition-colors duration-150 shrink-0 font-medium"
                 title={animeTitle}
             >
                 {animeTitle ?? "Loading…"}
@@ -51,19 +51,19 @@ export default function WatchBreadcrumbs({
 
             <ChevronRight
                 size={12}
-                className="text-white/20 shrink-0"
+                className="text-[#6e665b] shrink-0"
                 aria-hidden="true"
             />
 
-            <span className="text-white/40 shrink-0">Watch</span>
+            <span className="text-[#6e665b] shrink-0">Watch</span>
 
             <ChevronRight
                 size={12}
-                className="text-white/20 shrink-0"
+                className="text-[#6e665b] shrink-0"
                 aria-hidden="true"
             />
 
-            <span className="font-mono text-xs font-semibold text-cyan-300 whitespace-nowrap shrink-0">
+            <span className="font-mono text-xs font-semibold text-[#c29b68] whitespace-nowrap shrink-0">
                 {isMovie
                     ? "Full Movie"
                     : seasonNumber > 1

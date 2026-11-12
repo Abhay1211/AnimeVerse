@@ -51,7 +51,7 @@ export default function AnimeVerseLogo({
         <text
           x="505"
           y="145"
-          className="logo-outline-text text-glow-cyan"
+          className="logo-outline-text text-glow-bronze"
         >
           VERSE
         </text>

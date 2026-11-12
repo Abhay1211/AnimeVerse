@@ -18,7 +18,7 @@ import {
     type LibraryStatus,
 } from "../lib/saved";
 import { STATUS_LABELS } from "../lib/library";
-import { getWatchProgress } from "../lib/watchProgress";
+import { getWatchProgress, type WatchProgressItem } from "../lib/watchProgress";
 
 export interface UseAnimeInteractionsOptions {
     anime: Anime | null;
@@ -40,6 +40,7 @@ export interface UseAnimeInteractionsResult {
     favoritePending: boolean;
     toggleFavorite: () => Promise<void>;
     continueEpisode: number | null;
+    watchProgress: WatchProgressItem | null;
 }
 
 export function useAnimeInteractions({
@@ -65,8 +66,8 @@ export function useAnimeInteractions({
 
     const [watchProgressState, setWatchProgressState] = useState<{
         key: string | null;
-        episode: number | null;
-    }>({ key: null, episode: null });
+        item: WatchProgressItem | null;
+    }>({ key: null, item: null });
 
     // Record this anime in the signed-in user's "Recently Viewed" list once its
     // detail data is available. Fire-and-forget with ref deduplication for React Strict Mode.
@@ -127,13 +128,13 @@ export function useAnimeInteractions({
                 if (!cancelled) {
                     setWatchProgressState({
                         key,
-                        episode: progress?.episode ?? null,
+                        item: progress,
                     });
                 }
             })
             .catch(() => {
                 if (!cancelled) {
-                    setWatchProgressState({ key, episode: null });
+                    setWatchProgressState({ key, item: null });
                 }
             });
 
@@ -143,10 +144,11 @@ export function useAnimeInteractions({
     }, [anime, authLoading, user]);
 
     const watchProgressKey = user && anime ? `${user.uid}:${anime.id}` : null;
-    const continueEpisode =
+    const watchProgress =
         watchProgressKey !== null && watchProgressState.key === watchProgressKey
-            ? watchProgressState.episode
+            ? watchProgressState.item
             : null;
+    const continueEpisode = watchProgress?.episode ?? null;
 
     // Check favorite status
     useEffect(() => {
@@ -304,5 +306,6 @@ export function useAnimeInteractions({
         favoritePending,
         toggleFavorite,
         continueEpisode,
+        watchProgress,
     };
 }

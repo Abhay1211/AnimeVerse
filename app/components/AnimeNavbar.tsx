@@ -1,51 +1,38 @@
 "use client";
 
 import {
-    Bookmark,
-    Calendar,
-    Eye,
-    Grid2X2,
-    Home,
-    User,
+    House,
+    PanelsTopLeft,
+    PlayCircle,
+    Search,
+    UserRound,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
 
-import { useAuthUser } from "../lib/useAuthUser";
-import AccountMenu from "./AccountMenu";
 import { LimelightNav, type NavItem } from "./ui/limelight-nav";
 
-// Profile/account access lives in the persistent top-right trigger now (see
-// the `account-trigger-wrap` below), not in this row — it used to be an
-// "auth"-flagged item here that resolved to /profile or /auth depending on
-// sign-in state; that same resolution now happens once, for the trigger.
 export default function AnimeNavbar() {
     const pathname = usePathname();
-    const { user } = useAuthUser();
 
-    const [menuOpen, setMenuOpen] = useState(false);
-    const profileBtnRef = useRef<HTMLButtonElement>(null);
+    const isHomeActive =
+        pathname === "/anime" || pathname.startsWith("/anime/");
+    const isBrowseActive =
+        pathname === "/browse" ||
+        pathname.startsWith("/browse/") ||
+        pathname.startsWith("/genre/");
+    const isSearchActive =
+        pathname === "/search" || pathname.startsWith("/search/");
+    const isContinueActive = pathname === "/profile/continue-watching";
+    const isProfileActive =
+        (pathname === "/profile" ||
+            pathname === "/auth" ||
+            pathname.startsWith("/profile/")) &&
+        !isContinueActive;
 
-    // Render-phase reset (the pattern AnimeSearch uses): close the account menu
-    // whenever the route changes or the user signs out — no effect needed.
-    const menuKey = `${pathname}|${user ? user.uid : "none"}`;
-    const [trackedMenuKey, setTrackedMenuKey] = useState(menuKey);
-    if (menuKey !== trackedMenuKey) {
-        setTrackedMenuKey(menuKey);
-        if (menuOpen) setMenuOpen(false);
-    }
-
-    const isHomeActive = pathname === "/anime" || pathname.startsWith("/anime/");
-    const isBrowseActive = pathname === "/browse" || pathname.startsWith("/genre/");
-    const isScheduleActive = pathname === "/schedule" || pathname.startsWith("/schedule/");
-    const isProfileActive = pathname === "/profile";
-    const isBookmarksActive = pathname === "/profile/my-list" || pathname === "/library";
-    const isRecentActive = pathname === "/profile/recently-watched" || pathname === "/recently-viewed";
-    const accountHref = user ? "/profile" : "/auth";
     const navItems: NavItem[] = [
         {
             id: "home",
-            icon: <Home size={18} aria-hidden="true" />,
+            icon: <House size={18} aria-hidden="true" />,
             label: "Home",
             href: "/anime",
             active: isHomeActive,
@@ -53,67 +40,37 @@ export default function AnimeNavbar() {
         },
         {
             id: "browse",
-            icon: <Grid2X2 size={18} aria-hidden="true" />,
+            icon: <PanelsTopLeft size={18} aria-hidden="true" />,
             label: "Browse",
             href: "/browse",
             active: isBrowseActive,
             ariaCurrent: isBrowseActive ? "page" : undefined,
         },
         {
-            id: "schedule",
-            icon: <Calendar size={18} aria-hidden="true" />,
-            label: "Schedule",
-            href: "/schedule",
-            active: isScheduleActive,
-            ariaCurrent: isScheduleActive ? "page" : undefined,
+            id: "search",
+            icon: <Search size={18} aria-hidden="true" />,
+            label: "Search",
+            href: "/search",
+            active: isSearchActive,
+            ariaCurrent: isSearchActive ? "page" : undefined,
+        },
+        {
+            id: "continue",
+            icon: <PlayCircle size={18} aria-hidden="true" />,
+            label: "Continue",
+            href: "/profile/continue-watching",
+            active: isContinueActive,
+            ariaCurrent: isContinueActive ? "page" : undefined,
         },
         {
             id: "profile",
-            icon: <User size={18} aria-hidden="true" />,
+            icon: <UserRound size={18} aria-hidden="true" />,
             label: "Profile",
-            href: user ? undefined : accountHref,
+            href: "/profile",
             active: isProfileActive,
             ariaCurrent: isProfileActive ? "page" : undefined,
-            onClick: user ? () => setMenuOpen((open) => !open) : undefined,
-            ariaHaspopup: user ? "menu" : undefined,
-            ariaExpanded: user ? menuOpen : undefined,
-            buttonRef: user ? profileBtnRef : undefined,
-        },
-        {
-            id: "bookmark",
-            icon: <Bookmark size={18} aria-hidden="true" />,
-            label: "Bookmarks",
-            href: "/profile/my-list",
-            active: isBookmarksActive,
-            ariaCurrent: isBookmarksActive ? "page" : undefined,
-        },
-        {
-            id: "recent",
-            icon: <Eye size={18} aria-hidden="true" />,
-            label: "Recently viewed",
-            href: "/profile/recently-watched",
-            active: isRecentActive,
-            ariaCurrent: isRecentActive ? "page" : undefined,
         },
     ];
 
-    return (
-        <>
-            <LimelightNav items={navItems} />
-
-        {/* Persistent account control — top-right, independent of the
-            bottom pill nav. Signed in: opens the account dropdown (below).
-            Signed out: links straight to /auth, taking over the path the
-            bottom nav's old Profile item used to provide. Nothing renders
-            while auth state is still resolving, so there's no signed-in/out
-            flash. */}
-        {menuOpen && user && (
-            <AccountMenu
-                user={user}
-                anchorRef={profileBtnRef}
-                onClose={() => setMenuOpen(false)}
-            />
-        )}
-        </>
-    );
+    return <LimelightNav items={navItems} />;
 }

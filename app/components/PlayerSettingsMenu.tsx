@@ -72,44 +72,44 @@ export default function PlayerSettingsMenu({
     return (
         <div
             ref={panelRef}
-            className="absolute right-3 top-14 z-30 max-h-[calc(100%-4.5rem)] w-[min(78vw,240px)] overflow-y-auto overscroll-contain rounded-xl border border-cyan-400/25 bg-[#060913]/95 p-4 font-mono text-xs shadow-[0_16px_48px_rgba(0,0,0,0.85),0_0_24px_rgba(6,182,212,0.15)] backdrop-blur-xl"
+            className="absolute right-3 top-14 z-30 max-h-[calc(100%-4.5rem)] w-[min(78vw,240px)] overflow-y-auto overscroll-contain rounded-xl border border-[#2e2720] bg-[#171411] p-4 font-mono text-xs"
         >
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
-                <span className="text-xs font-bold tracking-[0.14em] text-white/90">
+            <div className="mb-3 flex items-center justify-between border-b border-[#2e2720] pb-3">
+                <span className="text-xs font-bold tracking-[0.14em] text-[#f5f0e8]">
                     Settings
                 </span>
                 <button
                     type="button"
                     onClick={onClose}
-                    className="text-white/50 transition hover:text-cyan-300"
+                    className="text-[#6e665b] transition hover:text-[#f5f0e8]"
                     aria-label="Close settings"
                 >
                     <X className="h-4 w-4" />
                 </button>
             </div>
 
-            <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-cyan-400/90">
+            <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#c29b68]">
                 SUBTITLES
             </p>
 
             <button
                 type="button"
                 onClick={onLock}
-                className="mb-3 flex h-8 w-full items-center justify-between rounded-lg border border-white/10 bg-white/5 px-2.5 text-left text-xs text-white/80 transition hover:border-cyan-400/30 hover:bg-cyan-950/30 hover:text-cyan-200"
+                className="mb-3 flex h-8 w-full items-center justify-between rounded-lg border border-[#2e2720] bg-[#1e1a16] px-2.5 text-left text-xs text-[#a89f91] transition hover:border-[#6e665b] hover:bg-[#2e2720] hover:text-[#f5f0e8]"
             >
                 <span className="flex items-center gap-2">
-                    <Lock className="h-3.5 w-3.5 text-white/65" />
+                    <Lock className="h-3.5 w-3.5 text-[#6e665b]" />
                     <span>Lock Screen</span>
                 </span>
-                <span className="text-[10px] text-white/35">LOCK</span>
+                <span className="text-[10px] text-[#6e665b]">LOCK</span>
             </button>
 
             {/* Playback controls that live in the control bar on >=sm
                 screens but are hidden there on mobile — surfaced here so
                 every player control stays reachable at 360–412px. */}
-            <div className="mb-3 space-y-3 border-b border-white/10 pb-3 sm:hidden">
+            <div className="mb-3 space-y-3 border-b border-[#2e2720] pb-3 sm:hidden">
                 <div>
-                    <p className="mb-1.5 text-[10px] font-bold tracking-[0.18em] text-cyan-400/90">
+                    <p className="mb-1.5 text-[10px] font-bold tracking-[0.18em] text-[#c29b68]">
                         SUBTITLE TRACK
                     </p>
                     <div className="space-y-1">
@@ -118,13 +118,13 @@ export default function PlayerSettingsMenu({
                             onClick={() => onSelectSubtitle("off")}
                             className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[11px] transition ${
                                 activeSubtitleIndex === "off"
-                                    ? "border border-cyan-400/35 bg-cyan-950/40 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.2)]"
-                                    : "text-white/60 hover:bg-white/10"
+                                    ? "border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]"
+                                    : "text-[#a89f91] hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
                             }`}
                         >
                             <span>Off</span>
                             {activeSubtitleIndex === "off" && (
-                                <Check className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                                <Check className="h-3.5 w-3.5 shrink-0 text-[#c29b68]" />
                             )}
                         </button>
                         {subtitles.map((subtitle, index) => (
@@ -134,20 +134,20 @@ export default function PlayerSettingsMenu({
                                 onClick={() => onSelectSubtitle(index)}
                                 className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[11px] transition ${
                                     activeSubtitleIndex === index
-                                        ? "border border-cyan-400/35 bg-cyan-950/40 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.2)]"
-                                        : "text-white/60 hover:bg-white/10"
+                                        ? "border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]"
+                                        : "text-[#a89f91] hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
                                 }`}
                             >
                                 <span className="truncate">
                                     {subtitle.language || `Track ${index + 1}`}
                                 </span>
                                 {activeSubtitleIndex === index && (
-                                    <Check className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                                    <Check className="h-3.5 w-3.5 shrink-0 text-[#c29b68]" />
                                 )}
                             </button>
                         ))}
                         {subtitles.length === 0 && (
-                            <p className="px-2.5 py-1.5 text-[11px] text-white/35">
+                            <p className="px-2.5 py-1.5 text-[11px] text-[#6e665b]">
                                 No subtitles for this source
                             </p>
                         )}
@@ -156,7 +156,7 @@ export default function PlayerSettingsMenu({
 
                 {levels.length > 0 && (
                     <div>
-                        <p className="mb-1.5 text-[10px] font-bold tracking-[0.18em] text-cyan-400/90">
+                        <p className="mb-1.5 text-[10px] font-bold tracking-[0.18em] text-[#c29b68]">
                             QUALITY
                         </p>
                         {qualityAvailable ? (
@@ -166,13 +166,13 @@ export default function PlayerSettingsMenu({
                                     onClick={() => onChangeQuality(-1)}
                                     className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[11px] transition ${
                                         currentLevel < 0
-                                            ? "border border-cyan-400/35 bg-cyan-950/40 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.2)]"
-                                            : "text-white/60 hover:bg-white/10"
+                                            ? "border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]"
+                                            : "text-[#a89f91] hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
                                     }`}
                                 >
                                     <span>Auto</span>
                                     {currentLevel < 0 && (
-                                        <Check className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                                        <Check className="h-3.5 w-3.5 shrink-0 text-[#c29b68]" />
                                     )}
                                 </button>
                                 {sortedLevels.map((level) => (
@@ -184,19 +184,19 @@ export default function PlayerSettingsMenu({
                                         }
                                         className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[11px] transition ${
                                             currentLevel === level.index
-                                                ? "border border-cyan-400/35 bg-cyan-950/40 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.2)]"
-                                                : "text-white/60 hover:bg-white/10"
+                                                ? "border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]"
+                                                : "text-[#a89f91] hover:bg-[#1e1a16] hover:text-[#f5f0e8]"
                                         }`}
                                     >
                                         <span>{formatQuality(level)}</span>
                                         {currentLevel === level.index && (
-                                            <Check className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                                            <Check className="h-3.5 w-3.5 shrink-0 text-[#c29b68]" />
                                         )}
                                     </button>
                                 ))}
                             </div>
                         ) : (
-                            <p className="px-2.5 py-1.5 text-[11px] text-white/35">
+                            <p className="px-2.5 py-1.5 text-[11px] text-[#6e665b]">
                                 {levels.length === 1
                                     ? `Only ${formatQuality(levels[0])} available`
                                     : "Quality unavailable"}
@@ -211,14 +211,14 @@ export default function PlayerSettingsMenu({
                     aria-pressed={autoNext}
                     className={`flex h-8 w-full items-center justify-between rounded-lg border px-2.5 text-left text-[11px] transition ${
                         autoNext
-                            ? "border-cyan-400/35 bg-cyan-950/30 text-cyan-200"
-                            : "border-white/10 bg-white/5 text-white/80 hover:bg-white/10"
+                            ? "border-[#c29b68] bg-[#1e1a16] text-[#c29b68]"
+                            : "border-[#2e2720] bg-[#1e1a16] text-[#a89f91] hover:bg-[#2e2720] hover:text-[#f5f0e8]"
                     }`}
                 >
                     <span>Autoplay next episode</span>
                     <span
                         className={`text-[10px] font-bold ${
-                            autoNext ? "text-cyan-400" : "text-white/35"
+                            autoNext ? "text-[#c29b68]" : "text-[#6e665b]"
                         }`}
                     >
                         {autoNext ? "ON" : "OFF"}
@@ -226,7 +226,7 @@ export default function PlayerSettingsMenu({
                 </button>
             </div>
 
-            <div className="space-y-3 text-[11px] text-white/60">
+            <div className="space-y-3 text-[11px] text-[#a89f91]">
                 <div>
                     <div className="mb-2 flex items-center justify-between">
                         <span>Color</span>
@@ -245,7 +245,7 @@ export default function PlayerSettingsMenu({
                                 onClick={() => onChangeSubtitleColor(color)}
                                 className={`h-6 w-6 rounded-full border-2 transition ${
                                     subtitleColor === color
-                                        ? "border-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.6)]"
+                                        ? "border-[#c29b68] ring-2 ring-[#c29b68]/40"
                                         : "border-transparent"
                                 }`}
                                 style={{ backgroundColor: color }}
@@ -258,10 +258,10 @@ export default function PlayerSettingsMenu({
                 <label className="block">
                     <span className="mb-2 flex justify-between">
                         <span>BG Opacity</span>
-                        <span className="text-cyan-300 font-semibold">{subtitleOpacity}%</span>
+                        <span className="text-[#c29b68] font-semibold">{subtitleOpacity}%</span>
                     </span>
                     <input
-                        className="h-1 w-full accent-cyan-400"
+                        className="h-1 w-full accent-[#c29b68]"
                         type="range"
                         min="0"
                         max="100"
@@ -275,10 +275,10 @@ export default function PlayerSettingsMenu({
                 <label className="block">
                     <span className="mb-2 flex justify-between">
                         <span>Position</span>
-                        <span className="text-cyan-300 font-semibold">{subtitlePosition}%</span>
+                        <span className="text-[#c29b68] font-semibold">{subtitlePosition}%</span>
                     </span>
                     <input
-                        className="h-1 w-full accent-cyan-400"
+                        className="h-1 w-full accent-[#c29b68]"
                         type="range"
                         min="0"
                         max="100"
@@ -292,10 +292,10 @@ export default function PlayerSettingsMenu({
                 <label className="block">
                     <span className="mb-2 flex justify-between">
                         <span>Size</span>
-                        <span className="text-cyan-300 font-semibold">{subtitleSize}%</span>
+                        <span className="text-[#c29b68] font-semibold">{subtitleSize}%</span>
                     </span>
                     <input
-                        className="h-1 w-full accent-cyan-400"
+                        className="h-1 w-full accent-[#c29b68]"
                         type="range"
                         min="50"
                         max="150"

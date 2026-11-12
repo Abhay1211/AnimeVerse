@@ -65,24 +65,26 @@ export default function ExplorePage() {
 
     return (
         <main className="explore-page">
-            {activeVideo && (
-                <video
-                    key={activeVideo}
-                    className="explore-background-video"
-                    src={activeVideo}
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                />
-            )}
+            <div className="explore-backdrop-wrapper" aria-hidden="true">
+                {activeVideo && (
+                    <video
+                        key={activeVideo}
+                        className="explore-background-video"
+                        src={activeVideo}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                    />
+                )}
+                <div className="explore-video-overlay" />
+                <div className="explore-page-glow" />
+            </div>
 
-            <div className="explore-video-overlay" />
             <Link href="/" className="explore-back">
                 <ArrowLeft size={18} />
                 <span>Back</span>
             </Link>
-            <div className="explore-page-glow" />
 
             <section className="explore-container">
                 <div className="explore-heading">

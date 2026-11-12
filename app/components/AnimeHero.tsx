@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, LayoutGrid, Play } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
     useEffect,
@@ -9,6 +10,7 @@ import {
     type CSSProperties,
     type PointerEvent as ReactPointerEvent,
 } from "react";
+import { AnimeHeroSkeleton } from "./ui/AnimeSkeletons";
 
 type Anime = {
     id: string;
@@ -179,11 +181,7 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
     };
 
     if (total === 0) {
-        return (
-            <section className="anime-hero">
-                <div className="anime-hero-error">Loading...</div>
-            </section>
-        );
+        return <AnimeHeroSkeleton />;
     }
 
     const activeAnime = anime[activeIndex];
@@ -333,11 +331,19 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                 </p>
 
                 {activeAnime.logo ? (
-                    <img
-                        src={activeAnime.logo}
-                        alt={activeAnime.title}
-                        className="anime-hero-logo"
-                    />
+                    <>
+                        <h1 className="sr-only">{activeAnime.title}</h1>
+                        <Image
+                            src={activeAnime.logo}
+                            alt={activeAnime.title}
+                            width={280}
+                            height={84}
+                            className="anime-hero-logo"
+                            loading="eager"
+                            decoding="async"
+                            unoptimized={activeAnime.logo.endsWith(".svg")}
+                        />
+                    </>
                 ) : (
                     <h1 className="font-extrabold">{activeAnime.title}</h1>
                 )}

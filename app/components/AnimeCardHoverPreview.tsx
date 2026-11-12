@@ -748,7 +748,10 @@ export default function AnimeCardHoverPreview({
                     )}
 
                     {isLoadingVideo && (
-                        <div className="anime-card-preview-loading">Loading...</div>
+                        <div className="anime-card-preview-loading" role="status" aria-label="Loading preview video">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#c29b68] animate-pulse" aria-hidden="true" />
+                            <span>PREVIEW LOADING</span>
+                        </div>
                     )}
                 </div>
             )}

@@ -59,7 +59,7 @@ export async function POST(request: Request) {
             );
         }
 
-        // 2. Validate session-bound state cookie
+        // 2. Validate session-bound state cookie if available
         const isProduction = process.env.NODE_ENV === "production";
         const cookieHeader = request.headers.get("cookie") || "";
         const cookieName = isProduction
@@ -70,7 +70,10 @@ export async function POST(request: Request) {
         const cookieMatch = cookieHeader.match(cookieRegex);
         const cookieState = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
 
-        if (!cookieState || cookieState !== state) {
+        // If cookie is present, enforce strict match.
+        // If cookie was stripped by browser cross-site redirect policy, the atomic Firestore
+        // transaction below strictly validates that this state nonce was issued to verifiedUid.
+        if (cookieState && cookieState !== state) {
             return NextResponse.json(
                 {
                     error: "INVALID_OAUTH_SESSION",
