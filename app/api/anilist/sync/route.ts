@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { decryptToken, verifyFirebaseUser } from "../../../lib/server/crypto";
 import { getAdminDb } from "../../../lib/server/firebaseAdmin";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
 const ANILIST_GRAPHQL_ENDPOINT = "https://graphql.anilist.co";
 const RATE_LIMIT_COOLDOWN_MS = 3000; // 3 seconds between successive syncs
 const RATE_LIMIT_WINDOW_MS = 60000; // 1-minute window
@@ -48,7 +52,11 @@ async function handleLibrarySync(verifiedUid: string) {
     if (!secretDoc.exists) {
         return NextResponse.json(
             {
-                error: "ANILIST_NOT_CONNECTED",
+                success: false,
+                error: {
+                    code: "ANILIST_NOT_CONNECTED",
+                    message: "No AniList account is currently connected to your profile.",
+                },
                 message: "No AniList account is currently connected to your profile.",
             },
             { status: 400 }
@@ -66,7 +74,11 @@ async function handleLibrarySync(verifiedUid: string) {
     } catch {
         return NextResponse.json(
             {
-                error: "DECRYPTION_FAILED",
+                success: false,
+                error: {
+                    code: "DECRYPTION_FAILED",
+                    message: "Failed to read AniList credentials. Please reconnect in your profile.",
+                },
                 message: "Failed to read AniList credentials. Please reconnect in your profile.",
             },
             { status: 500 }
@@ -96,7 +108,11 @@ async function handleLibrarySync(verifiedUid: string) {
     if (viewerRes.status === 401) {
         return NextResponse.json(
             {
-                error: "ANILIST_TOKEN_EXPIRED",
+                success: false,
+                error: {
+                    code: "ANILIST_TOKEN_EXPIRED",
+                    message: "AniList access token has expired. Please reconnect in your profile.",
+                },
                 message: "AniList access token has expired. Please reconnect in your profile.",
             },
             { status: 403 }
@@ -106,7 +122,11 @@ async function handleLibrarySync(verifiedUid: string) {
     if (!viewerRes.ok) {
         return NextResponse.json(
             {
-                error: "ANILIST_QUERY_FAILED",
+                success: false,
+                error: {
+                    code: "ANILIST_QUERY_FAILED",
+                    message: "Unable to reach AniList API. Please try again later.",
+                },
                 message: "Unable to reach AniList API. Please try again later.",
             },
             { status: 502 }
@@ -118,7 +138,11 @@ async function handleLibrarySync(verifiedUid: string) {
     if (!viewerId) {
         return NextResponse.json(
             {
-                error: "NO_VIEWER",
+                success: false,
+                error: {
+                    code: "NO_VIEWER",
+                    message: "Could not identify AniList authenticated user.",
+                },
                 message: "Could not identify AniList authenticated user.",
             },
             { status: 400 }
@@ -180,7 +204,11 @@ async function handleLibrarySync(verifiedUid: string) {
     if (collRes.status === 401) {
         return NextResponse.json(
             {
-                error: "ANILIST_TOKEN_EXPIRED",
+                success: false,
+                error: {
+                    code: "ANILIST_TOKEN_EXPIRED",
+                    message: "AniList access token has expired. Please reconnect in your profile.",
+                },
                 message: "AniList access token has expired. Please reconnect in your profile.",
             },
             { status: 403 }
@@ -190,7 +218,11 @@ async function handleLibrarySync(verifiedUid: string) {
     if (!collRes.ok) {
         return NextResponse.json(
             {
-                error: "COLLECTION_QUERY_FAILED",
+                success: false,
+                error: {
+                    code: "COLLECTION_QUERY_FAILED",
+                    message: "Failed to retrieve user's anime list from AniList.",
+                },
                 message: "Failed to retrieve user's anime list from AniList.",
             },
             { status: 502 }
@@ -199,11 +231,16 @@ async function handleLibrarySync(verifiedUid: string) {
 
     const collJson = await collRes.json();
     if (collJson?.errors?.length) {
-        return NextResponse.json(
-            {
-                error: "COLLECTION_GRAPHQL_ERROR",
-                message: collJson.errors[0]?.message || "AniList returned an error querying your lists.",
-            },
+        const collErrorMsg = collJson?.errors?.[0]?.message || "AniList returned an error querying your lists.";
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: {
+                        code: "COLLECTION_GRAPHQL_ERROR",
+                        message: collErrorMsg,
+                    },
+                    message: collErrorMsg,
+                },
             { status: 400 }
         );
     }
@@ -439,10 +476,14 @@ export async function POST(request: Request) {
 
         if (!rawAnimeId || !/^\d+$/.test(rawAnimeId)) {
             return NextResponse.json(
-                {
-                    error: "INVALID_ANIME_ID",
+            {
+                success: false,
+                error: {
+                    code: "INVALID_ANIME_ID",
                     message: "Valid numeric AniList anime ID is required.",
                 },
+                message: "Valid numeric AniList anime ID is required.",
+            },
                 { status: 400 }
             );
         }
@@ -455,10 +496,14 @@ export async function POST(request: Request) {
 
         if (!Number.isInteger(episode) || episode < 1 || episode > 2000) {
             return NextResponse.json(
-                {
-                    error: "INVALID_EPISODE",
+            {
+                success: false,
+                error: {
+                    code: "INVALID_EPISODE",
                     message: "Episode number must be an integer between 1 and 2000.",
                 },
+                message: "Episode number must be an integer between 1 and 2000.",
+            },
                 { status: 400 }
             );
         }
@@ -560,7 +605,11 @@ export async function POST(request: Request) {
         if (!rateLimitResult.success) {
             return NextResponse.json(
                 {
-                    error: rateLimitResult.error,
+                    success: false,
+                    error: {
+                        code: rateLimitResult.error,
+                        message: rateLimitResult.message,
+                    },
                     message: rateLimitResult.message,
                 },
                 { status: rateLimitResult.status }
@@ -580,10 +629,14 @@ export async function POST(request: Request) {
         } catch (decryptErr) {
             console.error("Token decryption failed for user:", verifiedUid, decryptErr);
             return NextResponse.json(
-                {
-                    error: "DECRYPTION_FAILED",
+            {
+                success: false,
+                error: {
+                    code: "DECRYPTION_FAILED",
                     message: "Failed to read AniList credentials. Please reconnect your AniList account in your profile.",
                 },
+                message: "Failed to read AniList credentials. Please reconnect your AniList account in your profile.",
+            },
                 { status: 500 }
             );
         }
@@ -621,30 +674,43 @@ export async function POST(request: Request) {
 
         if (preflightResponse.status === 401) {
             return NextResponse.json(
-                {
-                    error: "ANILIST_TOKEN_EXPIRED",
+            {
+                success: false,
+                error: {
+                    code: "ANILIST_TOKEN_EXPIRED",
                     message: "AniList access token has expired or been revoked. Please reconnect in your profile.",
                 },
+                message: "AniList access token has expired or been revoked. Please reconnect in your profile.",
+            },
                 { status: 403 }
             );
         }
 
         if (!preflightResponse.ok) {
             return NextResponse.json(
-                {
-                    error: "ANILIST_QUERY_FAILED",
+            {
+                success: false,
+                error: {
+                    code: "ANILIST_QUERY_FAILED",
                     message: "Unable to reach AniList API. Please try again later.",
                 },
+                message: "Unable to reach AniList API. Please try again later.",
+            },
                 { status: 502 }
             );
         }
 
         const preflightData = await preflightResponse.json();
         if (preflightData?.errors?.length && !preflightData?.data?.Media) {
+            const preflightErrorMsg = preflightData?.errors?.[0]?.message || "AniList media query failed.";
             return NextResponse.json(
                 {
-                    error: "ANILIST_GRAPHQL_ERROR",
-                    message: preflightData.errors[0]?.message || "AniList media query failed.",
+                    success: false,
+                    error: {
+                        code: "ANILIST_GRAPHQL_ERROR",
+                        message: preflightErrorMsg,
+                    },
+                    message: preflightErrorMsg,
                 },
                 { status: 400 }
             );
@@ -656,10 +722,14 @@ export async function POST(request: Request) {
 
         if (!media) {
             return NextResponse.json(
-                {
-                    error: "MEDIA_NOT_FOUND",
+            {
+                success: false,
+                error: {
+                    code: "MEDIA_NOT_FOUND",
                     message: "Anime was not found on AniList for the given ID.",
                 },
+                message: "Anime was not found on AniList for the given ID.",
+            },
                 { status: 404 }
             );
         }
@@ -672,10 +742,15 @@ export async function POST(request: Request) {
             media.episodes > 0 &&
             episode > media.episodes
         ) {
+            const outOfBoundsMsg = `Episode ${episode} exceeds AniList's total episodes (${media.episodes}) for this entry. Season numbering may differ from the provider.`;
             return NextResponse.json(
                 {
-                    error: "EPISODE_OUT_OF_BOUNDS",
-                    message: `Episode ${episode} exceeds AniList's total episodes (${media.episodes}) for this entry. Season numbering may differ from the provider.`,
+                    success: false,
+                    error: {
+                        code: "EPISODE_OUT_OF_BOUNDS",
+                        message: outOfBoundsMsg,
+                    },
+                    message: outOfBoundsMsg,
                 },
                 { status: 422 }
             );
@@ -868,10 +943,14 @@ export async function POST(request: Request) {
 
         if (mutationResponse.status === 401) {
             return NextResponse.json(
-                {
-                    error: "ANILIST_TOKEN_EXPIRED",
+            {
+                success: false,
+                error: {
+                    code: "ANILIST_TOKEN_EXPIRED",
                     message: "AniList authorization expired during sync. Please reconnect in your profile.",
                 },
+                message: "AniList authorization expired during sync. Please reconnect in your profile.",
+            },
                 { status: 403 }
             );
         }
@@ -880,22 +959,29 @@ export async function POST(request: Request) {
             const errText = await mutationResponse.text();
             console.error("AniList SaveMediaListEntry mutation failed:", mutationResponse.status, errText);
             return NextResponse.json(
-                {
-                    error: "MUTATION_FAILED",
+            {
+                success: false,
+                error: {
+                    code: "MUTATION_FAILED",
                     message: "Failed to update AniList media list entry.",
                 },
+                message: "Failed to update AniList media list entry.",
+            },
                 { status: 502 }
             );
         }
 
         const mutationData = await mutationResponse.json();
         if (mutationData?.errors?.length) {
+            const mutErrorMsg = mutationData?.errors?.[0]?.message || "Failed to update AniList media list entry.";
             return NextResponse.json(
                 {
-                    error: "MUTATION_FAILED",
-                    message:
-                        mutationData.errors[0]?.message ||
-                        "Failed to update AniList media list entry.",
+                    success: false,
+                    error: {
+                        code: "MUTATION_FAILED",
+                        message: mutErrorMsg,
+                    },
+                    message: mutErrorMsg,
                 },
                 { status: 400 }
             );
@@ -904,10 +990,14 @@ export async function POST(request: Request) {
 
         if (!savedEntry) {
             return NextResponse.json(
-                {
-                    error: "MUTATION_EMPTY",
+            {
+                success: false,
+                error: {
+                    code: "MUTATION_EMPTY",
                     message: "No entry was returned after AniList update.",
                 },
+                message: "No entry was returned after AniList update.",
+            },
                 { status: 502 }
             );
         }
@@ -928,7 +1018,11 @@ export async function POST(request: Request) {
         console.error("Internal error in AniList sync route:", err);
         return NextResponse.json(
             {
-                error: "INTERNAL_ERROR",
+                success: false,
+                error: {
+                    code: "INTERNAL_ERROR",
+                    message: "An internal error occurred while syncing progress to AniList.",
+                },
                 message: "An internal error occurred while syncing progress to AniList.",
             },
             { status: 500 }
@@ -943,7 +1037,14 @@ export async function GET(request: Request) {
             verifiedUid = await verifyFirebaseUser(request);
         } catch {
             return NextResponse.json(
-                { error: "UNAUTHORIZED", message: "Authentication required." },
+                {
+                    success: false,
+                    error: {
+                        code: "UNAUTHORIZED",
+                        message: "Authentication required.",
+                    },
+                    message: "Authentication required.",
+                },
                 { status: 401 }
             );
         }
@@ -952,10 +1053,14 @@ export async function GET(request: Request) {
         const rawAnimeId = (searchParams.get("animeId") || "").trim();
         if (!rawAnimeId || !/^\d+$/.test(rawAnimeId)) {
             return NextResponse.json(
-                {
-                    error: "INVALID_ANIME_ID",
+            {
+                success: false,
+                error: {
+                    code: "INVALID_ANIME_ID",
                     message: "Numeric AniList animeId required.",
                 },
+                message: "Numeric AniList animeId required.",
+            },
                 { status: 400 }
             );
         }
@@ -985,10 +1090,14 @@ export async function GET(request: Request) {
             });
         } catch {
             return NextResponse.json(
-                {
-                    error: "DECRYPTION_FAILED",
+            {
+                success: false,
+                error: {
+                    code: "DECRYPTION_FAILED",
                     message: "Failed to read AniList credentials.",
                 },
+                message: "Failed to read AniList credentials.",
+            },
                 { status: 500 }
             );
         }
@@ -1022,20 +1131,28 @@ export async function GET(request: Request) {
 
         if (response.status === 401) {
             return NextResponse.json(
-                {
-                    error: "ANILIST_TOKEN_EXPIRED",
+            {
+                success: false,
+                error: {
+                    code: "ANILIST_TOKEN_EXPIRED",
                     message: "AniList token expired or revoked.",
                 },
+                message: "AniList token expired or revoked.",
+            },
                 { status: 403 }
             );
         }
 
         if (!response.ok) {
             return NextResponse.json(
-                {
-                    error: "ANILIST_QUERY_FAILED",
+            {
+                success: false,
+                error: {
+                    code: "ANILIST_QUERY_FAILED",
                     message: "Failed to query AniList API.",
                 },
+                message: "Failed to query AniList API.",
+            },
                 { status: 502 }
             );
         }
@@ -1052,7 +1169,11 @@ export async function GET(request: Request) {
     } catch {
         return NextResponse.json(
             {
-                error: "INTERNAL_ERROR",
+                success: false,
+                error: {
+                    code: "INTERNAL_ERROR",
+                    message: "Failed to retrieve AniList sync info.",
+                },
                 message: "Failed to retrieve AniList sync info.",
             },
             { status: 500 }

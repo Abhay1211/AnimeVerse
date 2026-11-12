@@ -22,6 +22,7 @@ import PlayerSettingsMenu, {
     formatQuality,
     type QualityLevel,
 } from "./PlayerSettingsMenu";
+import { getHighestQualityPreference } from "../lib/playbackPreferences";
 
 type AnimeVerseVideoPlayerProps = {
     src: string;
@@ -475,9 +476,31 @@ export default function AnimeVerseVideoPlayer({
                     })
                 );
                 setLevels(parsed);
-                setCurrentLevel(
-                    hls && !hls.autoLevelEnabled ? hls.currentLevel : -1
-                );
+
+                // Auto Highest Quality enforcement:
+                // If user prefers highest quality and multiple levels exist, select the top resolution
+                const preferHighest = getHighestQualityPreference();
+                if (preferHighest && parsed.length > 0 && hls) {
+                    let bestIdx = 0;
+                    let bestHeight = 0;
+                    let bestBitrate = 0;
+                    for (const lvl of parsed) {
+                        if (
+                            lvl.height > bestHeight ||
+                            (lvl.height === bestHeight && lvl.bitrate > bestBitrate)
+                        ) {
+                            bestHeight = lvl.height;
+                            bestBitrate = lvl.bitrate;
+                            bestIdx = lvl.index;
+                        }
+                    }
+                    hls.currentLevel = bestIdx;
+                    setCurrentLevel(bestIdx);
+                } else {
+                    setCurrentLevel(
+                        hls && !hls.autoLevelEnabled ? hls.currentLevel : -1
+                    );
+                }
             });
             hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
                 setCurrentLevel(

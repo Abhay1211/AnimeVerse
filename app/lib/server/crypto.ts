@@ -11,11 +11,19 @@ export interface EncryptedData {
 }
 
 function getEncryptionKey(): Buffer {
-    const rawKey = process.env.ANILIST_TOKEN_ENCRYPTION_KEY?.trim();
+    let rawKey = process.env.ANILIST_TOKEN_ENCRYPTION_KEY?.trim();
     if (!rawKey) {
         throw new Error(
             "ANILIST_TOKEN_ENCRYPTION_KEY is not defined in server environment variables."
         );
+    }
+
+    // Strip surrounding double or single quotes if present (common Vercel env var formatting artifact)
+    if (
+        (rawKey.startsWith('"') && rawKey.endsWith('"')) ||
+        (rawKey.startsWith("'") && rawKey.endsWith("'"))
+    ) {
+        rawKey = rawKey.slice(1, -1).trim();
     }
 
     // Support 64-character hex string (32 bytes) or raw 32-character utf-8 string

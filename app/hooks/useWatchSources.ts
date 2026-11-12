@@ -37,6 +37,7 @@ export interface UseWatchSourcesResult {
     providerList: WatchProvider[];
     loading: boolean;
     error: string | null;
+    notice: string | null;
     paramsValid: boolean;
     providerSessionKey: string;
     handleProviderFailure: (failedProviderId: string, orderedIds: string[]) => void;
@@ -55,6 +56,7 @@ export function useWatchSources({
     const [providerList, setProviderList] = useState<WatchProvider[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
 
     const paramsValid =
         Boolean(animeId) &&
@@ -93,6 +95,20 @@ export function useWatchSources({
                 query.set("episode", String(episode));
                 query.set("type", type);
                 query.set("provider", nextProviderId);
+                router.replace(
+                    `/anime/${animeId}/watch?${query.toString()}`
+                );
+                return;
+            }
+
+            // If dub failed on all providers, fall back gracefully to sub once with notice
+            if (type === "dub") {
+                setNotice("English dub is unavailable for this episode. Switched to English subtitles.");
+                const query = new URLSearchParams();
+                query.set("episode", String(episode));
+                query.set("type", "sub");
+                const fallbackProvider = orderedIds[0] || "megaplay";
+                query.set("provider", fallbackProvider);
                 router.replace(
                     `/anime/${animeId}/watch?${query.toString()}`
                 );
@@ -213,6 +229,7 @@ export function useWatchSources({
         providerList,
         loading: displayLoading,
         error: displayError,
+        notice,
         paramsValid,
         providerSessionKey,
         handleProviderFailure,

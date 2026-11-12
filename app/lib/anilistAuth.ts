@@ -11,6 +11,39 @@ export interface AniListConnectionData {
     connectedAt: number;
 }
 
+async function safeParseJsonResponse<T = Record<string, unknown>>(
+    response: Response,
+    fallbackErrorMessage: string = "Request failed"
+): Promise<{ ok: boolean; data?: T; error?: string }> {
+    let text = "";
+    try {
+        text = await response.text();
+    } catch (readErr) {
+        return {
+            ok: false,
+            error: `${fallbackErrorMessage}: failed to read response body (${readErr instanceof Error ? readErr.message : "network error"})`,
+        };
+    }
+
+    if (!text || text.trim().length === 0) {
+        return {
+            ok: false,
+            error: `${fallbackErrorMessage}: server returned an empty response (HTTP ${response.status})`,
+        };
+    }
+
+    try {
+        const json = JSON.parse(text);
+        return { ok: response.ok, data: json };
+    } catch {
+        // Response was not JSON (e.g. HTML error page from gateway or serverless crash)
+        const preview = text.slice(0, 150).replace(/<[^>]+>/g, " ").trim();
+        return {
+            ok: false,
+            error: `${fallbackErrorMessage}: server responded with non-JSON content (HTTP ${response.status}${preview ? ` - ${preview}` : ""})`,
+        };
+    }
+}
 export interface SyncResult {
     success: boolean;
     skipped?: boolean;
@@ -49,15 +82,26 @@ export async function getAniListAuthUrl(
         );
 
         if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
+            const parsed = await safeParseJsonResponse<{ message?: string }>(
+                response,
+                "Unable to retrieve AniList authorization endpoint"
+            );
             return {
                 configured: false,
                 message:
-                    errData.message ||
+                    parsed.data?.message ||
+                    parsed.error ||
                     "Unable to retrieve AniList authorization endpoint.",
             };
         }
-        return await response.json();
+        const parsed = await safeParseJsonResponse<{ configured: boolean; authUrl?: string; message?: string }>(
+            response,
+            "Unable to parse AniList authorization endpoint"
+        );
+        return parsed.data || {
+            configured: false,
+            message: parsed.error || "Unable to retrieve AniList authorization endpoint.",
+        };
     } catch {
         return {
             configured: false,
@@ -90,10 +134,21 @@ export async function exchangeAniListCode(
         body: JSON.stringify({ code, state, redirectUri }),
     });
 
-    const data = await response.json();
+    const parsed = await safeParseJsonResponse<{
+        success?: boolean;
+        anilist?: AniListConnectionData;
+        message?: string;
+        error?: { message?: string } | string;
+    }>(response, "Failed to exchange AniList authorization code");
 
-    if (!response.ok || !data.success || !data.anilist) {
-        throw new Error(data.message || "Failed to exchange AniList code.");
+    const data = parsed.data;
+    if (!response.ok || !data || !data.success || !data.anilist) {
+        const errorMsg =
+            data?.message ||
+            (typeof data?.error === "object" ? data.error?.message : data?.error) ||
+            parsed.error ||
+            "Failed to exchange AniList code.";
+        throw new Error(errorMsg);
     }
 
     return data.anilist as AniListConnectionData;
@@ -143,10 +198,20 @@ export async function disconnectAniList(uid: string): Promise<void> {
         },
     });
 
-    const data = await response.json().catch(() => ({}));
+    const parsed = await safeParseJsonResponse<{
+        success?: boolean;
+        message?: string;
+        error?: { message?: string } | string;
+    }>(response, "Failed to unlink AniList account");
 
-    if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to unlink AniList account on the server.");
+    const data = parsed.data;
+    if (!response.ok || !data?.success) {
+        const errorMsg =
+            data?.message ||
+            (typeof data?.error === "object" ? data.error?.message : data?.error) ||
+            parsed.error ||
+            "Failed to unlink AniList account on the server.";
+        throw new Error(errorMsg);
     }
 
     // Client-side cache update to match server state
@@ -217,9 +282,18 @@ export async function syncEpisodeToAniList(
         }),
     });
 
-    const data = await response.json();
-    if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to sync progress to AniList.");
+    const parsed = await safeParseJsonResponse<SyncResult & {
+        error?: { message?: string } | string;
+    }>(response, "Failed to sync progress to AniList");
+
+    const data = parsed.data;
+    if (!response.ok || !data?.success) {
+        const errorMsg =
+            data?.message ||
+            (typeof data?.error === "object" ? data.error?.message : data?.error) ||
+            parsed.error ||
+            "Failed to sync progress to AniList.";
+        throw new Error(errorMsg);
     }
 
     return data as SyncResult;
@@ -254,9 +328,18 @@ export async function syncAniListLibrary(): Promise<LibrarySyncResult> {
         body: JSON.stringify({ action: "sync_library" }),
     });
 
-    const data = await response.json();
-    if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to synchronize AniList library.");
+    const parsed = await safeParseJsonResponse<LibrarySyncResult & {
+        error?: { message?: string } | string;
+    }>(response, "Failed to synchronize AniList library");
+
+    const data = parsed.data;
+    if (!response.ok || !data?.success) {
+        const errorMsg =
+            data?.message ||
+            (typeof data?.error === "object" ? data.error?.message : data?.error) ||
+            parsed.error ||
+            "Failed to synchronize AniList library.";
+        throw new Error(errorMsg);
     }
 
     return data as LibrarySyncResult;
@@ -287,7 +370,16 @@ export async function fetchAniListMediaEntry(animeId: string): Promise<{
             }
         );
         if (!res.ok) return null;
-        return await res.json();
+        const parsed = await safeParseJsonResponse<{
+            connected: boolean;
+            mediaList?: {
+                id: number;
+                progress: number | null;
+                status: string | null;
+                repeat: number | null;
+            } | null;
+        }>(res, "Failed to fetch media entry");
+        return parsed.data ?? null;
     } catch {
         return null;
     }

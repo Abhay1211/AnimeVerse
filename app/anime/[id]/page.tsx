@@ -28,6 +28,7 @@ import {
 import { useAnimeInteractions } from "../../hooks/useAnimeInteractions";
 import { useAuthUser } from "../../lib/useAuthUser";
 import { getCachedAnime, setCachedAnime } from "../../lib/animeCache";
+import { getAudioPreference } from "../../lib/playbackPreferences";
 
 export default function AnimeDetailPage() {
     const params = useParams();
@@ -402,8 +403,9 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
     const startWatching = () => {
         if (!anime) return;
 
+        const preferredAudio = getAudioPreference();
         router.push(
-            `/anime/${anime.id}/watch?episode=${selectedEpisode}&type=sub&provider=${encodeURIComponent(
+            `/anime/${anime.id}/watch?episode=${selectedEpisode}&type=${preferredAudio}&provider=${encodeURIComponent(
                 selectedProvider
             )}`
         );

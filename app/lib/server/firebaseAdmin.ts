@@ -35,18 +35,33 @@ export function getFirebaseAdminApp(): App {
 
     if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
         try {
-            const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY.trim();
+            let raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY.trim();
+            // Strip surrounding double or single quotes if present (common Vercel env var formatting artifact)
+            if (
+                (raw.startsWith('"') && raw.endsWith('"')) ||
+                (raw.startsWith("'") && raw.endsWith("'"))
+            ) {
+                raw = raw.slice(1, -1).trim();
+            }
+
             const decoded = raw.startsWith("{")
                 ? raw
                 : Buffer.from(raw, "base64").toString("utf8");
             const parsed = JSON.parse(decoded);
+            const rawPk = (parsed.private_key || parsed.privateKey || "").trim();
+            const cleanPk = (
+                (rawPk.startsWith('"') && rawPk.endsWith('"')) ||
+                (rawPk.startsWith("'") && rawPk.endsWith("'"))
+                    ? rawPk.slice(1, -1).trim()
+                    : rawPk
+            )
+                .replace(/\\r/g, "")
+                .replace(/\\n/g, "\n");
+
             credentialOptions = {
                 projectId: parsed.project_id || parsed.projectId,
                 clientEmail: parsed.client_email || parsed.clientEmail,
-                privateKey: (parsed.private_key || parsed.privateKey || "").replace(
-                    /\\n/g,
-                    "\n"
-                ),
+                privateKey: cleanPk,
             };
         } catch (err) {
             console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", err);
@@ -57,11 +72,20 @@ export function getFirebaseAdminApp(): App {
         const projectId =
             process.env.FIREBASE_PROJECT_ID ||
             process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-        const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-        const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(
-            /\\n/g,
-            "\n"
-        );
+        const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+        let rawPk = (process.env.FIREBASE_PRIVATE_KEY || "").trim();
+
+        // Strip surrounding double or single quotes if present
+        if (
+            (rawPk.startsWith('"') && rawPk.endsWith('"')) ||
+            (rawPk.startsWith("'") && rawPk.endsWith("'"))
+        ) {
+            rawPk = rawPk.slice(1, -1).trim();
+        }
+
+        const privateKey = rawPk
+            .replace(/\\r/g, "")
+            .replace(/\\n/g, "\n");
 
         if (projectId && clientEmail && privateKey) {
             credentialOptions = { projectId, clientEmail, privateKey };

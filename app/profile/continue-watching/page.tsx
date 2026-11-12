@@ -292,7 +292,7 @@ export default function ContinueWatchingPage() {
                                         <Link
                                             href={`/anime/${encodeURIComponent(
                                                 item.animeId
-                                            )}/watch?episode=${item.episode}&type=sub`}
+                                            )}/watch?episode=${item.episode}&type=${item.audio ?? "sub"}`}
                                             className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#c29b68] hover:text-[#d4a373] transition"
                                         >
                                             {isFinished ? (

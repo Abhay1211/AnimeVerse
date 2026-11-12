@@ -3,6 +3,9 @@ import crypto from "crypto";
 import { verifyFirebaseUser } from "../../../../lib/server/crypto";
 import { getAdminDb } from "../../../../lib/server/firebaseAdmin";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
     try {
         const clientId =

@@ -3,6 +3,9 @@ import { FieldValue } from "firebase-admin/firestore";
 import { verifyFirebaseUser } from "../../../../lib/server/crypto";
 import { getAdminDb } from "../../../../lib/server/firebaseAdmin";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
     try {
         let verifiedUid: string;

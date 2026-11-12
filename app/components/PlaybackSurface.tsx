@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef } from "react";
 import type { VideoSourceKind } from "../lib/providers/types";
 import type { VideoSubtitle } from "../lib/providers/types";
+import { getHighestQualityPreference } from "../lib/playbackPreferences";
 
 // Every currently-registered provider (MegaPlay/VidRift) is
 // `kind: "iframe"` — the "direct" branch below (AnimeVerseVideoPlayer, and
@@ -330,7 +331,9 @@ export default function PlaybackSurface({
             // When VidRift reports its player state with available qualities,
             // choose 1080p if available, or the highest available resolution.
             // Only apply once per source load so subsequent manual user picks are never overwritten.
+            const shouldAutoHighestQuality = getHighestQualityPreference();
             if (
+                shouldAutoHighestQuality &&
                 (record.type === "vidrift:state" || payload.type === "vidrift:state") &&
                 !initialQualityAppliedRef.current
             ) {
@@ -444,15 +447,17 @@ export default function PlaybackSurface({
             onReady?.();
             if (iframeRef.current?.contentWindow) {
                 try {
-                    // VidRift: announce 1080p quality preference upfront and request state
+                    // VidRift: announce 1080p quality preference upfront and request state if highest quality enabled
                     if (url.includes("vidrift.net")) {
-                        iframeRef.current.contentWindow.postMessage(
-                            {
-                                type: "vidrift:quality-preference",
-                                label: "1080p",
-                            },
-                            "*"
-                        );
+                        if (getHighestQualityPreference()) {
+                            iframeRef.current.contentWindow.postMessage(
+                                {
+                                    type: "vidrift:quality-preference",
+                                    label: "1080p",
+                                },
+                                "*"
+                            );
+                        }
                         iframeRef.current.contentWindow.postMessage(
                             { type: "vidrift:get-state" },
                             "*"

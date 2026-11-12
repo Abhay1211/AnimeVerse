@@ -26,6 +26,7 @@ import {
 } from "../../../hooks/useWatchSources";
 import { useWatchProgressSync } from "../../../hooks/useWatchProgressSync";
 import { useAniListProgressSync } from "../../../hooks/useAniListProgressSync";
+import { getAudioPreference } from "../../../lib/playbackPreferences";
 
 export default function WatchPage() {
     const params = useParams();
@@ -33,12 +34,31 @@ export default function WatchPage() {
 
     const animeId = String(params.id);
     const episode = Number(searchParams.get("episode") ?? "1");
+    const rawType = searchParams.get("type");
+
+    // Audio Preference Hierarchy:
+    // 1. Explicit URL parameter (?type=dub / ?type=sub) if provided
+    // 2. Persisted user preference (getAudioPreference()) if query param absent
+    // 3. Fallback to "sub"
     const type: AudioType =
-        searchParams.get("type") === "dub" ? "dub" : "sub";
+        rawType === "dub" || rawType === "sub"
+            ? rawType
+            : (typeof window !== "undefined" ? getAudioPreference() : "sub");
 
     const provider = searchParams.get("provider");
     const selectedProvider = provider;
     const router = useRouter();
+
+    // Sync URL when type is missing from query string to ensure consistent bookmarking/sharing
+    useEffect(() => {
+        if (!rawType && animeId) {
+            const query = new URLSearchParams(searchParams.toString());
+            query.set("episode", String(episode));
+            query.set("type", type);
+            if (provider) query.set("provider", provider);
+            router.replace(`/anime/${animeId}/watch?${query.toString()}`);
+        }
+    }, [rawType, animeId, episode, type, provider, searchParams, router]);
     const { user, loading: authLoading } = useAuthUser();
     type EpisodeImage = {
         title: string | null;
@@ -57,6 +77,7 @@ export default function WatchPage() {
         providerList,
         loading: displayLoading,
         error: displayError,
+        notice: watchNotice,
         providerSessionKey,
         handleProviderFailure,
     } = useWatchSources({
@@ -446,6 +467,13 @@ export default function WatchPage() {
                                         Back to anime
                                     </Link>
                                 </div>
+                            </div>
+                        )}
+
+                        {/* Graceful fallback notice (e.g. DUB unavailable -> fallback to SUB) */}
+                        {watchNotice && !displayError && (
+                            <div className="mt-3 p-3 rounded-lg border border-[#c29b68]/40 bg-[#1e1a16] text-[#c29b68] font-mono text-xs flex items-center justify-between gap-2 animate-fade-in">
+                                <span>{watchNotice}</span>
                             </div>
                         )}
                     </div>
