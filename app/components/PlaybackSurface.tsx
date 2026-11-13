@@ -186,10 +186,15 @@ export type PlaybackSurfaceProps = {
     /** Fullscreen state/action owned by the outer player shell. */
     isFullscreen?: boolean;
     onToggleFullscreen?: () => void;
+    onRequestFullscreen?: (requestOn: boolean) => void;
 
-    /** Episode navigation actions for the direct player controls. */
+    /** Episode navigation actions for the direct player controls or provider-synchronized episode changes. */
     onPreviousEpisode?: () => void;
     onNextEpisode?: () => void;
+    onSelectEpisode?: (targetEpisode: number) => void;
+    currentEpisode?: number;
+    totalEpisodes?: number;
+    tmdbId?: number | null;
     resumeTime?: number | null;
     onPlaybackReady?: (duration: number) => void;
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
@@ -209,8 +214,13 @@ export default function PlaybackSurface({
     subtitles,
     isFullscreen,
     onToggleFullscreen,
+    onRequestFullscreen,
     onPreviousEpisode,
     onNextEpisode,
+    onSelectEpisode,
+    currentEpisode,
+    totalEpisodes,
+    tmdbId,
     resumeTime,
     onPlaybackReady,
     onPlaybackTimeUpdate,
@@ -221,6 +231,13 @@ export default function PlaybackSurface({
     const onPlaybackReadyRef = useRef(onPlaybackReady);
     const onPlaybackTimeUpdateRef = useRef(onPlaybackTimeUpdate);
     const onPlaybackPauseRef = useRef(onPlaybackPause);
+    const onRequestFullscreenRef = useRef(onRequestFullscreen);
+    const onNextEpisodeRef = useRef(onNextEpisode);
+    const onPreviousEpisodeRef = useRef(onPreviousEpisode);
+    const onSelectEpisodeRef = useRef(onSelectEpisode);
+    const currentEpisodeRef = useRef(currentEpisode);
+    const totalEpisodesRef = useRef(totalEpisodes);
+    const tmdbIdRef = useRef(tmdbId);
     const initialQualityAppliedRef = useRef(false);
     const hasResumedRef = useRef(false);
 
@@ -291,7 +308,45 @@ export default function PlaybackSurface({
         onPlaybackReadyRef.current = onPlaybackReady;
         onPlaybackTimeUpdateRef.current = onPlaybackTimeUpdate;
         onPlaybackPauseRef.current = onPlaybackPause;
-    }, [onError, onPlaybackReady, onPlaybackTimeUpdate, onPlaybackPause]);
+        onRequestFullscreenRef.current = onRequestFullscreen;
+        onNextEpisodeRef.current = onNextEpisode;
+        onPreviousEpisodeRef.current = onPreviousEpisode;
+        onSelectEpisodeRef.current = onSelectEpisode;
+        currentEpisodeRef.current = currentEpisode;
+        totalEpisodesRef.current = totalEpisodes;
+        tmdbIdRef.current = tmdbId;
+    }, [
+        onError,
+        onPlaybackReady,
+        onPlaybackTimeUpdate,
+        onPlaybackPause,
+        onRequestFullscreen,
+        onNextEpisode,
+        onPreviousEpisode,
+        onSelectEpisode,
+        currentEpisode,
+        totalEpisodes,
+        tmdbId,
+    ]);
+
+    // Send vidrift:fullscreen-state back to VidRift when fullscreen state changes
+    useEffect(() => {
+        if (implementation !== "iframe" || !url.includes("vidrift.net")) return;
+        const win = iframeRef.current?.contentWindow;
+        if (!win) return;
+
+        try {
+            win.postMessage(
+                {
+                    type: "vidrift:fullscreen-state",
+                    on: Boolean(isFullscreen),
+                },
+                "https://embed.vidrift.net"
+            );
+        } catch {
+            // Ignore cross-origin error
+        }
+    }, [implementation, url, isFullscreen]);
 
     // Handle provider-sent messages:
     // 1. Error signals (e.g. EMBED_BLOCKED) -> trigger onError
@@ -302,6 +357,9 @@ export default function PlaybackSurface({
 
         const handleMessage = (event: MessageEvent) => {
             if (event.source !== iframeRef.current?.contentWindow) return;
+
+            // Security: Enforce exact origin validation for all VidRift messages
+            const isVidRiftOrigin = event.origin === "https://embed.vidrift.net";
 
             if (isProviderUnavailableMessage(event.data)) {
                 onErrorRef.current?.();
@@ -315,6 +373,33 @@ export default function PlaybackSurface({
             const eventType = String(
                 payload.event || payload.type || record.type || ""
             ).toLowerCase();
+
+            // Strict allowlist of recognized provider event types
+            const ALLOWLISTED_EVENTS = new Set([
+                "player_ready",
+                "ready",
+                "loadedmetadata",
+                "time",
+                "timeupdate",
+                "progress",
+                "current_time",
+                "pause",
+                "ended",
+                "vidrift:state",
+                "vidrift:progress",
+                "vidrift:fullscreen",
+                "vidrift:episode",
+                "vidrift:nextup-play",
+            ]);
+
+            if (!ALLOWLISTED_EVENTS.has(eventType)) {
+                return;
+            }
+
+            // VidRift-scoped messages must strictly match the trusted VidRift origin
+            if (eventType.startsWith("vidrift:") && !isVidRiftOrigin) {
+                return;
+            }
 
             // When player signals it is ready or active, trigger resume if not already applied
             if (
@@ -333,6 +418,7 @@ export default function PlaybackSurface({
             // Only apply once per source load so subsequent manual user picks are never overwritten.
             const shouldAutoHighestQuality = getHighestQualityPreference();
             if (
+                isVidRiftOrigin &&
                 shouldAutoHighestQuality &&
                 (record.type === "vidrift:state" || payload.type === "vidrift:state") &&
                 !initialQualityAppliedRef.current
@@ -352,7 +438,7 @@ export default function PlaybackSurface({
                                     type: "vidrift:quality-preference",
                                     label: best.label,
                                 },
-                                "*"
+                                "https://embed.vidrift.net"
                             );
                             iframeRef.current.contentWindow.postMessage(
                                 {
@@ -360,7 +446,7 @@ export default function PlaybackSurface({
                                     option: "quality",
                                     value: best.value,
                                 },
-                                "*"
+                                "https://embed.vidrift.net"
                             );
                         } catch {
                             // Ignore cross-origin error
@@ -397,6 +483,84 @@ export default function PlaybackSurface({
                 currentTime !== null &&
                 currentTime < 5
             ) {
+                return;
+            }
+
+            // VidRift Fullscreen delegation (fs=parent):
+            // When VidRift posts vidrift:fullscreen, delegate fullscreen to outer container
+            if (eventType === "vidrift:fullscreen") {
+                if (!isVidRiftOrigin) return;
+                const requestOn = payload.on !== false;
+                onRequestFullscreenRef.current?.(requestOn);
+                return;
+            }
+
+            // VidRift episode change events:
+            // 1. vidrift:episode: emitted right before VidRift changes episode internally (e.g. from internal episode list)
+            // 2. vidrift:nextup-play: emitted when user clicks "Play Next" / Next button or countdown ends
+            if (eventType === "vidrift:episode") {
+                if (!isVidRiftOrigin) return;
+
+                // Validate tmdbId when supplied to prevent cross-show contamination
+                if (
+                    typeof payload.tmdbId === "number" &&
+                    tmdbIdRef.current &&
+                    payload.tmdbId !== tmdbIdRef.current
+                ) {
+                    return;
+                }
+
+                const ep =
+                    typeof payload.episode === "number"
+                        ? payload.episode
+                        : typeof (payload.anilist as Record<string, unknown>)?.episode === "number"
+                          ? ((payload.anilist as Record<string, unknown>).episode as number)
+                          : parseInt(String(payload.episode ?? ""), 10);
+
+                const maxEp = totalEpisodesRef.current && totalEpisodesRef.current > 0
+                    ? totalEpisodesRef.current
+                    : 2000;
+
+                if (
+                    Number.isInteger(ep) &&
+                    ep >= 1 &&
+                    ep <= maxEp &&
+                    ep !== currentEpisodeRef.current
+                ) {
+                    onSelectEpisodeRef.current?.(ep);
+                }
+                return;
+            }
+
+            if (eventType === "vidrift:nextup-play") {
+                if (!isVidRiftOrigin) return;
+
+                // Validate tmdbId when supplied
+                if (
+                    typeof payload.tmdbId === "number" &&
+                    tmdbIdRef.current &&
+                    payload.tmdbId !== tmdbIdRef.current
+                ) {
+                    return;
+                }
+
+                const currentEp = currentEpisodeRef.current ?? 1;
+                const nextEp =
+                    typeof payload.episode === "number" && payload.episode > currentEp
+                        ? payload.episode
+                        : currentEp + 1;
+
+                const maxEp = totalEpisodesRef.current && totalEpisodesRef.current > 0
+                    ? totalEpisodesRef.current
+                    : 2000;
+
+                if (Number.isInteger(nextEp) && nextEp >= 1 && nextEp <= maxEp) {
+                    if (onSelectEpisodeRef.current) {
+                        onSelectEpisodeRef.current(nextEp);
+                    } else {
+                        onNextEpisodeRef.current?.();
+                    }
+                }
                 return;
             }
 

@@ -93,9 +93,13 @@ type VideoPlayerProps = {
      */
     onSourceUnavailable?: () => void;
 
-    /** Episode navigation controls for the direct player surface. */
+    /** Episode navigation controls for the player surface (direct & synchronized iframe). */
     onPreviousEpisode?: () => void;
     onNextEpisode?: () => void;
+    onSelectEpisode?: (targetEpisode: number) => void;
+    currentEpisode?: number;
+    totalEpisodes?: number;
+    tmdbId?: number | null;
     resumeTime?: number | null;
     onPlaybackReady?: (duration: number) => void;
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
@@ -212,6 +216,10 @@ export default function VideoPlayer({
     onSourceUnavailable,
     onPreviousEpisode,
     onNextEpisode,
+    onSelectEpisode,
+    currentEpisode,
+    totalEpisodes,
+    tmdbId,
     resumeTime,
     onPlaybackReady,
     onPlaybackTimeUpdate,
@@ -348,14 +356,10 @@ export default function VideoPlayer({
         };
     }, []);
 
-    const toggleFullscreen = useCallback(() => {
+    const requestFullscreen = useCallback((requestOn: boolean) => {
         const element = containerRef.current;
-
         if (!element) return;
 
-        // Element Fullscreen API is unavailable on iPhone (handled by the
-        // direct player via webkitEnterFullscreen) and on very old browsers —
-        // bail gracefully instead of throwing.
         if (
             typeof element.requestFullscreen !== "function" ||
             typeof document.exitFullscreen !== "function"
@@ -363,16 +367,24 @@ export default function VideoPlayer({
             return;
         }
 
-        if (document.fullscreenElement) {
-            document.exitFullscreen().catch(() => {
-                /* ignore */
-            });
+        if (requestOn) {
+            if (!document.fullscreenElement) {
+                element.requestFullscreen().catch(() => {
+                    /* ignore */
+                });
+            }
         } else {
-            element.requestFullscreen().catch(() => {
-                /* ignore */
-            });
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {
+                    /* ignore */
+                });
+            }
         }
     }, []);
+
+    const toggleFullscreen = useCallback(() => {
+        requestFullscreen(!isFullscreen);
+    }, [isFullscreen, requestFullscreen]);
 
     const reloadSurface = useCallback(() => {
         setFrameLoaded(false);
@@ -455,10 +467,15 @@ export default function VideoPlayer({
                     subtitles={subtitles}
                     isFullscreen={isFullscreen}
                     onToggleFullscreen={toggleFullscreen}
+                    onRequestFullscreen={requestFullscreen}
                     onReady={() => setFrameLoaded(true)}
                     onError={reportSourceUnavailable}
                     onPreviousEpisode={onPreviousEpisode}
                     onNextEpisode={onNextEpisode}
+                    onSelectEpisode={onSelectEpisode}
+                    currentEpisode={currentEpisode}
+                    totalEpisodes={totalEpisodes}
+                    tmdbId={tmdbId}
                     resumeTime={resumeTime}
                     onPlaybackReady={onPlaybackReady}
                     onPlaybackTimeUpdate={onPlaybackTimeUpdate}
@@ -548,21 +565,48 @@ export default function VideoPlayer({
                 {languageLabel}
             </div>
 
-            {/* Real, parent-side actions only */}
+            {/* Real, parent-side actions only (fullscreen overlay actions when iframe or direct) */}
             <div
-                className={`absolute right-3 top-3 flex items-center gap-1.5 transition ${
+                className={`absolute right-3 top-3 flex items-center gap-1.5 transition z-30 ${
                     started
                         ? sourceKind === "iframe"
-                            ? "opacity-0 hover:opacity-100 focus-within:opacity-100 sm:group-hover:opacity-100"
+                            ? isFullscreen
+                                ? "opacity-40 hover:opacity-100 focus-within:opacity-100"
+                                : "opacity-0 hover:opacity-100 focus-within:opacity-100 sm:group-hover:opacity-100"
                             : "pointer-events-none opacity-0"
                         : "opacity-100"
                 }`}
             >
+                {started && sourceKind === "iframe" && onPreviousEpisode && isFullscreen && (
+                    <button
+                        type="button"
+                        onClick={onPreviousEpisode}
+                        aria-label="Previous episode"
+                        title="Previous episode"
+                        className={iconButton}
+                    >
+                        <PrevEpisodeIcon className="h-4 w-4" />
+                    </button>
+                )}
+
+                {started && sourceKind === "iframe" && onNextEpisode && isFullscreen && (
+                    <button
+                        type="button"
+                        onClick={onNextEpisode}
+                        aria-label="Next episode"
+                        title="Next episode"
+                        className={iconButton}
+                    >
+                        <NextEpisodeIcon className="h-4 w-4" />
+                    </button>
+                )}
+
                 {started && sourceKind === "iframe" && (
                     <button
                         type="button"
                         onClick={reloadSurface}
                         aria-label="Reload player"
+                        title="Reload player"
                         className={iconButton}
                     >
                         <ReloadIcon className="h-4 w-4" />
@@ -573,6 +617,11 @@ export default function VideoPlayer({
                     type="button"
                     onClick={toggleFullscreen}
                     aria-label={
+                        isFullscreen
+                            ? "Exit fullscreen"
+                            : "Enter fullscreen"
+                    }
+                    title={
                         isFullscreen
                             ? "Exit fullscreen"
                             : "Enter fullscreen"

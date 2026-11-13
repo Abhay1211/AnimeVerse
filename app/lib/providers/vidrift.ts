@@ -9,13 +9,16 @@ import type {
  * VidRift — secondary provider (priority 2).
  *
  * VidRift is an iframe-based provider for anime:
- *   Sub: https://embed.vidrift.net/embed/anilist/{anilist_id}/{episode}
- *   Dub: https://embed.vidrift.net/embed/anilist/{anilist_id}/{episode}?dub=1
+ *   Sub: https://embed.vidrift.net/embed/anilist/{anilist_id}/{episode}?fs=parent
+ *   Dub: https://embed.vidrift.net/embed/anilist/{anilist_id}/{episode}?dub=1&fs=parent
  *
  * Requirements:
  * - Uses AniList ID + episode.
  * - Dynamic URL generation.
- * - Respects AudioType: appends `?dub=1` when audio is "dub".
+ * - Respects AudioType: appends `dub=1` when audio is "dub".
+ * - Fullscreen: appends `fs=parent` so that the player delegates fullscreen
+ *   to AnimeVerse's parent container via `vidrift:fullscreen` postMessage events.
+ *   This enables seamless episode switching inside fullscreen without browser exits.
  * - iframe provider (`kind: "iframe"`).
  * - No `sandbox` attribute (`iframeSandbox: null`), as required by VidRift's documentation.
  */
@@ -27,8 +30,14 @@ function buildEmbedUrl(
     episode: number,
     audio: AudioType
 ): string {
-    const base = `${VIDRIFT_EMBED_BASE}/${encodeURIComponent(anilistId)}/${episode}`;
-    return audio === "dub" ? `${base}?dub=1` : base;
+    const params = new URLSearchParams();
+    if (audio === "dub") {
+        params.set("dub", "1");
+    }
+    // fs=parent delegates fullscreen to the host page wrapper so episode navigation in fullscreen never drops fullscreen
+    params.set("fs", "parent");
+
+    return `${VIDRIFT_EMBED_BASE}/${encodeURIComponent(anilistId)}/${episode}?${params.toString()}`;
 }
 
 const vidriftProvider: Provider = {

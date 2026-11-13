@@ -438,6 +438,10 @@ export default function WatchPage() {
                             onSourceUnavailable={handlePlaybackSourceUnavailable}
                             onPreviousEpisode={hasPrev ? () => goToEpisode(episode - 1) : undefined}
                             onNextEpisode={hasNext ? () => goToEpisode(episode + 1) : undefined}
+                            onSelectEpisode={goToEpisode}
+                            currentEpisode={episode}
+                            totalEpisodes={episodeCount}
+                            tmdbId={anime?.idMal ?? null}
                             resumeTime={resumeTime}
                             onPlaybackReady={handlePlaybackReady}
                             onPlaybackTimeUpdate={handlePlaybackTimeUpdate}
