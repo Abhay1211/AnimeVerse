@@ -13,6 +13,7 @@ import type {
     VideoSourceKind,
     VideoSubtitle,
 } from "../lib/providers/types";
+import type { WatchSeason } from "../data/anime";
 
 /**
  * VideoPlayer — the framed player boundary on the watch page.
@@ -97,8 +98,14 @@ type VideoPlayerProps = {
     onPreviousEpisode?: () => void;
     onNextEpisode?: () => void;
     onSelectEpisode?: (targetEpisode: number) => void;
+    onSelectSeason?: (seasonId: string, episodeNumber: number) => void;
     currentEpisode?: number;
     totalEpisodes?: number;
+    hasNextEpisode?: boolean;
+    nextEpisode?: number;
+    animeId?: string;
+    seasons?: WatchSeason[];
+    idMal?: number | null;
     tmdbId?: number | null;
     resumeTime?: number | null;
     onPlaybackReady?: (duration: number) => void;
@@ -217,8 +224,14 @@ export default function VideoPlayer({
     onPreviousEpisode,
     onNextEpisode,
     onSelectEpisode,
+    onSelectSeason,
     currentEpisode,
     totalEpisodes,
+    hasNextEpisode,
+    nextEpisode,
+    animeId,
+    seasons,
+    idMal,
     tmdbId,
     resumeTime,
     onPlaybackReady,
@@ -473,8 +486,14 @@ export default function VideoPlayer({
                     onPreviousEpisode={onPreviousEpisode}
                     onNextEpisode={onNextEpisode}
                     onSelectEpisode={onSelectEpisode}
+                    onSelectSeason={onSelectSeason}
                     currentEpisode={currentEpisode}
                     totalEpisodes={totalEpisodes}
+                    hasNextEpisode={hasNextEpisode}
+                    nextEpisode={nextEpisode}
+                    animeId={animeId}
+                    seasons={seasons}
+                    idMal={idMal}
                     tmdbId={tmdbId}
                     resumeTime={resumeTime}
                     onPlaybackReady={onPlaybackReady}

@@ -275,8 +275,67 @@ export default function WatchPage() {
         setAiringRefreshKey((key) => key + 1);
     }, []);
 
+    const currentSeasonIndex =
+        structure?.seasons?.findIndex((s) => s.isCurrent) ?? -1;
+    const prevSeason =
+        currentSeasonIndex > 0
+            ? structure?.seasons[currentSeasonIndex - 1]
+            : null;
+    const nextSeason =
+        currentSeasonIndex !== -1 &&
+        currentSeasonIndex < (structure?.seasons?.length ?? 0) - 1
+            ? structure?.seasons[currentSeasonIndex + 1]
+            : null;
+
     const hasPrev = !isMovie && episode > 1;
     const hasNext = !isMovie && episode < episodeCount;
+    const canGoPrev = hasPrev || (!isMovie && episode === 1 && Boolean(prevSeason));
+    const canGoNext = hasNext || (!isMovie && episode >= episodeCount && Boolean(nextSeason));
+
+    const handleNextEpisode = useCallback(() => {
+        if (hasNext) {
+            goToEpisode(episode + 1);
+        } else if (nextSeason) {
+            const query = new URLSearchParams();
+            query.set("episode", "1");
+            query.set("type", type);
+            if (provider) query.set("provider", provider);
+            router.push(
+                `/anime/${encodeURIComponent(nextSeason.id)}/watch?${query.toString()}`
+            );
+        }
+    }, [hasNext, nextSeason, episode, type, provider, router, goToEpisode]);
+
+    const handlePreviousEpisode = useCallback(() => {
+        if (hasPrev) {
+            goToEpisode(episode - 1);
+        } else if (prevSeason) {
+            const prevEp =
+                prevSeason.episodeCount && prevSeason.episodeCount > 0
+                    ? prevSeason.episodeCount
+                    : 1;
+            const query = new URLSearchParams();
+            query.set("episode", String(prevEp));
+            query.set("type", type);
+            if (provider) query.set("provider", provider);
+            router.push(
+                `/anime/${encodeURIComponent(prevSeason.id)}/watch?${query.toString()}`
+            );
+        }
+    }, [hasPrev, prevSeason, episode, type, provider, router, goToEpisode]);
+
+    const handleSelectSeason = useCallback(
+        (seasonId: string, targetEpisode = 1) => {
+            const query = new URLSearchParams();
+            query.set("episode", String(targetEpisode));
+            query.set("type", type);
+            if (provider) query.set("provider", provider);
+            router.push(
+                `/anime/${encodeURIComponent(seasonId)}/watch?${query.toString()}`
+            );
+        },
+        [type, provider, router]
+    );
 
     const posterForPlayer = anime?.banner ?? anime?.poster ?? null;
     const railThumbnail = anime?.poster ?? anime?.banner ?? null;
@@ -436,12 +495,17 @@ export default function WatchPage() {
                             loading={displayLoading}
                             error={displayError}
                             onSourceUnavailable={handlePlaybackSourceUnavailable}
-                            onPreviousEpisode={hasPrev ? () => goToEpisode(episode - 1) : undefined}
-                            onNextEpisode={hasNext ? () => goToEpisode(episode + 1) : undefined}
+                            onPreviousEpisode={canGoPrev ? handlePreviousEpisode : undefined}
+                            onNextEpisode={canGoNext ? handleNextEpisode : undefined}
                             onSelectEpisode={goToEpisode}
+                            onSelectSeason={handleSelectSeason}
                             currentEpisode={episode}
                             totalEpisodes={episodeCount}
-                            tmdbId={anime?.idMal ?? null}
+                            hasNextEpisode={canGoNext}
+                            nextEpisode={hasNext ? episode + 1 : nextSeason ? 1 : undefined}
+                            animeId={animeId}
+                            idMal={anime?.idMal ?? null}
+                            seasons={structure?.seasons}
                             resumeTime={resumeTime}
                             onPlaybackReady={handlePlaybackReady}
                             onPlaybackTimeUpdate={handlePlaybackTimeUpdate}
