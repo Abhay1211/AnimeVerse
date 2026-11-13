@@ -20,6 +20,7 @@ import {
 import { formatScore, type Anime } from "../../data/anime";
 import { LIBRARY_STATUSES, type LibraryStatus } from "../../lib/saved";
 import { STATUS_LABELS as LIBRARY_STATUS_LABELS } from "../../lib/library";
+import AnimeTrailerShowcase from "./AnimeTrailerShowcase";
 
 /** AniList `Media.status` (MediaStatus) -> the hero pill's display label. */
 const STATUS_LABELS: Record<string, string> = {
@@ -411,6 +412,16 @@ export default function AnimeDetailHero({
                                 </button>
                             </div>
                         </div>
+                    </div>
+
+                    {/* CINEMATIC TRAILER PREVIEW (FIRST VIEWPORT) */}
+                    <div className="anime-detail-hero-trailer">
+                        <AnimeTrailerShowcase
+                            animeTitle={anime.title}
+                            year={anime.year}
+                            isMovie={isMovie}
+                            animeId={anime.id}
+                        />
                     </div>
                 </div>
             </div>

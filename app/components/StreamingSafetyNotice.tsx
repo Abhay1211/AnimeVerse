@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { ExternalLink, ShieldCheck, X } from "lucide-react";
+import { Check, ExternalLink, RotateCcw, ShieldAlert, ShieldCheck, X } from "lucide-react";
 
 const STORAGE_KEY = "animeverse_floating_safety_dismissed_v2";
 const DISMISS_EVENT = "animeverse_floating_safety_dismissed_update";
@@ -18,7 +18,7 @@ function subscribe(callback: () => void) {
 }
 
 function getSnapshot(): boolean {
-    if (typeof window === "undefined") return true;
+    if (typeof window === "undefined") return false;
     try {
         return window.localStorage.getItem(STORAGE_KEY) === "true";
     } catch {
@@ -27,7 +27,7 @@ function getSnapshot(): boolean {
 }
 
 function getServerSnapshot(): boolean {
-    return true; // Hidden during SSR to avoid hydration mismatch
+    return false;
 }
 
 export default function StreamingSafetyNotice() {
@@ -37,13 +37,44 @@ export default function StreamingSafetyNotice() {
         getServerSnapshot
     );
 
-    const [inMemoryDismissed, setInMemoryDismissed] = useState(false);
+    const [inMemoryDismissed, setInMemoryDismissed] = useState<boolean | null>(null);
     const [isOpen, setIsOpen] = useState(false);
+    const [hasAutoOpened, setHasAutoOpened] = useState(false);
+    const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+
+    const isDismissed = inMemoryDismissed !== null ? inMemoryDismissed : isDismissedFromStorage;
+
+    // Auto-open on initial visit if tips have not been dismissed
+    useEffect(() => {
+        if (hasAutoOpened) return;
+        try {
+            const dismissed = window.localStorage.getItem(STORAGE_KEY) === "true";
+            if (!dismissed) {
+                const timer = window.setTimeout(() => {
+                    setIsOpen(true);
+                    setHasAutoOpened(true);
+                }, 600);
+                return () => window.clearTimeout(timer);
+            }
+        } catch {
+            // Storage restricted
+        }
+    }, [hasAutoOpened]);
+
+    // Clear feedback message after delay
+    useEffect(() => {
+        if (!feedbackMessage) return;
+        const timer = window.setTimeout(() => {
+            setFeedbackMessage(null);
+        }, 3500);
+        return () => window.clearTimeout(timer);
+    }, [feedbackMessage]);
 
     const handleDismissPermanent = useCallback(() => {
         setInMemoryDismissed(true);
         setIsOpen(false);
+        setFeedbackMessage(null);
         try {
             window.localStorage.setItem(STORAGE_KEY, "true");
             window.dispatchEvent(new Event(DISMISS_EVENT));
@@ -52,7 +83,18 @@ export default function StreamingSafetyNotice() {
         }
     }, []);
 
-    // Close when clicking outside
+    const handleReenable = useCallback(() => {
+        setInMemoryDismissed(false);
+        setFeedbackMessage("Safety reminder tips turned back on");
+        try {
+            window.localStorage.removeItem(STORAGE_KEY);
+            window.dispatchEvent(new Event(DISMISS_EVENT));
+        } catch {
+            // Memory state handles re-enable if localStorage is blocked
+        }
+    }, []);
+
+    // Close when clicking outside or pressing Escape
     useEffect(() => {
         if (!isOpen) return;
 
@@ -82,10 +124,6 @@ export default function StreamingSafetyNotice() {
         };
     }, [isOpen]);
 
-    if (isDismissedFromStorage || inMemoryDismissed) {
-        return null;
-    }
-
     return (
         <aside
             ref={containerRef}
@@ -102,22 +140,40 @@ export default function StreamingSafetyNotice() {
                 >
                     {/* Top Bronze Accent Line */}
                     <div
-                        className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#c29b68] to-transparent"
+                        className={`h-[2px] w-full transition-colors ${
+                            isDismissed
+                                ? "bg-gradient-to-r from-transparent via-[#6e665b] to-transparent"
+                                : "bg-gradient-to-r from-transparent via-[#c29b68] to-transparent"
+                        }`}
                         aria-hidden="true"
                     />
 
                     {/* Popover Header */}
                     <div className="flex items-start justify-between gap-3 p-4 pb-3 border-b border-[#2e2720]/80">
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#2e2720] bg-[#1e1a16] text-[#c29b68]">
-                                <ShieldCheck size={18} />
+                            <div
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                                    isDismissed
+                                        ? "border-[#2e2720] bg-[#1e1a16] text-[#a89f91]"
+                                        : "border-[#2e2720] bg-[#1e1a16] text-[#c29b68]"
+                                }`}
+                            >
+                                {isDismissed ? (
+                                    <ShieldAlert size={18} aria-hidden="true" />
+                                ) : (
+                                    <ShieldCheck size={18} aria-hidden="true" />
+                                )}
                             </div>
                             <div className="min-w-0">
                                 <h3 className="font-sans text-sm font-bold text-[#f5f0e8] leading-tight truncate">
-                                    A quick safety tip
+                                    {isDismissed ? "Ad Protection Settings" : "A quick safety tip"}
                                 </h3>
-                                <p className="font-mono text-[10px] font-semibold text-[#c29b68] uppercase tracking-wider">
-                                    Ad Protection & Safety
+                                <p
+                                    className={`font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                                        isDismissed ? "text-[#a89f91]" : "text-[#c29b68]"
+                                    }`}
+                                >
+                                    {isDismissed ? "Reminders Hidden" : "Ad Protection & Safety"}
                                 </p>
                             </div>
                         </div>
@@ -135,9 +191,39 @@ export default function StreamingSafetyNotice() {
 
                     {/* Popover Content */}
                     <div className="p-4 space-y-3.5">
-                        <p className="font-sans text-xs text-[#a89f91] leading-relaxed">
-                            External streaming providers may display unwanted pop-ups or redirects. Consider using a reputable ad blocker and keeping your browser protection enabled.
-                        </p>
+                        {/* Status / Reversible Notice Banner */}
+                        {isDismissed ? (
+                            <div className="space-y-2 rounded-xl border border-[#2e2720] bg-[#1e1a16]/80 p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#a89f91]">
+                                        Notice Status: Hidden
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handleReenable}
+                                        className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#c29b68] hover:text-[#f5f0e8] transition underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c29b68] rounded px-1"
+                                    >
+                                        <RotateCcw size={11} aria-hidden="true" />
+                                        <span>Turn protection tips back on</span>
+                                    </button>
+                                </div>
+                                <p className="font-sans text-[11px] text-[#a89f91] leading-relaxed">
+                                    Safety reminders are currently hidden on this device. This setting controls AnimeVerse&apos;s on-screen safety tips and does not alter your browser&apos;s ad blocker.
+                                </p>
+                            </div>
+                        ) : (
+                            <p className="font-sans text-xs text-[#a89f91] leading-relaxed">
+                                External streaming providers may display unwanted pop-ups or redirects. Consider using a reputable ad blocker and keeping your browser protection enabled.
+                            </p>
+                        )}
+
+                        {/* Temporary Feedback Message */}
+                        {feedbackMessage && (
+                            <div className="flex items-center gap-2 rounded-lg border border-[#c29b68]/40 bg-[#c29b68]/10 px-3 py-1.5 text-xs text-[#f5f0e8] animate-in fade-in duration-150">
+                                <Check size={13} className="text-[#c29b68] shrink-0" aria-hidden="true" />
+                                <span className="font-sans text-xs font-medium">{feedbackMessage}</span>
+                            </div>
+                        )}
 
                         {/* Recommended Protection Cards */}
                         <div className="space-y-2.5">
@@ -210,49 +296,76 @@ export default function StreamingSafetyNotice() {
                             </div>
                         </div>
 
-                        {/* Footer with permanent dismissal option */}
+                        {/* Footer with toggle action */}
                         <div className="flex items-center justify-between pt-1 border-t border-[#2e2720]/60">
                             <span className="font-mono text-[10px] text-[#6e665b]">
-                                Safe streaming guide
+                                {isDismissed ? "Tips hidden" : "Safe streaming guide"}
                             </span>
-                            <button
-                                type="button"
-                                onClick={handleDismissPermanent}
-                                className="font-mono text-[10px] text-[#a89f91] hover:text-[#c29b68] transition underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c29b68] rounded px-1"
-                            >
-                                Don&apos;t show again
-                            </button>
+                            {isDismissed ? (
+                                <button
+                                    type="button"
+                                    onClick={handleReenable}
+                                    className="font-mono text-[10px] text-[#c29b68] hover:text-[#f5f0e8] transition underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c29b68] rounded px-1"
+                                >
+                                    Show safety tip again
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleDismissPermanent}
+                                    className="font-mono text-[10px] text-[#a89f91] hover:text-[#c29b68] transition underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c29b68] rounded px-1"
+                                >
+                                    Don&apos;t show again
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* Floating Trigger Button */}
+            {/* Floating Trigger Button — Always rendered and accessible in DOM */}
             <button
                 type="button"
                 onClick={() => setIsOpen((prev) => !prev)}
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
-                aria-label="Streaming ad protection safety guide"
+                aria-label={
+                    isDismissed
+                        ? "Streaming ad protection safety guide (tips hidden)"
+                        : "Streaming ad protection safety guide"
+                }
                 className={`group flex items-center gap-2.5 rounded-full border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c29b68] ${
                     isOpen
                         ? "border-[#c29b68] bg-[#1e1a16] text-[#f5f0e8] shadow-[#c29b68]/10"
+                        : isDismissed
+                        ? "border-[#2e2720] bg-[#171411]/85 text-[#a89f91] hover:border-[#6e665b] hover:bg-[#1e1a16] hover:text-[#f5f0e8] shadow-black/70"
                         : "border-[#2e2720] bg-[#171411]/90 text-[#f5f0e8] hover:border-[#c29b68]/70 hover:bg-[#1e1a16] hover:text-[#f5f0e8] shadow-black/70"
                 }`}
             >
                 <div
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1e1a16] text-[#c29b68] group-hover:scale-110 transition-transform"
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1e1a16] transition-transform group-hover:scale-110 ${
+                        isDismissed ? "text-[#a89f91]" : "text-[#c29b68]"
+                    }`}
                     aria-hidden="true"
                 >
-                    <ShieldCheck size={14} />
+                    {isDismissed ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
                 </div>
                 <span className="font-sans text-xs font-semibold tracking-wide">
                     Ad Protection
                 </span>
-                <span
-                    className="h-1.5 w-1.5 rounded-full bg-[#c29b68] animate-pulse"
-                    aria-hidden="true"
-                />
+                {isDismissed ? (
+                    <span
+                        className="h-1.5 w-1.5 rounded-full bg-[#6e665b]"
+                        title="Reminder tips hidden"
+                        aria-hidden="true"
+                    />
+                ) : (
+                    <span
+                        className="h-1.5 w-1.5 rounded-full bg-[#c29b68] animate-pulse"
+                        title="Reminder tips active"
+                        aria-hidden="true"
+                    />
+                )}
             </button>
         </aside>
     );

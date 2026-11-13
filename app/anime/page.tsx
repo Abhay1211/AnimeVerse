@@ -94,8 +94,10 @@ export default function AnimePage() {
                     anime={
                         heroAnime.length
                             ? heroAnime
-                            : topAiring.slice(0, 15)
+                            : topAiring
                     }
+                    sourceAnime={topAiring}
+                    targetCount={15}
                 />
 
                 {/* 2. Anime search */}

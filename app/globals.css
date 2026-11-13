@@ -7028,6 +7028,22 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 }
 
 /* =========================================================
+   CINEMATIC TRAILER (HERO FIRST-VIEWPORT INTEGRATION)
+   ========================================================= */
+
+.anime-detail-hero-trailer {
+  order: 3;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0.75rem;
+  display: block;
+}
+
+.anime-detail-hero-trailer:empty {
+  display: none !important;
+}
+
+/* =========================================================
    CONTINUE WATCHING STRIP
    ========================================================= */
 
@@ -8187,10 +8203,18 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
   .anime-detail-hero-inner {
     flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: flex-start;
-    gap: 2rem;
+    gap: 1.75rem;
+  }
+
+  .anime-detail-hero-trailer {
+    order: initial;
+    width: 100%;
+    max-width: 480px;
+    margin-top: 1rem;
+    align-self: flex-start;
   }
 
   .anime-detail-poster {
@@ -8271,11 +8295,28 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
 
 @media (min-width: 1024px) {
   .anime-detail-hero-inner {
-    gap: 2.5rem;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+  }
+
+  .anime-detail-hero-content {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .anime-detail-hero-trailer {
+    width: 360px;
+    max-width: 400px;
+    flex-shrink: 0;
+    margin-top: 0;
+    align-self: flex-end;
+    margin-bottom: 0.25rem;
   }
 
   .anime-detail-poster {
-    width: 14.5rem;
+    width: 13.5rem;
   }
 
   .anime-detail-overview-grid {
@@ -8286,9 +8327,29 @@ button.profile-view-all { border: 0; padding: 0; background: transparent; cursor
   }
 }
 
+@media (min-width: 1280px) {
+  .anime-detail-hero-inner {
+    gap: 2.5rem;
+  }
+
+  .anime-detail-poster {
+    width: 14.5rem;
+  }
+
+  .anime-detail-hero-trailer {
+    width: 420px;
+    max-width: 460px;
+  }
+}
+
 @media (min-width: 1440px) {
   .anime-detail-poster {
     width: 15.5rem;
+  }
+
+  .anime-detail-hero-trailer {
+    width: 460px;
+    max-width: 500px;
   }
 
   .anime-detail-overview-grid {

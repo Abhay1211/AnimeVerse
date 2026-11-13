@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { getTmdbTrailerId } from "../../../lib/tmdb";
+import { getTmdbTrailers } from "../../../lib/tmdb";
+import { resolveLegitimateTrailer } from "../../../lib/trailers";
 
 /**
- * Fallback trailer lookup for the AnimeCard hover preview — used ONLY when
- * AniList's own `Media.trailer` is missing (upcoming/NOT_YET_RELEASED titles
- * in particular). Called lazily, once, when a card's preview actually opens
- * — never prefetched for a whole grid.
+ * Trailer lookup for AnimeVerse:
+ * 1. Resolves legitimate, non-YouTube trailers (`trailer`) for the Anime Detail page.
+ * 2. Preserves legacy `trailerId` exclusively for AnimeCardHoverPreview compatibility.
  */
 export async function GET(request: Request) {
     try {
@@ -14,6 +14,9 @@ export async function GET(request: Request) {
         const title = searchParams.get("title")?.trim();
         const yearParam = searchParams.get("year");
         const year = yearParam ? Number(yearParam) : null;
+        const isMovie = searchParams.get("isMovie") === "true";
+        const anilistTrailer = searchParams.get("anilistTrailer")?.trim() || null;
+        const animeId = searchParams.get("id")?.trim() || null;
 
         if (!title) {
             return NextResponse.json(
@@ -22,17 +25,40 @@ export async function GET(request: Request) {
             );
         }
 
-        const trailerId = await getTmdbTrailerId(
+        // 1. Resolve legitimate non-YouTube trailer for detail page
+        const legitimateTrailer = await resolveLegitimateTrailer(
             title,
-            Number.isInteger(year) ? year : null
+            Number.isInteger(year) ? year : null,
+            isMovie,
+            animeId
         );
 
-        return NextResponse.json({ trailerId });
+        // 2. Resolve legacy trailer ID (only for AnimeCardHoverPreview compatibility)
+        let legacyTrailerId: string | null = null;
+        try {
+            const tmdbTrailers = await getTmdbTrailers(
+                title,
+                Number.isInteger(year) ? year : null,
+                isMovie,
+                anilistTrailer
+            );
+            legacyTrailerId = tmdbTrailers[0]?.key ?? null;
+        } catch {
+            legacyTrailerId = null;
+        }
+
+        return NextResponse.json({
+            trailer: legitimateTrailer,
+            trailerId: legacyTrailerId,
+            trailers: legitimateTrailer ? [legitimateTrailer] : [],
+        });
     } catch (error) {
-        console.error("Trailer fallback lookup failed:", error);
+        console.error("Trailer lookup failed:", error);
         return NextResponse.json(
             {
+                trailer: null,
                 trailerId: null,
+                trailers: [],
                 error:
                     error instanceof Error
                         ? error.message

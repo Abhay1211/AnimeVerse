@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import {
     mapAniListAnime,
+    type Anime,
     type AniListAnime,
 } from "../../../data/anime";
 import { getTmdbArtwork } from "../../../lib/tmdb";
 import { providers } from "../../../lib/providers";
+import { isValidLogoUrl } from "../../../lib/logoValidation";
 
 type AiringSchedule = {
     episode: number;
@@ -473,39 +475,63 @@ export async function GET() {
                 };
             });
 
-        // The hero carousel is the ONLY place that needs TMDB's wide backdrop
-        // + stylised text logo (shown for whichever card is active). It is a
-        // separate list so every anime *card* — hero cards included — keeps
-        // AniList `coverImage.large`. TMDB never overrides `poster` here.
-        const heroAnime = await Promise.all(
-            mappedTopAiring.slice(0, HERO_COUNT).map(async (anime) => {
-                try {
-                    const artwork = await withTimeout(
-                        getTmdbArtwork(anime.title, anime.year),
-                        HERO_ARTWORK_TIMEOUT_MS,
-                        null
-                    );
+        // The hero carousel requires a valid logo asset for every displayed anime.
+        // We resolve artwork for candidates from mappedTopAiring, collecting only
+        // anime with a verified, valid logo until HERO_COUNT (15) eligible anime
+        // are gathered (or candidates are exhausted).
+        const heroAnime: Anime[] = [];
+        let candidateIndex = 0;
 
-                    if (!artwork) {
-                        return anime;
+        while (
+            heroAnime.length < HERO_COUNT &&
+            candidateIndex < mappedTopAiring.length
+        ) {
+            const needed = HERO_COUNT - heroAnime.length;
+            const batchSize = Math.max(needed, 5);
+            const sliceEnd = Math.min(
+                candidateIndex + batchSize,
+                mappedTopAiring.length
+            );
+            const batch = mappedTopAiring.slice(candidateIndex, sliceEnd);
+            candidateIndex = sliceEnd;
+
+            const resolvedBatch = await Promise.all(
+                batch.map(async (anime) => {
+                    try {
+                        const artwork = await withTimeout(
+                            getTmdbArtwork(anime.title, anime.year),
+                            HERO_ARTWORK_TIMEOUT_MS,
+                            null
+                        );
+
+                        if (!artwork || !isValidLogoUrl(artwork.logo)) {
+                            return null;
+                        }
+
+                        return {
+                            ...anime,
+                            // poster stays AniList coverImage.large
+                            banner: artwork.banner ?? anime.banner,
+                            logo: artwork.logo,
+                        };
+                    } catch (error) {
+                        console.error(
+                            `TMDB artwork failed for ${anime.title}:`,
+                            error
+                        );
+
+                        return null;
                     }
+                })
+            );
 
-                    return {
-                        ...anime,
-                        // poster stays AniList coverImage.large
-                        banner: artwork.banner ?? anime.banner,
-                        logo: artwork.logo ?? null,
-                    };
-                } catch (error) {
-                    console.error(
-                        `TMDB artwork failed for ${anime.title}:`,
-                        error
-                    );
-
-                    return anime;
+            for (const item of resolvedBatch) {
+                if (item && isValidLogoUrl(item.logo)) {
+                    heroAnime.push(item);
+                    if (heroAnime.length >= HERO_COUNT) break;
                 }
-            })
-        );
+            }
+        }
 
         return NextResponse.json({
             heroAnime,

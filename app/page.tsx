@@ -958,6 +958,9 @@ export default function Home() {
             <Link href="/library" className="hover:text-[#f5f0e8] transition">
               Library
             </Link>
+            <Link href="/credits" className="hover:text-[#f5f0e8] transition">
+              Credits
+            </Link>
             <Link href="/auth" className="hover:text-[#f5f0e8] transition">
               Sign In
             </Link>

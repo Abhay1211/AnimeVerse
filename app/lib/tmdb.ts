@@ -561,63 +561,340 @@ async function fetchTmdbArtwork(
     };
 }
 /* ============================================================
-   TRAILER FALLBACK
+   TRAILER & CINEMATIC SHOWCASE
    AniList's own `Media.trailer` is the primary trailer source
-   (resolved in app/data/anime.ts, no fetch needed). Some anime —
-   especially upcoming/NOT_YET_RELEASED titles — have no AniList
-   trailer at all. TMDB (already integrated here for banner/logo
-   artwork) also carries a YouTube trailer key on most shows via its
-   `/videos` endpoint, so it's the fallback source rather than
-   reaching for a new, unrelated API.
+   (resolved in app/data/anime.ts, no fetch needed). TMDB also
+   carries official trailers, teasers, and promotional videos via
+   its `/videos` endpoint. We rank and expose them for the IMDb-style
+   cinematic trailer showcase on anime detail pages.
    ============================================================ */
 
+export type TmdbShowcaseVideo = {
+    id: string;
+    key: string;
+    name: string;
+    site: string;
+    type: string;
+    official: boolean;
+    language: string | null;
+    publishedAt?: string | null;
+};
+
 type TmdbVideo = {
+    id?: string;
     key: string;
     site: string;
     type: string;
     official?: boolean;
+    iso_639_1?: string;
+    name?: string;
+    published_at?: string;
 };
 
 type TmdbVideosResponse = {
     results?: TmdbVideo[];
 };
 
-/** Best-first: an official trailer, then any trailer, then a teaser. */
-function trailerRank(video: TmdbVideo): number {
-    if (video.type === "Trailer" && video.official) return 0;
-    if (video.type === "Trailer") return 1;
-    if (video.type === "Teaser") return 2;
-    return 3;
+/**
+ * Score videos for cinematic priority:
+ * 1. Official YouTube trailers
+ * 2. English-language trailers
+ * 3. Japanese-language trailers as fallback
+ * 4. Official teasers
+ * 5. Other trailers/teasers
+ */
+function trailerScore(video: TmdbVideo): number {
+    let score = 0;
+
+    if (video.type === "Trailer") {
+        score += video.official ? 100 : 80;
+    } else if (video.type === "Teaser") {
+        score += video.official ? 60 : 40;
+    } else {
+        score += 10;
+    }
+
+    if (video.iso_639_1 === "en") {
+        score += 15;
+    } else if (video.iso_639_1 === "ja") {
+        score += 8;
+    }
+
+    const name = (video.name || "").toLowerCase();
+    if (
+        name.includes("official trailer") ||
+        name.includes("main trailer") ||
+        name.includes("trailer 1")
+    ) {
+        score += 10;
+    } else if (
+        name.includes("trailer") ||
+        name.includes("preview") ||
+        name.includes("pv")
+    ) {
+        score += 5;
+    }
+
+    return score;
 }
 
-async function fetchTmdbTrailerId(
+/**
+ * Find matching TMDB media for TV shows or Movies.
+ */
+async function findTmdbMedia(
     title: string,
-    year: number | null
-): Promise<string | null> {
-    const show = await findTmdbShow(title, year);
-    if (!show) return null;
+    year: number | null,
+    isMovie: boolean = false
+): Promise<{ id: number; mediaType: "tv" | "movie" } | null> {
+    const primaryType: "tv" | "movie" = isMovie ? "movie" : "tv";
+    const fallbackType: "tv" | "movie" = isMovie ? "tv" : "movie";
 
-    const response = await fetch(
-        `${TMDB_API}/tv/${show.id}/videos?language=en-US`,
-        {
-            headers: getTmdbHeaders(),
-            next: { revalidate: 86400 },
+    for (const type of [primaryType, fallbackType]) {
+        for (const [index, queryTitle] of titleVariants(title).entries()) {
+            const params = new URLSearchParams({
+                query: queryTitle,
+                include_adult: "false",
+                language: "en-US",
+                page: "1",
+            });
+
+            if (year && index === 0) {
+                params.set(
+                    type === "movie" ? "primary_release_year" : "first_air_date_year",
+                    String(year)
+                );
+            }
+
+            try {
+                const searchResponse = await fetch(
+                    `${TMDB_API}/search/${type}?${params}`,
+                    {
+                        headers: getTmdbHeaders(),
+                        next: { revalidate: 86400 },
+                    }
+                );
+
+                if (!searchResponse.ok) continue;
+
+                const searchData: {
+                    results?: Array<{
+                        id: number;
+                        name?: string;
+                        original_name?: string;
+                        title?: string;
+                        original_title?: string;
+                        first_air_date?: string;
+                        release_date?: string;
+                    }>;
+                } = await searchResponse.json();
+
+                const results = searchData.results ?? [];
+                if (results.length === 0) continue;
+
+                const normalizedTitle = normalizeTitle(queryTitle);
+                const exactTitleMatch = results.find((result) => {
+                    const names = [
+                        result.name,
+                        result.original_name,
+                        result.title,
+                        result.original_title,
+                    ].filter(Boolean) as string[];
+
+                    return names.some(
+                        (name) => normalizeTitle(name) === normalizedTitle
+                    );
+                });
+
+                if (exactTitleMatch) {
+                    return { id: exactTitleMatch.id, mediaType: type };
+                }
+
+                if (year && index === 0) {
+                    const yearMatch = results.find((result) => {
+                        const date = result.first_air_date || result.release_date;
+                        return date?.startsWith(String(year));
+                    });
+                    if (yearMatch) {
+                        return { id: yearMatch.id, mediaType: type };
+                    }
+                }
+
+                return { id: results[0].id, mediaType: type };
+            } catch {
+                continue;
+            }
         }
+    }
+
+    return null;
+}
+
+async function fetchTmdbTrailers(
+    title: string,
+    year: number | null,
+    isMovie: boolean = false,
+    anilistTrailerId?: string | null
+): Promise<TmdbShowcaseVideo[]> {
+    const media = await findTmdbMedia(title, year, isMovie);
+
+    let rawVideos: TmdbVideo[] = [];
+
+    if (media) {
+        try {
+            const response = await fetch(
+                `${TMDB_API}/${media.mediaType}/${media.id}/videos?include_video_language=en,ja,null`,
+                {
+                    headers: getTmdbHeaders(),
+                    next: { revalidate: 86400 },
+                }
+            );
+
+            if (response.ok) {
+                const data: TmdbVideosResponse = await response.json();
+                rawVideos = data.results ?? [];
+            }
+        } catch (error) {
+            console.error(`TMDB videos fetch failed for "${title}":`, error);
+        }
+    }
+
+    const youtubeVideos = rawVideos.filter(
+        (v) =>
+            v.site === "YouTube" &&
+            Boolean(v.key) &&
+            (v.type === "Trailer" || v.type === "Teaser")
     );
 
-    if (!response.ok) return null;
+    youtubeVideos.sort((a, b) => trailerScore(b) - trailerScore(a));
 
-    const data: TmdbVideosResponse = await response.json();
+    const cleanAnilistTrailer = anilistTrailerId?.trim() || null;
+    const seen = new Set<string>();
+    const result: TmdbShowcaseVideo[] = [];
 
-    const youtubeVideos = (data.results ?? []).filter(
-        (video) => video.site === "YouTube" && video.key
+    for (const v of youtubeVideos) {
+        if (!v.key || seen.has(v.key)) continue;
+        seen.add(v.key);
+        result.push({
+            id: v.id || v.key,
+            key: v.key,
+            name: v.name || "Trailer",
+            site: "YouTube",
+            type: v.type || "Trailer",
+            official: Boolean(v.official),
+            language: v.iso_639_1 || null,
+            publishedAt: v.published_at || null,
+        });
+    }
+
+    if (cleanAnilistTrailer && !seen.has(cleanAnilistTrailer)) {
+        result.unshift({
+            id: cleanAnilistTrailer,
+            key: cleanAnilistTrailer,
+            name: "Official Trailer",
+            site: "YouTube",
+            type: "Trailer",
+            official: true,
+            language: "en",
+            publishedAt: null,
+        });
+    } else if (cleanAnilistTrailer && seen.has(cleanAnilistTrailer)) {
+        const index = result.findIndex((v) => v.key === cleanAnilistTrailer);
+        if (index > 0) {
+            const [item] = result.splice(index, 1);
+            result.unshift(item);
+        }
+    }
+
+    if (result.length === 0) {
+        return [];
+    }
+
+    // Server-side playability validation: prune geoblocked / unembeddable YouTube videos
+    const candidateChecks = await Promise.all(
+        result.map(async (v) => ({
+            video: v,
+            playable: await isYouTubePlayable(v.key),
+        }))
     );
 
-    const best = [...youtubeVideos].sort(
-        (a, b) => trailerRank(a) - trailerRank(b)
-    )[0];
+    const playableResult = candidateChecks
+        .filter((c) => c.playable)
+        .map((c) => c.video);
 
-    return best?.key ?? null;
+    return playableResult.length > 0 ? playableResult : result;
+}
+
+const youtubePlayabilityCache = new Map<string, Promise<boolean>>();
+
+/**
+ * Validates whether a YouTube video key is currently playable and embeddable.
+ * Prunes videos flagged with UNPLAYABLE (geoblocked/removed) or LOGIN_REQUIRED.
+ */
+export function isYouTubePlayable(key: string): Promise<boolean> {
+    const cleanKey = key.trim();
+    if (!cleanKey) return Promise.resolve(false);
+
+    const cached = youtubePlayabilityCache.get(cleanKey);
+    if (cached) return cached;
+
+    const request = (async () => {
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 2500);
+            const res = await fetch(`https://www.youtube.com/embed/${cleanKey}`, {
+                headers: {
+                    "User-Agent":
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    Referer: "http://localhost:3000/",
+                },
+                signal: controller.signal,
+            });
+            clearTimeout(timeoutId);
+            if (!res.ok) return false;
+            const text = await res.text();
+            if (
+                text.includes("UNPLAYABLE") ||
+                text.includes("LOGIN_REQUIRED") ||
+                text.includes("LIVE_STREAM_OFFLINE")
+            ) {
+                return false;
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    })();
+
+    youtubePlayabilityCache.set(cleanKey, request);
+    return request;
+}
+
+const showcaseTrailerCache = new Map<string, Promise<TmdbShowcaseVideo[]>>();
+
+/**
+ * Ranked, deduplicated list of YouTube trailers and teasers for an anime title.
+ * Caches results per title/year/mediaType/anilistTrailer.
+ */
+export function getTmdbTrailers(
+    title: string,
+    year: number | null,
+    isMovie: boolean = false,
+    anilistTrailerId?: string | null
+): Promise<TmdbShowcaseVideo[]> {
+    const key = `${normalizeTitle(title)}:${year ?? ""}:${isMovie ? "m" : "t"}:${anilistTrailerId ?? ""}`;
+
+    const cached = showcaseTrailerCache.get(key);
+    if (cached) return cached;
+
+    const request = fetchTmdbTrailers(title, year, isMovie, anilistTrailerId).catch((error) => {
+        showcaseTrailerCache.delete(key);
+        console.error(`TMDB showcase trailers lookup failed for "${title}":`, error);
+        return [] as TmdbShowcaseVideo[];
+    });
+
+    showcaseTrailerCache.set(key, request);
+
+    return request;
 }
 
 const trailerCache = new Map<string, Promise<string | null>>();
@@ -636,7 +913,9 @@ export function getTmdbTrailerId(
     const cached = trailerCache.get(key);
     if (cached) return cached;
 
-    const request = fetchTmdbTrailerId(title, year).catch((error) => {
+    const request = getTmdbTrailers(title, year, false).then(
+        (trailers) => trailers[0]?.key ?? null
+    ).catch((error) => {
         trailerCache.delete(key);
         console.error(`TMDB trailer lookup failed for "${title}":`, error);
         return null;

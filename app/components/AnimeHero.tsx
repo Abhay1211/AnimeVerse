@@ -5,12 +5,14 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
     useEffect,
+    useMemo,
     useRef,
     useState,
     type CSSProperties,
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { AnimeHeroSkeleton } from "./ui/AnimeSkeletons";
+import { isValidLogoUrl } from "../lib/logoValidation";
 
 type Anime = {
     id: string;
@@ -27,6 +29,8 @@ type Anime = {
 
 type AnimeHeroProps = {
     anime: Anime[];
+    sourceAnime?: Anime[];
+    targetCount?: number;
 };
 
 /** Horizontal drag distance (px) that equals moving the carousel one card. */
@@ -39,14 +43,52 @@ const TRANSITION_LOCK_MS = 650;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export default function AnimeHero({ anime }: AnimeHeroProps) {
+export default function AnimeHero({
+    anime,
+    sourceAnime,
+    targetCount = 15,
+}: AnimeHeroProps) {
     const router = useRouter();
-    const total = anime.length;
+
+    const [failedLogoUrls, setFailedLogoUrls] = useState<Set<string>>(
+        () => new Set()
+    );
+
+    // Filter to only eligible anime with valid, verified logos
+    const eligibleAnime = useMemo(() => {
+        const seen = new Set<string>();
+        const result: Anime[] = [];
+        const desiredCount = targetCount ?? 15;
+
+        const candidatePool =
+            sourceAnime && sourceAnime.length > 0
+                ? [...anime, ...sourceAnime]
+                : anime;
+
+        for (const item of candidatePool) {
+            if (!item || !item.id || seen.has(item.id)) continue;
+
+            if (isValidLogoUrl(item.logo) && !failedLogoUrls.has(item.logo)) {
+                seen.add(item.id);
+                result.push(item);
+                if (result.length >= desiredCount) {
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }, [anime, sourceAnime, targetCount, failedLogoUrls]);
+
+    const total = eligibleAnime.length;
 
     const [activeIndex, setActiveIndex] = useState(0);
     // Fractional offset (in cards) the whole fan is shifted by while dragging.
     const [dragUnits, setDragUnits] = useState(0);
     const [dragging, setDragging] = useState(false);
+
+    const safeActiveIndex =
+        total > 0 ? ((activeIndex % total) + total) % total : 0;
 
     const pointerId = useRef<number | null>(null);
     const startX = useRef(0);
@@ -98,20 +140,21 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
         return () => window.clearInterval(id);
     }, [total]);
 
-    const wrap = (i: number) => ((i % total) + total) % total;
+    const wrap = (i: number) => (total > 0 ? ((i % total) + total) % total : 0);
 
     const goTo = (i: number) => {
-        if (locked.current) return;
+        if (locked.current || total === 0) return;
         setActiveIndex(wrap(i));
         lockTransition();
     };
 
-    const next = () => goTo(activeIndex + 1);
-    const prev = () => goTo(activeIndex - 1);
+    const next = () => goTo(safeActiveIndex + 1);
+    const prev = () => goTo(safeActiveIndex - 1);
 
     /** Signed shortest offset of card `i` from the active card. */
     const circularOffset = (i: number) => {
-        let o = i - activeIndex;
+        if (total === 0) return 0;
+        let o = i - safeActiveIndex;
         if (o > total / 2) o -= total;
         if (o < -total / 2) o += total;
         return o;
@@ -164,7 +207,7 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
             // exact card to front; tapping the front card itself advances,
             // same as the existing next-arrow behaviour.
             if (pressedCard.current !== null) {
-                if (pressedCard.current === activeIndex) {
+                if (pressedCard.current === safeActiveIndex) {
                     next();
                 } else {
                     goTo(pressedCard.current);
@@ -177,14 +220,14 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
         // Snap to the card closest to centre.
         const steps = Math.round(dragUnits);
         setDragUnits(0);
-        if (steps !== 0) goTo(activeIndex - steps);
+        if (steps !== 0) goTo(safeActiveIndex - steps);
     };
 
     if (total === 0) {
         return <AnimeHeroSkeleton />;
     }
 
-    const activeAnime = anime[activeIndex];
+    const activeAnime = eligibleAnime[safeActiveIndex];
     const genres = activeAnime.genres?.slice(0, 4) ?? [];
 
     return (
@@ -205,13 +248,13 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                 FEATURED{" "}
                 <span className="anime-hero-counter-sep">/</span>{" "}
                 <span className="anime-hero-counter-num">
-                    {pad(activeIndex + 1)}
+                    {pad(safeActiveIndex + 1)}
                 </span>
             </div>
 
             <div className="anime-hero-counter anime-hero-counter-right">
                 <span className="anime-hero-counter-num">
-                    {pad(activeIndex + 1)}
+                    {pad(safeActiveIndex + 1)}
                 </span>{" "}
                 <span className="anime-hero-counter-sep">/</span>{" "}
                 {pad(total)}{" "}
@@ -232,7 +275,7 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
             >
-                {anime.map((item, index) => {
+                {eligibleAnime.map((item, index) => {
                     const base = circularOffset(index);
                     if (Math.abs(base) > renderRadius) return null;
 
@@ -244,7 +287,7 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                             key={item.id}
                             data-card-index={index}
                             className={`anime-carousel-item${
-                                index === activeIndex
+                                index === safeActiveIndex
                                     ? " active"
                                     : ""
                             }`}
@@ -263,7 +306,7 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                                     draggable={false}
                                     decoding="async"
                                     fetchPriority={
-                                        index === activeIndex
+                                        index === safeActiveIndex
                                             ? "high"
                                             : "auto"
                                     }
@@ -330,23 +373,27 @@ export default function AnimeHero({ anime }: AnimeHeroProps) {
                     ) : null}
                 </p>
 
-                {activeAnime.logo ? (
-                    <>
-                        <h1 className="sr-only">{activeAnime.title}</h1>
-                        <Image
-                            src={activeAnime.logo}
-                            alt={activeAnime.title}
-                            width={280}
-                            height={84}
-                            className="anime-hero-logo"
-                            loading="eager"
-                            decoding="async"
-                            unoptimized={activeAnime.logo.endsWith(".svg")}
-                        />
-                    </>
-                ) : (
-                    <h1 className="font-extrabold">{activeAnime.title}</h1>
-                )}
+                <h1 className="sr-only">{activeAnime.title}</h1>
+                <Image
+                    src={activeAnime.logo!}
+                    alt={activeAnime.title}
+                    width={280}
+                    height={84}
+                    className="anime-hero-logo"
+                    loading="eager"
+                    decoding="async"
+                    unoptimized={activeAnime.logo!.endsWith(".svg")}
+                    onError={() => {
+                        if (activeAnime.logo) {
+                            const brokenUrl = activeAnime.logo;
+                            setFailedLogoUrls((prev) => {
+                                const nextSet = new Set(prev);
+                                nextSet.add(brokenUrl);
+                                return nextSet;
+                            });
+                        }
+                    }}
+                />
 
                 {genres.length > 0 && (
                     <p className="anime-hero-genres">
