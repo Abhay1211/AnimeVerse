@@ -108,6 +108,13 @@ type VideoPlayerProps = {
     idMal?: number | null;
     tmdbId?: number | null;
     resumeTime?: number | null;
+    autoSkip?: boolean;
+    autoSkipIntro?: boolean;
+    autoSkipOutro?: boolean;
+    autoSkipPrefsLoaded?: boolean;
+    autoPlay?: boolean;
+    onStartPlayback?: () => void;
+    onPlaybackEnded?: () => void;
     onPlaybackReady?: (duration: number) => void;
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
     onPlaybackPause?: (currentTime: number, duration: number) => void;
@@ -234,6 +241,13 @@ export default function VideoPlayer({
     idMal,
     tmdbId,
     resumeTime,
+    autoSkip,
+    autoSkipIntro,
+    autoSkipOutro,
+    autoSkipPrefsLoaded,
+    autoPlay = false,
+    onStartPlayback,
+    onPlaybackEnded,
     onPlaybackReady,
     onPlaybackTimeUpdate,
     onPlaybackPause,
@@ -247,7 +261,7 @@ export default function VideoPlayer({
 
     const containerRef = useRef<HTMLDivElement>(null);
 
-    const [started, setStarted] = useState(false);
+    const [started, setStarted] = useState(autoPlay);
     const [frameLoaded, setFrameLoaded] = useState(false);
     const [reloadToken, setReloadToken] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
@@ -272,9 +286,21 @@ export default function VideoPlayer({
     // Automatic provider failover changes `embedUrl` without changing
     // `playbackSessionKey`, so `started` — and the mounted surface below —
     // carries straight over to the next candidate with no extra click.
+    // If autoPlay is enabled (e.g. auto advance to next episode), `started`
+    // remains true so playback begins immediately without user interaction.
     if (playbackSessionKey !== trackedSession) {
         setTrackedSession(playbackSessionKey);
-        setStarted(false);
+        if (!autoPlay) {
+            setStarted(false);
+        }
+    }
+
+    const [prevAutoPlay, setPrevAutoPlay] = useState(autoPlay);
+    if (autoPlay !== prevAutoPlay) {
+        setPrevAutoPlay(autoPlay);
+        if (autoPlay && !started) {
+            setStarted(true);
+        }
     }
 
     // Refs can't be written during render (the block above is the
@@ -407,7 +433,8 @@ export default function VideoPlayer({
 
     const handleStartPlayback = useCallback(() => {
         setStarted(true);
-    }, []);
+        onStartPlayback?.();
+    }, [onStartPlayback]);
 
     const shellClassName = isFullscreen
         ? "group relative w-full h-screen overflow-hidden bg-black"
@@ -496,9 +523,14 @@ export default function VideoPlayer({
                     idMal={idMal}
                     tmdbId={tmdbId}
                     resumeTime={resumeTime}
+                    autoSkip={autoSkip}
+                    autoSkipIntro={autoSkipIntro}
+                    autoSkipOutro={autoSkipOutro}
+                    autoSkipPrefsLoaded={autoSkipPrefsLoaded}
                     onPlaybackReady={onPlaybackReady}
                     onPlaybackTimeUpdate={onPlaybackTimeUpdate}
                     onPlaybackPause={onPlaybackPause}
+                    onPlaybackEnded={onPlaybackEnded}
                 />
             )}
 

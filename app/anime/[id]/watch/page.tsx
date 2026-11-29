@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import VideoPlayer from "../../../components/VideoPlayer";
 import EpisodeRail, {
     type RailEpisode,
@@ -11,8 +12,11 @@ import AnimeNavbar from "../../../components/AnimeNavbar";
 import WatchBreadcrumbs from "../../../components/anime-watch/WatchBreadcrumbs";
 import WatchEpisodeHeader from "../../../components/anime-watch/WatchEpisodeHeader";
 import WatchAnimeInfo from "../../../components/anime-watch/WatchAnimeInfo";
-import CommentsSection from "../../../components/CommentsSection";
 import WatchControlsBar from "../../../components/anime-watch/WatchControlsBar";
+
+const CommentsSection = dynamic(
+    () => import("../../../components/CommentsSection")
+);
 import {
     buildWatchStructure,
     type Anime,
@@ -26,7 +30,12 @@ import {
 } from "../../../hooks/useWatchSources";
 import { useWatchProgressSync } from "../../../hooks/useWatchProgressSync";
 import { useAniListProgressSync } from "../../../hooks/useAniListProgressSync";
-import { getAudioPreference } from "../../../lib/playbackPreferences";
+import {
+    getAudioPreference,
+    useAutoSkip,
+    useAutoPlayNext,
+    useIsHydrated,
+} from "../../../lib/playbackPreferences";
 
 export default function WatchPage() {
     const params = useParams();
@@ -35,6 +44,9 @@ export default function WatchPage() {
     const animeId = String(params.id);
     const episode = Number(searchParams.get("episode") ?? "1");
     const rawType = searchParams.get("type");
+    const isAutoPlayParam = searchParams.get("autoplay") === "1";
+    const [userPlaybackStarted, setUserPlaybackStarted] = useState(false);
+    const autoPlay = isAutoPlayParam || userPlaybackStarted;
 
     // Audio Preference Hierarchy:
     // 1. Explicit URL parameter (?type=dub / ?type=sub) if provided
@@ -61,6 +73,9 @@ export default function WatchPage() {
     }, [rawType, animeId, episode, type, provider, searchParams, router]);
     const { user, loading: authLoading } = useAuthUser();
     type EpisodeImage = {
+        number: number;
+        seasonNumber?: number;
+        episodeNumber?: number;
         title: string | null;
         thumbnail: string | null;
     };
@@ -69,8 +84,21 @@ export default function WatchPage() {
     const [airingRefreshKey, setAiringRefreshKey] = useState(0);
     const [tmdbEpisodes, setTmdbEpisodes] = useState<{
         animeId: string;
-        map: Map<number, EpisodeImage>;
+        byAbs: Map<number, EpisodeImage>;
+        bySeasonEp: Map<string, EpisodeImage>;
     } | null>(null);
+
+    const [autoSkip, setAutoSkip] = useAutoSkip();
+    const [autoPlayNext, setAutoPlayNext] = useAutoPlayNext();
+    const autoSkipPrefsLoaded = useIsHydrated();
+
+    const handleToggleAutoSkip = useCallback(() => {
+        setAutoSkip(!autoSkip);
+    }, [autoSkip, setAutoSkip]);
+
+    const handleToggleAutoPlayNext = useCallback(() => {
+        setAutoPlayNext(!autoPlayNext);
+    }, [autoPlayNext, setAutoPlayNext]);
 
     const {
         source,
@@ -122,15 +150,26 @@ export default function WatchPage() {
 
     const isMovie = structure?.currentIsMovie ?? false;
 
-    // Episode-specific stills/titles from TMDB. Only applied when the entry
-    // we're watching is the first TV season, where AniList episode N maps
-    // cleanly onto TMDB's absolute episode N (later seasons of a franchise
-    // have an unknown offset, so we leave those to streamingEpisodes).
+    // Episode-specific stills/titles from TMDB. Sourced for all TV anime
+    // entries where an official title is available.
     const canMapTmdb =
         structure != null &&
         !structure.currentIsMovie &&
-        structure.currentSeasonNumber === 1 &&
         !!anime?.title;
+
+    const currentSeasonIndex =
+        structure?.seasons?.findIndex((s) => s.isCurrent) ?? -1;
+
+    // Episode offset: cumulative sum of episode counts of all preceding seasons
+    // in the franchise chain (e.g. for Re:Zero S3, offset = S1(25) + S2(25) = 50).
+    const episodeOffset = useMemo(() => {
+        if (!structure?.seasons || currentSeasonIndex <= 0) return 0;
+        let sum = 0;
+        for (let i = 0; i < currentSeasonIndex; i++) {
+            sum += structure.seasons[i].episodeCount ?? 0;
+        }
+        return sum;
+    }, [structure?.seasons, currentSeasonIndex]);
 
     useEffect(() => {
         if (!canMapTmdb || !anime?.title) return;
@@ -150,23 +189,30 @@ export default function WatchPage() {
             .then(
                 (
                     data: {
-                        episodes?: ({ number: number } & EpisodeImage)[];
+                        episodes?: EpisodeImage[];
                     } | null
                 ) => {
                     if (cancelled || !data?.episodes) return;
 
-                    const map = new Map<number, EpisodeImage>();
+                    const byAbs = new Map<number, EpisodeImage>();
+                    const bySeasonEp = new Map<string, EpisodeImage>();
 
                     for (const entry of data.episodes) {
-                        if (!map.has(entry.number)) {
-                            map.set(entry.number, {
-                                title: entry.title,
-                                thumbnail: entry.thumbnail,
-                            });
+                        if (!byAbs.has(entry.number)) {
+                            byAbs.set(entry.number, entry);
+                        }
+                        if (
+                            entry.seasonNumber != null &&
+                            entry.episodeNumber != null
+                        ) {
+                            const key = `${entry.seasonNumber}:${entry.episodeNumber}`;
+                            if (!bySeasonEp.has(key)) {
+                                bySeasonEp.set(key, entry);
+                            }
                         }
                     }
 
-                    setTmdbEpisodes({ animeId, map });
+                    setTmdbEpisodes({ animeId, byAbs, bySeasonEp });
                 }
             )
             .catch(() => {
@@ -202,17 +248,34 @@ export default function WatchPage() {
         return map;
     }, [anime]);
 
-    const tmdbMap =
+    const tmdbData =
         tmdbEpisodes?.animeId === animeId
-            ? tmdbEpisodes.map
+            ? tmdbEpisodes
             : null;
 
     const railEpisodes = useMemo<RailEpisode[]>(
         () =>
             Array.from({ length: episodeCount }, (_, index) => {
                 const number = index + 1;
-                const meta = episodeMeta.get(number);
-                const tmdb = tmdbMap?.get(number);
+                const mappedAbsNumber = episodeOffset + number;
+                const meta =
+                    episodeMeta.get(number) ??
+                    (episodeOffset > 0
+                        ? episodeMeta.get(mappedAbsNumber)
+                        : undefined);
+
+                // Priority lookup:
+                // 1. Season-specific: TMDB season_number + episode_number match
+                // 2. Absolute franchise episode number match
+                // 3. Direct 1-based number match (for standalone / single-season shows)
+                const tmdb =
+                    tmdbData?.bySeasonEp.get(
+                        `${structure?.currentSeasonNumber}:${number}`
+                    ) ??
+                    tmdbData?.byAbs.get(mappedAbsNumber) ??
+                    (episodeOffset === 0
+                        ? tmdbData?.byAbs.get(number)
+                        : undefined);
 
                 return {
                     number,
@@ -225,7 +288,14 @@ export default function WatchPage() {
                     providerCount: providerList.length || 1,
                 };
             }),
-        [episodeCount, episodeMeta, tmdbMap, providerList.length]
+        [
+            episodeCount,
+            episodeMeta,
+            tmdbData,
+            episodeOffset,
+            structure?.currentSeasonNumber,
+            providerList.length,
+        ]
     );
 
     const pushWatch = useCallback(
@@ -233,26 +303,31 @@ export default function WatchPage() {
             episode?: number;
             type?: AudioType;
             provider?: string;
+            autoplay?: string;
         }) => {
             const query = new URLSearchParams();
             query.set("episode", String(next.episode ?? episode));
             query.set("type", next.type ?? type);
             const nextProvider = next.provider ?? provider;
             if (nextProvider) query.set("provider", nextProvider);
+            const shouldAuto = next.autoplay ?? (autoPlay ? "1" : undefined);
+            if (shouldAuto) {
+                query.set("autoplay", "1");
+            }
 
             router.push(
                 `/anime/${animeId}/watch?${query.toString()}`
             );
         },
-        [animeId, episode, type, provider, router]
+        [animeId, episode, type, provider, autoPlay, router]
     );
 
     const goToEpisode = useCallback(
-        (next: number) => {
+        (next: number, shouldAutoPlay?: boolean) => {
             if (next < 1 || next === episode) return;
-            pushWatch({ episode: next });
+            pushWatch({ episode: next, autoplay: shouldAutoPlay || autoPlay ? "1" : undefined });
         },
-        [episode, pushWatch]
+        [episode, autoPlay, pushWatch]
     );
 
     const goToType = useCallback(
@@ -275,8 +350,6 @@ export default function WatchPage() {
         setAiringRefreshKey((key) => key + 1);
     }, []);
 
-    const currentSeasonIndex =
-        structure?.seasons?.findIndex((s) => s.isCurrent) ?? -1;
     const prevSeason =
         currentSeasonIndex > 0
             ? structure?.seasons[currentSeasonIndex - 1]
@@ -292,19 +365,21 @@ export default function WatchPage() {
     const canGoPrev = hasPrev || (!isMovie && episode === 1 && Boolean(prevSeason));
     const canGoNext = hasNext || (!isMovie && episode >= episodeCount && Boolean(nextSeason));
 
-    const handleNextEpisode = useCallback(() => {
+    const handleNextEpisode = useCallback((isAutoAdvance = false) => {
+        const shouldAuto = isAutoAdvance || autoPlay;
         if (hasNext) {
-            goToEpisode(episode + 1);
+            goToEpisode(episode + 1, shouldAuto);
         } else if (nextSeason) {
             const query = new URLSearchParams();
             query.set("episode", "1");
             query.set("type", type);
             if (provider) query.set("provider", provider);
+            if (shouldAuto) query.set("autoplay", "1");
             router.push(
                 `/anime/${encodeURIComponent(nextSeason.id)}/watch?${query.toString()}`
             );
         }
-    }, [hasNext, nextSeason, episode, type, provider, router, goToEpisode]);
+    }, [hasNext, nextSeason, episode, type, provider, autoPlay, router, goToEpisode]);
 
     const handlePreviousEpisode = useCallback(() => {
         if (hasPrev) {
@@ -318,11 +393,12 @@ export default function WatchPage() {
             query.set("episode", String(prevEp));
             query.set("type", type);
             if (provider) query.set("provider", provider);
+            if (autoPlay) query.set("autoplay", "1");
             router.push(
                 `/anime/${encodeURIComponent(prevSeason.id)}/watch?${query.toString()}`
             );
         }
-    }, [hasPrev, prevSeason, episode, type, provider, router, goToEpisode]);
+    }, [hasPrev, prevSeason, episode, type, provider, autoPlay, router, goToEpisode]);
 
     const handleSelectSeason = useCallback(
         (seasonId: string, targetEpisode = 1) => {
@@ -338,7 +414,7 @@ export default function WatchPage() {
     );
 
     const posterForPlayer = anime?.banner ?? anime?.poster ?? null;
-    const railThumbnail = anime?.poster ?? anime?.banner ?? null;
+    const railThumbnail = anime?.banner ?? anime?.poster ?? null;
     const seasonNumber = structure?.currentSeasonNumber ?? 1;
 
     const {
@@ -396,6 +472,14 @@ export default function WatchPage() {
         },
         [checkAutoSync, saveProgressNow]
     );
+
+    const handlePlaybackEnded = useCallback(() => {
+        flushProgress();
+        if (canGoNext && autoPlayNext) {
+            setUserPlaybackStarted(true);
+            handleNextEpisode(true);
+        }
+    }, [canGoNext, autoPlayNext, flushProgress, handleNextEpisode]);
 
     // Provider fallback & failover logic
     const handlePlaybackSourceUnavailable = useCallback(() => {
@@ -494,6 +578,11 @@ export default function WatchPage() {
                             }
                             loading={displayLoading}
                             error={displayError}
+                            autoPlay={autoPlay}
+                            onStartPlayback={() => setUserPlaybackStarted(true)}
+                            onPlaybackEnded={handlePlaybackEnded}
+                            autoSkip={autoSkip}
+                            autoSkipPrefsLoaded={autoSkipPrefsLoaded}
                             onSourceUnavailable={handlePlaybackSourceUnavailable}
                             onPreviousEpisode={canGoPrev ? handlePreviousEpisode : undefined}
                             onNextEpisode={canGoNext ? handleNextEpisode : undefined}
@@ -580,6 +669,10 @@ export default function WatchPage() {
                             type={type}
                             selectedProvider={selectedProvider}
                             servers={servers}
+                            autoSkip={autoSkip}
+                            autoPlayNext={autoPlayNext}
+                            onToggleAutoSkip={handleToggleAutoSkip}
+                            onToggleAutoPlayNext={handleToggleAutoPlayNext}
                             onSelectType={goToType}
                             onSelectProvider={goToProvider}
                         />

@@ -19,7 +19,7 @@ export const watchMutedLabel =
 export const watchMeta = "text-xs text-[#a89f91]";
 
 const PILL_BASE =
-    "rounded-lg border px-3 py-1.5 text-xs font-medium leading-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c29b68] select-none";
+    "rounded-lg border px-3 py-1.5 text-xs font-medium leading-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c29b68] select-none shrink-0 whitespace-nowrap";
 
 const PILL_ACTIVE =
     "border-[#c29b68] bg-[#1e1a16] text-[#c29b68] font-semibold";

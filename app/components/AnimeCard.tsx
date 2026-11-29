@@ -5,9 +5,15 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import dynamic from "next/dynamic";
+
 import { formatEpisodeMeta, formatScore } from "../data/anime";
-import AnimeCardHoverPreview from "./AnimeCardHoverPreview";
 import { seedAnimePreview } from "./anime-detail/AnimeArchiveLoader";
+
+const AnimeCardHoverPreview = dynamic(
+    () => import("./AnimeCardHoverPreview"),
+    { ssr: false }
+);
 
 type AnimeCardProps = {
     id: string;

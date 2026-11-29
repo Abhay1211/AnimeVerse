@@ -40,6 +40,9 @@ type BrowseState = {
     hasNextPage: boolean;
     loading: boolean;
     error: boolean;
+    errorMessage?: string;
+    rateLimited: boolean;
+    retryAfter: number | null;
 };
 
 const EMPTY_STATE: BrowseState = {
@@ -48,6 +51,8 @@ const EMPTY_STATE: BrowseState = {
     hasNextPage: false,
     loading: true,
     error: false,
+    rateLimited: false,
+    retryAfter: null,
 };
 
 type SearchParamsLike = {
@@ -104,6 +109,8 @@ function BrowseContent() {
 
     const [state, setState] = useState<BrowseState>(EMPTY_STATE);
     const [trackedRequestKey, setTrackedRequestKey] = useState(requestKey);
+    const [retryCount, setRetryCount] = useState(0);
+    const [countdown, setCountdown] = useState<number | null>(null);
 
     // Only one of the Status/Season/Year dropdowns is open at a time.
     const [openDropdown, setOpenDropdown] = useState<
@@ -112,8 +119,43 @@ function BrowseContent() {
 
     if (requestKey !== trackedRequestKey) {
         setTrackedRequestKey(requestKey);
-        setState((previous) => ({ ...previous, loading: true, error: false }));
+        setState((previous) => ({
+            ...previous,
+            loading: true,
+            error: false,
+            rateLimited: false,
+            retryAfter: null,
+        }));
+        setCountdown(null);
     }
+
+    useEffect(() => {
+        if (countdown === null || countdown <= 0) return;
+
+        const timer = setInterval(() => {
+            setCountdown((prev) => {
+                if (prev === null || prev <= 1) {
+                    clearInterval(timer);
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [countdown]);
+
+    const handleRetry = () => {
+        setCountdown(null);
+        setState((previous) => ({
+            ...previous,
+            loading: true,
+            error: false,
+            rateLimited: false,
+            retryAfter: null,
+        }));
+        setRetryCount((prev) => prev + 1);
+    };
 
     // Free-text search. Debounced into the `?search=` param so it composes with
     // the existing filters — `/api/anime/browse` already accepts `search`
@@ -147,6 +189,7 @@ function BrowseContent() {
 
     useEffect(() => {
         let cancelled = false;
+        const controller = new AbortController();
         const params = new URLSearchParams({
             page: String(page),
             perPage: String(PER_PAGE),
@@ -162,16 +205,52 @@ function BrowseContent() {
         if (collectionSlug) params.set("collection", collectionSlug);
         if (isAdult) params.set("adult", "true");
 
-        fetch(`/api/anime/browse?${params.toString()}`)
+        fetch(`/api/anime/browse?${params.toString()}`, {
+            signal: controller.signal,
+        })
             .then(async (response) => {
+                if (response.status === 429) {
+                    const data = await response.json().catch(() => null);
+                    const retryAfter = Number(
+                        response.headers.get("Retry-After") ||
+                        data?.retryAfter ||
+                        60
+                    );
+                    if (cancelled) return;
+                    setCountdown(retryAfter);
+                    setState((previous) => ({
+                        ...previous,
+                        loading: false,
+                        error: false,
+                        rateLimited: true,
+                        retryAfter,
+                        errorMessage:
+                            data?.message ||
+                            "AniList metadata rate limit reached. Please wait before retrying.",
+                    }));
+                    return;
+                }
+
                 const data = await response.json();
-                if (!response.ok) throw new Error(data?.error || "Browse request failed");
-                return data as {
-                    anime?: Anime[];
-                    pagination?: { total?: number; hasNextPage?: boolean };
-                };
-            })
-            .then((data) => {
+                if (!response.ok) {
+                    if (cancelled) return;
+                    if (process.env.NODE_ENV !== "production") {
+                        console.error(
+                            "Browse request failed:",
+                            data?.error || response.statusText
+                        );
+                    }
+                    setState((previous) => ({
+                        ...previous,
+                        loading: false,
+                        error: true,
+                        rateLimited: false,
+                        errorMessage:
+                            data?.error || "Could not load the catalog. Please try again.",
+                    }));
+                    return;
+                }
+
                 if (cancelled) return;
                 setState({
                     anime: data.anime ?? [],
@@ -179,20 +258,35 @@ function BrowseContent() {
                     hasNextPage: Boolean(data.pagination?.hasNextPage),
                     loading: false,
                     error: false,
+                    rateLimited: false,
+                    retryAfter: null,
                 });
+                setCountdown(null);
             })
-            .catch((error) => {
-                if (cancelled) return;
+            .catch((error: unknown) => {
+                if (
+                    cancelled ||
+                    controller.signal.aborted ||
+                    (error instanceof DOMException && error.name === "AbortError")
+                ) {
+                    return;
+                }
                 if (process.env.NODE_ENV !== "production") {
                     console.error("Failed to load browse results:", error);
                 }
-                setState({ anime: [], total: 0, hasNextPage: false, loading: false, error: true });
+                setState((previous) => ({
+                    ...previous,
+                    loading: false,
+                    error: true,
+                    rateLimited: false,
+                }));
             });
 
         return () => {
             cancelled = true;
+            controller.abort();
         };
-    }, [collectionSlug, format, isAdult, page, requestKey, season, seasonYear, selectedGenres, sort, status, urlSearch]);
+    }, [collectionSlug, format, isAdult, page, requestKey, retryCount, season, seasonYear, selectedGenres, sort, status, urlSearch]);
 
     // `keepCollection` defaults to false: touching any real filter (status,
     // season, year, format, genre, search) is a deliberate move out of a
@@ -328,21 +422,81 @@ function BrowseContent() {
 
                 <div className="anime-browse-meta">
                     <span>
-                        {collection && !state.loading && !state.error && (
+                        {collection && !state.loading && !state.error && !state.rateLimited && (
                             <span className="anime-browse-collection-label">
                                 {collection.label.toUpperCase()}
                                 {" — "}
                             </span>
                         )}
-                        {state.loading ? "LOADING..." : state.error ? "BROWSE UNAVAILABLE" : `${state.total.toLocaleString()} ANIME`}
+                        {state.loading
+                            ? "LOADING..."
+                            : state.rateLimited
+                                ? countdown !== null && countdown > 0
+                                    ? `RATE LIMITED · RETRY IN ${countdown}S`
+                                    : "RATE LIMITED · RETRY READY"
+                                : state.error
+                                    ? "BROWSE UNAVAILABLE"
+                                    : `${state.total.toLocaleString()} ANIME`}
                     </span>
                     <span>{pageFraction}</span>
                 </div>
 
+                {state.rateLimited && state.anime.length > 0 && (
+                    <div className="browse-rate-limit-banner" role="status" aria-live="polite">
+                        <span>
+                            METADATA RATE LIMIT REACHED (ANILIST). DISPLAYING PREVIOUS RESULTS.
+                        </span>
+                        <div className="browse-rate-limit-banner-actions">
+                            {countdown !== null && countdown > 0 ? (
+                                <span className="font-mono" style={{ color: "#c29b68" }}>
+                                    COOLDOWN: {countdown}s
+                                </span>
+                            ) : (
+                                <button type="button" onClick={handleRetry} className="font-mono">
+                                    <RotateCcw size={12} /> RETRY NOW
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {state.error && state.anime.length > 0 && (
+                    <div className="browse-rate-limit-banner is-error" role="status" aria-live="polite">
+                        <span>
+                            COULD NOT REFRESH CATALOG RESULTS. DISPLAYING PREVIOUS RESULTS.
+                        </span>
+                        <div className="browse-rate-limit-banner-actions">
+                            <button type="button" onClick={handleRetry} className="font-mono">
+                                <RotateCcw size={12} /> RETRY
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 {state.loading ? (
                     <AnimeGridSkeleton count={12} />
-                ) : state.error ? (
-                    <div className="anime-browse-empty">COULDN&apos;T LOAD THE CATALOG. PLEASE TRY AGAIN.</div>
+                ) : state.rateLimited && state.anime.length === 0 ? (
+                    <div className="anime-browse-empty" role="status" aria-live="polite">
+                        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px" }}>
+                            <span>METADATA RATE LIMIT REACHED (ANILIST). PLEASE WAIT BEFORE RETRYING.</span>
+                            {countdown !== null && countdown > 0 ? (
+                                <span style={{ color: "#c29b68", opacity: 0.85 }}>COOLDOWN ACTIVE: {countdown}s REMAINING</span>
+                            ) : (
+                                <button type="button" onClick={handleRetry} className="browse-empty-retry-btn">
+                                    <RotateCcw size={13} /> RETRY NOW
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                ) : state.error && state.anime.length === 0 ? (
+                    <div className="anime-browse-empty" role="status" aria-live="polite">
+                        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px" }}>
+                            <span>COULDN&apos;T LOAD THE CATALOG. PLEASE TRY AGAIN.</span>
+                            <button type="button" onClick={handleRetry} className="browse-empty-retry-btn">
+                                <RotateCcw size={13} /> RETRY
+                            </button>
+                        </div>
+                    </div>
                 ) : state.anime.length === 0 ? (
                     <div className="anime-browse-empty">NO ANIME MATCHED THESE FILTERS.</div>
                 ) : (
@@ -371,9 +525,23 @@ function BrowseContent() {
                 )}
 
                 <div className="anime-browse-pagination">
-                    <button type="button" className="font-mono" disabled={page === 1 || state.loading} onClick={() => updateParams({ page: String(Math.max(1, page - 1)) }, { keepCollection: true })}><ChevronLeft size={14} /> PREVIOUS</button>
+                    <button
+                        type="button"
+                        className="font-mono"
+                        disabled={page === 1 || state.loading || (state.rateLimited && (countdown ?? 0) > 0)}
+                        onClick={() => updateParams({ page: String(Math.max(1, page - 1)) }, { keepCollection: true })}
+                    >
+                        <ChevronLeft size={14} /> PREVIOUS
+                    </button>
                     <span>{pageFraction}</span>
-                    <button type="button" className="font-mono" disabled={!state.hasNextPage || state.loading} onClick={() => updateParams({ page: String(page + 1) }, { keepCollection: true })}>NEXT <ChevronRight size={14} /></button>
+                    <button
+                        type="button"
+                        className="font-mono"
+                        disabled={!state.hasNextPage || state.loading || (state.rateLimited && (countdown ?? 0) > 0)}
+                        onClick={() => updateParams({ page: String(page + 1) }, { keepCollection: true })}
+                    >
+                        NEXT <ChevronRight size={14} />
+                    </button>
                 </div>
             </main>
         </>

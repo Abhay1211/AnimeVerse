@@ -40,6 +40,7 @@ type AnimeVerseVideoPlayerProps = {
     onPlaybackReady?: (duration: number) => void;
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
     onPlaybackPause?: (currentTime: number, duration: number) => void;
+    onPlaybackEnded?: () => void;
 };
 
 type SubtitleSettings = { color: string; opacity: number; position: number; size: number };
@@ -114,6 +115,7 @@ export default function AnimeVerseVideoPlayer({
     onPlaybackReady,
     onPlaybackTimeUpdate,
     onPlaybackPause,
+    onPlaybackEnded,
 }: AnimeVerseVideoPlayerProps) {
     const playerRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -861,6 +863,7 @@ export default function AnimeVerseVideoPlayer({
                 onEnded={(event) => {
                     setShowControls(true);
                     onPlaybackPause?.(event.currentTarget.currentTime, event.currentTarget.duration);
+                    onPlaybackEnded?.();
 
                     if (
                         autoNext &&

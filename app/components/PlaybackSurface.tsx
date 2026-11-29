@@ -5,7 +5,10 @@ import { useCallback, useEffect, useRef } from "react";
 import type { VideoSourceKind } from "../lib/providers/types";
 import type { VideoSubtitle } from "../lib/providers/types";
 import type { WatchSeason } from "../data/anime";
-import { getHighestQualityPreference } from "../lib/playbackPreferences";
+import {
+    getHighestQualityPreference,
+    getAutoSkipPreference,
+} from "../lib/playbackPreferences";
 
 // Every currently-registered provider (MegaPlay/VidRift) is
 // `kind: "iframe"` — the "direct" branch below (AnimeVerseVideoPlayer, and
@@ -203,9 +206,14 @@ export type PlaybackSurfaceProps = {
     idMal?: number | null;
     tmdbId?: number | null;
     resumeTime?: number | null;
+    autoSkip?: boolean;
+    autoSkipIntro?: boolean;
+    autoSkipOutro?: boolean;
+    autoSkipPrefsLoaded?: boolean;
     onPlaybackReady?: (duration: number) => void;
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
     onPlaybackPause?: (currentTime: number, duration: number) => void;
+    onPlaybackEnded?: () => void;
 };
 
 export default function PlaybackSurface({
@@ -235,15 +243,22 @@ export default function PlaybackSurface({
     idMal,
     tmdbId,
     resumeTime,
+    autoSkip,
+    autoSkipIntro,
+    autoSkipOutro,
+    autoSkipPrefsLoaded,
     onPlaybackReady,
     onPlaybackTimeUpdate,
     onPlaybackPause,
+    onPlaybackEnded,
 }: PlaybackSurfaceProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const onErrorRef = useRef(onError);
     const onPlaybackReadyRef = useRef(onPlaybackReady);
     const onPlaybackTimeUpdateRef = useRef(onPlaybackTimeUpdate);
     const onPlaybackPauseRef = useRef(onPlaybackPause);
+    const onPlaybackEndedRef = useRef(onPlaybackEnded);
+    const hasEndedRef = useRef(false);
     const onRequestFullscreenRef = useRef(onRequestFullscreen);
     const onNextEpisodeRef = useRef(onNextEpisode);
     const onPreviousEpisodeRef = useRef(onPreviousEpisode);
@@ -260,12 +275,75 @@ export default function PlaybackSurface({
     const tmdbOffsetRef = useRef<number | null>(null);
     const initialQualityAppliedRef = useRef(false);
     const hasResumedRef = useRef(false);
+    const lastSentMegaPlayAutoSkipRef = useRef<string | null>(null);
+    const megaPlayReadyAppliedRef = useRef(false);
 
     useEffect(() => {
         initialQualityAppliedRef.current = false;
         hasResumedRef.current = false;
         tmdbOffsetRef.current = null;
+        lastSentMegaPlayAutoSkipRef.current = null;
+        megaPlayReadyAppliedRef.current = false;
+        hasEndedRef.current = false;
     }, [url, reloadToken]);
+
+    const effectiveAutoSkip =
+        autoSkip ?? autoSkipIntro ?? autoSkipOutro ?? getAutoSkipPreference();
+    const effectiveAutoSkipIntro = effectiveAutoSkip;
+    const effectiveAutoSkipOutro = effectiveAutoSkip;
+
+    const sendMegaPlayAutoSkip = useCallback(
+        (skipIntro: boolean, skipOutro: boolean, force = false) => {
+            const win = iframeRef.current?.contentWindow;
+            if (!win || !url.includes("megaplay") || autoSkipPrefsLoaded === false) return;
+
+            const fingerprint = `${skipIntro}:${skipOutro}`;
+            if (!force && lastSentMegaPlayAutoSkipRef.current === fingerprint) {
+                return;
+            }
+
+            try {
+                const targetOrigin = "https://megaplay.buzz";
+                const auto = Boolean(skipIntro || skipOutro);
+                const payload: Record<string, unknown> = {
+                    cmd: "SKP_DATA",
+                    auto,
+                };
+
+                if (skipIntro && !skipOutro) {
+                    payload.value = { outro: [9999999, 10000000] };
+                } else if (!skipIntro && skipOutro) {
+                    payload.value = { intro: [9999999, 10000000] };
+                }
+
+                win.postMessage(payload, targetOrigin);
+                lastSentMegaPlayAutoSkipRef.current = fingerprint;
+            } catch {
+                // Ignore cross-origin error
+            }
+        },
+        [url, autoSkipPrefsLoaded]
+    );
+
+    // MegaPlay auto-skip synchronization
+    useEffect(() => {
+        if (
+            implementation !== "iframe" ||
+            !url.includes("megaplay") ||
+            autoSkipPrefsLoaded === false
+        ) {
+            return;
+        }
+        sendMegaPlayAutoSkip(effectiveAutoSkipIntro, effectiveAutoSkipOutro);
+    }, [
+        implementation,
+        url,
+        reloadToken,
+        autoSkipPrefsLoaded,
+        effectiveAutoSkipIntro,
+        effectiveAutoSkipOutro,
+        sendMegaPlayAutoSkip,
+    ]);
 
     const performResume = useCallback((targetTime: number) => {
         if (!targetTime || targetTime <= 0 || hasResumedRef.current) return;
@@ -282,14 +360,16 @@ export default function PlaybackSurface({
             }
 
             // MegaPlay: handle-bridge SEEK command and seek event
-            win.postMessage(
-                { cmd: "SEEK", value: targetTime },
-                "*"
-            );
-            win.postMessage(
-                { event: "seek", time: targetTime },
-                "*"
-            );
+            if (url.includes("megaplay")) {
+                win.postMessage(
+                    { cmd: "SEEK", value: targetTime },
+                    "https://megaplay.buzz"
+                );
+                win.postMessage(
+                    { event: "seek", time: targetTime },
+                    "https://megaplay.buzz"
+                );
+            }
 
             hasResumedRef.current = true;
         } catch {
@@ -313,7 +393,7 @@ export default function PlaybackSurface({
                 try {
                     iframeRef.current.contentWindow.postMessage(
                         { cmd: "GET_TIME" },
-                        "*"
+                        "https://megaplay.buzz"
                     );
                 } catch {
                     // Ignore cross-origin error
@@ -352,6 +432,7 @@ export default function PlaybackSurface({
         onPlaybackReadyRef.current = onPlaybackReady;
         onPlaybackTimeUpdateRef.current = onPlaybackTimeUpdate;
         onPlaybackPauseRef.current = onPlaybackPause;
+        onPlaybackEndedRef.current = onPlaybackEnded;
         onRequestFullscreenRef.current = onRequestFullscreen;
         onNextEpisodeRef.current = onNextEpisode;
         onPreviousEpisodeRef.current = onPreviousEpisode;
@@ -370,6 +451,7 @@ export default function PlaybackSurface({
         onPlaybackReady,
         onPlaybackTimeUpdate,
         onPlaybackPause,
+        onPlaybackEnded,
         onRequestFullscreen,
         onNextEpisode,
         onPreviousEpisode,
@@ -438,8 +520,21 @@ export default function PlaybackSurface({
         const handleMessage = (event: MessageEvent) => {
             if (event.source !== iframeRef.current?.contentWindow) return;
 
-            // Security: Enforce exact origin validation for all VidRift messages
+            // Security: Enforce exact origin validation for all provider messages
             const isVidRiftOrigin = event.origin === "https://embed.vidrift.net";
+            const isMegaPlayOrigin = event.origin === "https://megaplay.buzz";
+
+            if (!isVidRiftOrigin && !isMegaPlayOrigin) {
+                return;
+            }
+
+            // Provider isolation: incoming message must match active provider origin
+            if (url.includes("vidrift.net") && !isVidRiftOrigin) {
+                return;
+            }
+            if (url.includes("megaplay") && !isMegaPlayOrigin) {
+                return;
+            }
 
             if (isProviderUnavailableMessage(event.data)) {
                 onErrorRef.current?.();
@@ -465,6 +560,8 @@ export default function PlaybackSurface({
                 "current_time",
                 "pause",
                 "ended",
+                "complete",
+                "pip_state",
                 "vidrift:state",
                 "vidrift:progress",
                 "vidrift:paused",
@@ -504,6 +601,18 @@ export default function PlaybackSurface({
             ) {
                 if (resumeTime && resumeTime > 0 && !hasResumedRef.current) {
                     performResume(resumeTime);
+                }
+                if (
+                    url.includes("megaplay") &&
+                    autoSkipPrefsLoaded !== false &&
+                    !megaPlayReadyAppliedRef.current
+                ) {
+                    sendMegaPlayAutoSkip(
+                        effectiveAutoSkipIntro,
+                        effectiveAutoSkipOutro,
+                        true
+                    );
+                    megaPlayReadyAppliedRef.current = true;
                 }
             }
 
@@ -657,20 +766,25 @@ export default function PlaybackSurface({
                 return;
             }
 
-            if (eventType === "vidrift:nextup-play") {
-                if (!isVidRiftOrigin) return;
+            // Playback completion detection:
+            // MegaPlay emits { channel: "megacloud", event: "complete" }
+            // VidRift emits { type: "vidrift:ended" } or { type: "vidrift:nextup-play" }
+            // Generic/direct player emits "ended"
+            const isEnded =
+                (isMegaPlayOrigin && (eventType === "complete" || eventType === "ended")) ||
+                (isVidRiftOrigin && (eventType === "vidrift:ended" || eventType === "vidrift:nextup-play")) ||
+                (!isMegaPlayOrigin && !isVidRiftOrigin && eventType === "ended");
 
-                // When VidRift's Next Episode button or Next Up countdown triggers,
-                // delegate the transition cleanly to AnimeVerse's next episode action
-                if (onNextEpisodeRef.current) {
-                    onNextEpisodeRef.current();
-                } else if (onSelectEpisodeRef.current && currentEpisodeRef.current) {
-                    const maxEp = totalEpisodesRef.current && totalEpisodesRef.current > 0
-                        ? totalEpisodesRef.current
-                        : 2000;
-                    const next = currentEpisodeRef.current + 1;
-                    if (next <= maxEp) {
-                        onSelectEpisodeRef.current(next);
+            if (isEnded) {
+                if (!hasEndedRef.current) {
+                    hasEndedRef.current = true;
+                    if (currentTime !== null && duration !== null && duration > 0) {
+                        onPlaybackPauseRef.current?.(currentTime, duration);
+                    }
+                    if (onPlaybackEndedRef.current) {
+                        onPlaybackEndedRef.current();
+                    } else if (onNextEpisodeRef.current) {
+                        onNextEpisodeRef.current();
                     }
                 }
                 return;
@@ -706,7 +820,16 @@ export default function PlaybackSurface({
 
         window.addEventListener("message", handleMessage);
         return () => window.removeEventListener("message", handleMessage);
-    }, [implementation, performResume, resumeTime]);
+    }, [
+        implementation,
+        performResume,
+        resumeTime,
+        url,
+        effectiveAutoSkipIntro,
+        effectiveAutoSkipOutro,
+        autoSkipPrefsLoaded,
+        sendMegaPlayAutoSkip,
+    ]);
 
     if (implementation === "iframe") {
         // `undefined` -> not set by this source -> DEFAULT_IFRAME_SANDBOX.
@@ -767,6 +890,15 @@ export default function PlaybackSurface({
                         );
                     }
 
+                    // MegaPlay initialization: configure auto-skip intro/outro
+                    if (url.includes("megaplay") && autoSkipPrefsLoaded !== false) {
+                        sendMegaPlayAutoSkip(
+                            effectiveAutoSkipIntro,
+                            effectiveAutoSkipOutro,
+                            true
+                        );
+                    }
+
                     if (resumeTime && resumeTime > 0) {
                         performResume(resumeTime);
                     }
@@ -815,6 +947,7 @@ export default function PlaybackSurface({
                 onPlaybackReady={onPlaybackReady}
                 onPlaybackTimeUpdate={onPlaybackTimeUpdate}
                 onPlaybackPause={onPlaybackPause}
+                onPlaybackEnded={onPlaybackEnded}
             />
         );
     }

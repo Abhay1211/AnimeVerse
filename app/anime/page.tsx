@@ -7,12 +7,16 @@ import AnimeCategories from "../components/AnimeCategories";
 import AnimeRow from "../components/AnimeRow";
 import LatestEpisodes from "../components/LatestEpisodes";
 import TopTen from "../components/TopTen";
+import dynamic from "next/dynamic";
 import AnimeNavbar from "../components/AnimeNavbar";
 import AnimeGenresSection from "../components/AnimeGenresSection";
-import RatingsTimeline from "../components/RatingsTimeline";
 import StreamingSafetyNotice from "../components/StreamingSafetyNotice";
 import { useHomeAnime } from "../components/useHomeAnime";
 import { AnimeRowSkeleton } from "../components/ui/AnimeSkeletons";
+
+const RatingsTimeline = dynamic(
+    () => import("../components/RatingsTimeline")
+);
 
 export default function AnimePage() {
     const {

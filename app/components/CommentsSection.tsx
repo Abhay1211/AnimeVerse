@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -64,9 +64,40 @@ export default function CommentsSection({
     const [deleteError, setDeleteError] = useState<string | null>(null);
 
     const formId = useId();
+    const containerRef = useRef<HTMLElement>(null);
+    const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
 
-    // Subscribe to comments in real time
+    // Defer real-time Firestore subscription until near the viewport (~400px margin)
     useEffect(() => {
+        if (hasEnteredViewport) return;
+
+        if (typeof IntersectionObserver === "undefined") {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setHasEnteredViewport(true);
+            return;
+        }
+
+        const node = containerRef.current;
+        if (!node) return;
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setHasEnteredViewport(true);
+                    observer.disconnect();
+                }
+            },
+            { rootMargin: "400px" }
+        );
+
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [hasEnteredViewport]);
+
+    // Subscribe to comments in real time once near the viewport
+    useEffect(() => {
+        if (!hasEnteredViewport) return;
+
         const unsubscribe = subscribeToComments(
             animeId,
             episode,
@@ -85,7 +116,7 @@ export default function CommentsSection({
         return () => {
             unsubscribe();
         };
-    }, [animeId, episode, isMovie]);
+    }, [hasEnteredViewport, animeId, episode, isMovie]);
 
     // Handle Comment Submission
     const handleSubmit = async (e?: React.FormEvent) => {
@@ -159,6 +190,7 @@ export default function CommentsSection({
 
     return (
         <section
+            ref={containerRef}
             className="mt-8 border-t border-white/10 pt-6"
             aria-label="Discussion and comments"
         >

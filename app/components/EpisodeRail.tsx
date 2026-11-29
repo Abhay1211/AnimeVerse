@@ -105,6 +105,7 @@ function StackIcon({ className }: { className?: string }) {
  */
 function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
     const scrollerRef = useRef<HTMLDivElement>(null);
+    const activeSeasonRef = useRef<HTMLSpanElement | null>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
     const dragRef = useRef<{
@@ -116,10 +117,9 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
     const updateScrollState = useCallback(() => {
         const el = scrollerRef.current;
         if (!el) return;
+        const maxScroll = el.scrollWidth - el.clientWidth;
         setCanScrollLeft(el.scrollLeft > 4);
-        setCanScrollRight(
-            el.scrollLeft + el.clientWidth < el.scrollWidth - 4
-        );
+        setCanScrollRight(maxScroll > 4 && el.scrollLeft < maxScroll - 4);
     }, []);
 
     useEffect(() => {
@@ -140,11 +140,35 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
         // Re-measure whenever the season list itself changes (new anime).
     }, [updateScrollState, seasons.length]);
 
+    // Keep active season visible within the scroller
+    useEffect(() => {
+        const el = scrollerRef.current;
+        const active = activeSeasonRef.current;
+        if (!el || !active) return;
+
+        const elLeft = el.scrollLeft;
+        const elRight = elLeft + el.clientWidth;
+        const activeLeft = active.offsetLeft;
+        const activeRight = activeLeft + active.offsetWidth;
+
+        if (activeLeft < elLeft + 36) {
+            el.scrollTo({
+                left: Math.max(0, activeLeft - 36),
+                behavior: "smooth",
+            });
+        } else if (activeRight > elRight - 36) {
+            el.scrollTo({
+                left: activeRight - el.clientWidth + 36,
+                behavior: "smooth",
+            });
+        }
+    }, [seasons]);
+
     const scrollByGroup = (direction: 1 | -1) => {
         const el = scrollerRef.current;
         if (!el) return;
         el.scrollBy({
-            left: direction * el.clientWidth * 0.85,
+            left: direction * el.clientWidth * 0.75,
             behavior: "smooth",
         });
     };
@@ -195,10 +219,22 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
     };
 
     return (
-        <div className="relative">
+        <div className="relative min-w-0 w-full">
+            {canScrollLeft && (
+                <div className="absolute left-0 inset-y-0 z-10 flex items-center pr-3 pl-0.5 bg-gradient-to-r from-[#0f0d0b] via-[#0f0d0b]/90 to-transparent pointer-events-none">
+                    <CarouselNavButton
+                        direction="left"
+                        size="sm"
+                        label="Scroll seasons left"
+                        onClick={() => scrollByGroup(-1)}
+                        className="pointer-events-auto h-7 w-7 min-w-[28px] shadow-md"
+                    />
+                </div>
+            )}
+
             <div
                 ref={scrollerRef}
-                className="flex flex-nowrap gap-2 overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] cursor-grab select-none active:cursor-grabbing [&::-webkit-scrollbar]:hidden"
+                className="flex min-w-0 w-full flex-nowrap items-center gap-2 overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] cursor-grab select-none active:cursor-grabbing [&::-webkit-scrollbar]:hidden px-0.5 py-0.5 scroll-px-4"
                 onWheel={onWheel}
                 onMouseDown={onMouseDown}
                 onClickCapture={onClickCapture}
@@ -207,9 +243,10 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
                     season.isCurrent ? (
                         <span
                             key={season.id}
+                            ref={activeSeasonRef}
                             aria-current="true"
                             title={season.title}
-                            className={watchPill(true, false)}
+                            className={`${watchPill(true, false)} shrink-0 whitespace-nowrap`}
                         >
                             {season.label}
                         </span>
@@ -218,34 +255,118 @@ function SeasonsRow({ seasons }: { seasons: WatchSeason[] }) {
                             key={season.id}
                             href={`/anime/${season.id}`}
                             title={season.title}
-                            className={watchPill(false)}
+                            className={`${watchPill(false)} shrink-0 whitespace-nowrap`}
                         >
                             {season.label}
                         </Link>
                     )
                 )}
+                <div className="w-3 shrink-0 pointer-events-none" aria-hidden="true" />
             </div>
 
-            {canScrollLeft && (
-                <CarouselNavButton
-                    direction="left"
-                    size="sm"
-                    label="Scroll seasons left"
-                    onClick={() => scrollByGroup(-1)}
-                    className="absolute left-0 top-1/2 -translate-x-1/3 -translate-y-1/2 z-10"
-                />
-            )}
-
             {canScrollRight && (
-                <CarouselNavButton
-                    direction="right"
-                    size="sm"
-                    label="Scroll seasons right"
-                    onClick={() => scrollByGroup(1)}
-                    className="absolute right-0 top-1/2 translate-x-1/3 -translate-y-1/2 z-10"
-                />
+                <div className="absolute right-0 inset-y-0 z-10 flex items-center pl-3 pr-0.5 bg-gradient-to-l from-[#0f0d0b] via-[#0f0d0b]/90 to-transparent pointer-events-none">
+                    <CarouselNavButton
+                        direction="right"
+                        size="sm"
+                        label="Scroll seasons right"
+                        onClick={() => scrollByGroup(1)}
+                        className="pointer-events-auto h-7 w-7 min-w-[28px] shadow-md"
+                    />
+                </div>
             )}
         </div>
+    );
+}
+
+function EpisodeCardItem({
+    episode,
+    isCurrent,
+    fallbackThumbnail,
+    languageLabel,
+    onSelect,
+    activeRef,
+}: {
+    episode: RailEpisode;
+    isCurrent: boolean;
+    fallbackThumbnail: string | null;
+    languageLabel: string;
+    onSelect: () => void;
+    activeRef?: (el: HTMLButtonElement | null) => void;
+}) {
+    const [imgFailed, setImgFailed] = useState(false);
+    const thumb = !imgFailed ? (episode.thumbnail || fallbackThumbnail) : null;
+    const providerCount = episode.providerCount ?? 0;
+    const heading = episode.title?.trim() || `Episode ${episode.number}`;
+
+    return (
+        <button
+            ref={activeRef}
+            type="button"
+            onClick={onSelect}
+            aria-current={isCurrent}
+            className={`group/ep relative flex min-h-[72px] w-full cursor-pointer overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
+                isCurrent
+                    ? "border-[#c29b68] bg-[#1e1a16]"
+                    : "border-[#2e2720] bg-[#171411] hover:border-[#6e665b] hover:bg-[#1e1a16]"
+            }`}
+        >
+            {/* Left indicator bar for active episode */}
+            {isCurrent && (
+                <div className="absolute left-0 inset-y-0 w-1 bg-[#c29b68] rounded-r z-10" />
+            )}
+
+            {thumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                    src={thumb}
+                    alt=""
+                    onError={() => setImgFailed(true)}
+                    className="absolute inset-0 h-full w-full object-cover brightness-90 saturate-[1.05] transition-transform duration-200 group-hover/ep:scale-[1.03]"
+                />
+            ) : (
+                <div className="absolute inset-0 bg-gradient-to-br from-[#1e1a16] via-[#171411] to-[#0f0d0b] opacity-80" />
+            )}
+
+            {/* Readability scrim */}
+            <div className="absolute inset-0 bg-[#0f0d0b]/80" />
+
+            <div className="relative flex w-full items-start justify-between gap-2 p-2.5 pl-3 z-10">
+                <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold leading-snug text-[#f5f0e8] group-hover/ep:text-[#c29b68] line-clamp-2 break-words">
+                        {heading}
+                    </p>
+
+                    <p className="mt-1 truncate font-mono text-[11px] text-[#a89f91]">
+                        <span>EP {episode.number}</span>
+                        <span className="text-[#6e665b]">{" · "}</span>
+                        <span className="text-[#f5f0e8]">{languageLabel}</span>
+                    </p>
+
+                    {(isCurrent || providerCount > 0) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {isCurrent && (
+                                <span className="inline-flex items-center gap-1 rounded border border-[#c29b68]/40 bg-[#171411] px-1.5 py-px font-mono text-[11px] font-semibold text-[#c29b68]">
+                                    <BoltIcon className="h-2.5 w-2.5" />
+                                    Now Playing
+                                </span>
+                            )}
+                            {providerCount > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-px font-mono text-[11px] font-medium text-[#a89f91]">
+                                    <StackIcon className="h-2.5 w-2.5" />
+                                    {providerCount}{" "}
+                                    {providerCount === 1 ? "Provider" : "Providers"}
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                <span className="shrink-0 rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#a89f91] group-hover/ep:border-[#c29b68] group-hover/ep:text-[#c29b68]">
+                    EP {episode.number}
+                </span>
+            </div>
+        </button>
     );
 }
 
@@ -369,9 +490,9 @@ export default function EpisodeRail({
     const scrollArea = "overflow-y-auto scroll-smooth pr-1";
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0 w-full">
             {seasons.length > 0 && (
-                <section>
+                <section className="min-w-0 w-full">
                     <h3 className={sectionHeading}>Seasons</h3>
 
                     <SeasonsRow seasons={seasons} />
@@ -515,100 +636,29 @@ export default function EpisodeRail({
                                     const isCurrent =
                                         episode.number ===
                                         currentEpisode;
-                                    const thumb =
-                                        episode.thumbnail ??
-                                        fallbackThumbnail;
-                                    const providerCount =
-                                        episode.providerCount ?? 0;
-                                    const heading = episode.title
-                                        ? `Episode ${episode.number} — ${episode.title}`
-                                        : `Episode ${episode.number}`;
 
                                     return (
-                                        <button
+                                        <EpisodeCardItem
                                             key={episode.number}
-                                            ref={isCurrent ? activeEpisodeRef : null}
-                                            type="button"
-                                            onClick={() =>
+                                            episode={episode}
+                                            isCurrent={isCurrent}
+                                            fallbackThumbnail={fallbackThumbnail}
+                                            languageLabel={languageLabel}
+                                            onSelect={() =>
                                                 onSelectEpisode(
                                                     episode.number
                                                 )
                                             }
-                                            aria-current={isCurrent}
-                                            className={`group/ep relative flex min-h-[70px] w-full cursor-pointer overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
+                                            activeRef={
                                                 isCurrent
-                                                    ? "border-[#c29b68] bg-[#1e1a16]"
-                                                    : "border-[#2e2720] bg-[#171411] hover:border-[#6e665b] hover:bg-[#1e1a16]"
-                                            }`}
-                                        >
-                                            {/* Left indicator bar for active episode */}
-                                            {isCurrent && (
-                                                <div className="absolute left-0 inset-y-0 w-1 bg-[#c29b68] rounded-r" />
-                                            )}
-
-                                            {thumb && (
-                                                 // eslint-disable-next-line @next/next/no-img-element
-                                                 <img
-                                                     src={thumb}
-                                                     alt=""
-                                                     className="absolute inset-0 h-full w-full object-cover brightness-90 saturate-[1.05] transition-transform duration-200 group-hover/ep:scale-[1.03]"
-                                                 />
-                                             )}
-                                             {/* Readability scrim */}
-                                             <div className="absolute inset-0 bg-[#0f0d0b]/80" />
-
-                                             <div className="relative flex w-full items-start justify-between gap-2 p-2.5 pl-3">
-                                                 <div className="min-w-0 flex-1">
-                                                     <p className="truncate text-xs font-semibold leading-tight text-[#f5f0e8] group-hover/ep:text-[#c29b68]">
-                                                         {heading}
-                                                     </p>
-
-                                                     <p className="mt-1 truncate font-mono text-[11px] text-[#a89f91]">
-                                                         <span>
-                                                             EP {episode.number}
-                                                         </span>
-                                                         <span className="text-[#6e665b]">
-                                                             {" · "}
-                                                         </span>
-                                                         <span className="text-[#f5f0e8]">
-                                                             {languageLabel}
-                                                         </span>
-                                                     </p>
-
-                                                     {(isCurrent ||
-                                                         providerCount >
-                                                             0) && (
-                                                         <div className="mt-1 flex flex-wrap items-center gap-1">
-                                                             {isCurrent && (
-                                                                 <span className="inline-flex items-center gap-1 rounded border border-[#c29b68]/40 bg-[#171411] px-1.5 py-px font-mono text-[11px] font-semibold text-[#c29b68]">
-                                                                     <BoltIcon className="h-2.5 w-2.5" />
-                                                                     Now Playing
-                                                                 </span>
-                                                             )}
-                                                             {providerCount >
-                                                                 0 && (
-                                                                 <span className="inline-flex items-center gap-1 rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-px font-mono text-[11px] font-medium text-[#a89f91]">
-                                                                     <StackIcon className="h-2.5 w-2.5" />
-                                                                     {
-                                                                         providerCount
-                                                                     }{" "}
-                                                                     {providerCount ===
-                                                                     1
-                                                                         ? "Provider"
-                                                                         : "Providers"}
-                                                                 </span>
-                                                             )}
-                                                         </div>
-                                                     )}
-                                                 </div>
-
-                                                 <span className="shrink-0 rounded border border-[#2e2720] bg-[#1e1a16] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#a89f91] group-hover/ep:border-[#c29b68] group-hover/ep:text-[#c29b68]">
-                                                     EP {episode.number}
-                                                 </span>
-                                             </div>
-                                         </button>
-                                     );
-                                 })
+                                                    ? (el) => {
+                                                          activeEpisodeRef.current = el;
+                                                      }
+                                                    : undefined
+                                            }
+                                        />
+                                    );
+                                })
                             )}
                         </div>
                     </>

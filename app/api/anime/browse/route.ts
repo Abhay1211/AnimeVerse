@@ -62,41 +62,197 @@ const countQuery = `
     }
 `;
 
+let upstreamRateLimitReset = 0;
+
+interface BrowseResultPayload {
+    status: number;
+    data: unknown;
+    retryAfter?: number;
+}
+
+const inFlightBrowseRequests = new Map<string, Promise<BrowseResultPayload>>();
+
 async function probeTotal(
     variables: Record<string, unknown>
 ): Promise<{ total: number; capped: boolean }> {
-    const response = await fetch(ANILIST_API, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "User-Agent": "AnimeVerse",
-        },
-        body: JSON.stringify({ query: countQuery, variables }),
-        next: { revalidate: 3600 },
-    });
-
-    const json = await response.json();
-
-    if (!response.ok || json.errors || !json.data) {
+    const now = Date.now();
+    if (now < upstreamRateLimitReset) {
         return { total: 0, capped: false };
     }
 
-    let total = 0;
-    let capped = true;
+    try {
+        const response = await fetch(ANILIST_API, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "User-Agent": "AnimeVerse/1.0",
+            },
+            body: JSON.stringify({ query: countQuery, variables }),
+            next: { revalidate: 3600 },
+        });
 
-    for (let page = 1; page <= COUNT_PROBE_PAGES; page++) {
-        const pageLength: number =
-            json.data[`p${page}`]?.media?.length ?? 0;
-
-        total += pageLength;
-
-        if (pageLength < COUNT_PROBE_PER_PAGE) {
-            capped = false;
-            break;
+        if (response.status === 429) {
+            const retryAfterHeader = response.headers.get("retry-after");
+            const parsed = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 60;
+            upstreamRateLimitReset = Date.now() + (parsed || 60) * 1000;
+            return { total: 0, capped: false };
         }
+
+        const json = await response.json().catch(() => null);
+
+        if (!response.ok || !json || json.errors || !json.data) {
+            return { total: 0, capped: false };
+        }
+
+        let total = 0;
+        let capped = true;
+
+        for (let page = 1; page <= COUNT_PROBE_PAGES; page++) {
+            const pageLength: number =
+                json.data[`p${page}`]?.media?.length ?? 0;
+
+            total += pageLength;
+
+            if (pageLength < COUNT_PROBE_PER_PAGE) {
+                capped = false;
+                break;
+            }
+        }
+
+        return { total, capped };
+    } catch {
+        return { total: 0, capped: false };
+    }
+}
+
+async function executeAniListBrowse(
+    variables: Record<string, unknown>
+): Promise<BrowseResultPayload> {
+    const now = Date.now();
+    if (now < upstreamRateLimitReset) {
+        const retryAfter = Math.max(
+            1,
+            Math.ceil((upstreamRateLimitReset - now) / 1000)
+        );
+        return {
+            status: 429,
+            retryAfter,
+            data: {
+                error: "Too Many Requests",
+                message:
+                    "AniList metadata rate limit active. Please retry shortly.",
+                retryAfter,
+            },
+        };
     }
 
-    return { total, capped };
+    try {
+        const response = await fetch(ANILIST_API, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "User-Agent": "AnimeVerse/1.0",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({
+                query,
+                variables,
+            }),
+            next: {
+                revalidate: 300,
+            },
+        });
+
+        const result = await response.json().catch(() => null);
+
+        const isRateLimited =
+            response.status === 429 ||
+            Boolean(
+                result?.errors?.some(
+                    (err: { status?: number; message?: string }) =>
+                        err.status === 429 ||
+                        (typeof err.message === "string" &&
+                            err.message
+                                .toLowerCase()
+                                .includes("too many requests"))
+                )
+            );
+
+        if (isRateLimited) {
+            const retryAfterHeader = response.headers.get("retry-after");
+            const resetHeader = response.headers.get("x-ratelimit-reset");
+            let retryAfter = 60;
+
+            if (retryAfterHeader) {
+                const parsed = parseInt(retryAfterHeader, 10);
+                if (!isNaN(parsed) && parsed > 0) retryAfter = parsed;
+            } else if (resetHeader) {
+                const resetTime = parseInt(resetHeader, 10) * 1000;
+                if (!isNaN(resetTime) && resetTime > Date.now()) {
+                    retryAfter = Math.ceil((resetTime - Date.now()) / 1000);
+                }
+            }
+
+            upstreamRateLimitReset = Date.now() + retryAfter * 1000;
+
+            return {
+                status: 429,
+                retryAfter,
+                data: {
+                    error: "Too Many Requests",
+                    message:
+                        "AniList metadata rate limit reached. Please wait before retrying.",
+                    retryAfter,
+                },
+            };
+        }
+
+        if (!response.ok || !result || result.errors) {
+            console.error("AniList browse errors:", result?.errors);
+            return {
+                status: response.status >= 400 ? response.status : 500,
+                data: {
+                    error:
+                        result?.errors?.[0]?.message ||
+                        "AniList browse request failed",
+                },
+            };
+        }
+
+        const pageData = result.data?.Page;
+        if (!pageData) {
+            return {
+                status: 500,
+                data: { error: "No browse data returned" },
+            };
+        }
+
+        const anime = (pageData.media as AniListAnime[]).map(mapAniListAnime);
+
+        return {
+            status: 200,
+            data: {
+                anime,
+                pagination: {
+                    currentPage: pageData.pageInfo.currentPage,
+                    lastPage: pageData.pageInfo.lastPage,
+                    hasNextPage: pageData.pageInfo.hasNextPage,
+                    total: pageData.pageInfo.total,
+                },
+            },
+        };
+    } catch (error) {
+        console.error("AniList browse fetch error:", error);
+        return {
+            status: 500,
+            data: {
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to fetch anime",
+            },
+        };
+    }
 }
 
 const query = `
@@ -325,6 +481,28 @@ export async function GET(request: Request) {
 
         // Accurate-total request: skip the results query entirely.
         if (countOnly) {
+            if (Date.now() < upstreamRateLimitReset) {
+                const retryAfter = Math.max(
+                    1,
+                    Math.ceil((upstreamRateLimitReset - Date.now()) / 1000)
+                );
+                return NextResponse.json(
+                    {
+                        error: "Too Many Requests",
+                        message:
+                            "AniList metadata rate limit active. Please retry shortly.",
+                        retryAfter,
+                    },
+                    {
+                        status: 429,
+                        headers: {
+                            "Retry-After": String(retryAfter),
+                            "Cache-Control": "no-store",
+                        },
+                    }
+                );
+            }
+
             const { total, capped } = await probeTotal(variables);
 
             return NextResponse.json({
@@ -335,68 +513,27 @@ export async function GET(request: Request) {
             });
         }
 
-        const response = await fetch(ANILIST_API, {
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json",
-            },
-
-            body: JSON.stringify({
-                query,
-                variables,
-            }),
-
-            cache: "no-store",
-        });
-
-        const result = await response.json();
-
-        if (!response.ok || result.errors) {
-            console.error(
-                "AniList browse errors:",
-                result.errors
-            );
-
-            return NextResponse.json(
-                {
-                    error:
-                        result.errors?.[0]?.message ||
-                        "AniList browse request failed",
-                },
-                { status: 500 }
-            );
+        const cacheKey = JSON.stringify(variables);
+        let inFlight = inFlightBrowseRequests.get(cacheKey);
+        if (!inFlight) {
+            inFlight = executeAniListBrowse(variables);
+            inFlightBrowseRequests.set(cacheKey, inFlight);
+            inFlight.finally(() => {
+                inFlightBrowseRequests.delete(cacheKey);
+            });
         }
 
-        const pageData = result.data?.Page;
+        const { status: httpStatus, data, retryAfter } = await inFlight;
 
-        if (!pageData) {
-            return NextResponse.json(
-                { error: "No browse data returned" },
-                { status: 500 }
-            );
+        const headers: Record<string, string> = {};
+        if (httpStatus === 429 && retryAfter) {
+            headers["Retry-After"] = String(retryAfter);
+            headers["Cache-Control"] = "no-store";
         }
 
-        const anime = (
-            pageData.media as AniListAnime[]
-        ).map(mapAniListAnime);
-
-        return NextResponse.json({
-            anime,
-
-            pagination: {
-                currentPage:
-                    pageData.pageInfo.currentPage,
-
-                lastPage:
-                    pageData.pageInfo.lastPage,
-
-                hasNextPage:
-                    pageData.pageInfo.hasNextPage,
-
-                total:
-                    pageData.pageInfo.total,
-            },
+        return NextResponse.json(data, {
+            status: httpStatus,
+            headers,
         });
     } catch (error) {
         console.error(

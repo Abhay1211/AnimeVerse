@@ -184,14 +184,17 @@ function titleVariants(title: string): string[] {
         )
         .trim();
 
-    const franchiseBase = withoutSeason
-        .split(/\s*:\s*/)[0]
-        .split(/\s+-\s+/)[0]
-        .trim();
+    // Avoid splitting "Re:ZERO" into "Re"
+    let franchiseBase = withoutSeason;
+    if (withoutSeason.includes(" - ")) {
+        franchiseBase = withoutSeason.split(/\s+-\s+/)[0].trim();
+    } else if (withoutSeason.includes(": ") && !/^re:\s*/i.test(withoutSeason)) {
+        franchiseBase = withoutSeason.split(/:\s+/)[0].trim();
+    }
 
     return [title.trim(), withoutSeason, franchiseBase].filter(
         (variant, index, variants) =>
-            variant.length > 0 &&
+            variant.length > 2 &&
             variants.indexOf(variant) === index
     );
 }
@@ -401,7 +404,9 @@ async function findTmdbShow(
     title: string,
     year: number | null
 ): Promise<TmdbSearchResult | null> {
-    for (const [index, queryTitle] of titleVariants(title).entries()) {
+    const variants = titleVariants(title);
+
+    for (const [index, queryTitle] of variants.entries()) {
         const params = new URLSearchParams({
             query: queryTitle,
             include_adult: "false",
@@ -430,9 +435,12 @@ async function findTmdbShow(
 
         const searchData: TmdbSearchResponse =
             await searchResponse.json();
+        const results = searchData.results ?? [];
+        if (results.length === 0) continue;
+
         const normalizedTitle = normalizeTitle(queryTitle);
 
-        const exactTitleMatch = searchData.results.find((result) => {
+        const exactTitleMatch = results.find((result) => {
             const names = [
                 result.name,
                 result.original_name,
@@ -446,11 +454,31 @@ async function findTmdbShow(
         if (exactTitleMatch) return exactTitleMatch;
 
         if (year && index === 0) {
-            const yearMatch = searchData.results.find((result) =>
+            const yearMatch = results.find((result) =>
                 result.first_air_date?.startsWith(String(year))
             );
 
             if (yearMatch) return yearMatch;
+        }
+
+        // Substring / prefix match for franchise bases (e.g. "Demon Slayer" matching "Demon Slayer: Kimetsu no Yaiba")
+        const prefixMatch = results.find((result) => {
+            const names = [
+                result.name,
+                result.original_name,
+            ].filter(Boolean) as string[];
+
+            return names.some((name) => {
+                const norm = normalizeTitle(name);
+                return norm.startsWith(normalizedTitle) || normalizedTitle.startsWith(norm);
+            });
+        });
+
+        if (prefixMatch) return prefixMatch;
+
+        // Fallback to top result if query was a stripped franchise variant or year matched
+        if (index > 0 || (year && results[0]?.first_air_date?.startsWith(String(year)))) {
+            return results[0];
         }
     }
 
@@ -959,12 +987,15 @@ export function getTmdbArtwork(
 export type TmdbEpisode = {
     /** 1-based ABSOLUTE episode number across the whole series. */
     number: number;
+    seasonNumber: number;
+    episodeNumber: number;
     title: string | null;
     thumbnail: string | null;
 };
 
 type TmdbSeasonEpisode = {
     episode_number?: number;
+    season_number?: number;
     order?: number;
     name?: string | null;
     still_path?: string | null;
@@ -992,14 +1023,19 @@ const episodeImageCache = new Map<string, Promise<TmdbEpisode[]>>();
 
 function toEpisode(
     entry: TmdbSeasonEpisode,
-    fallbackNumber?: number
+    fallbackNumber?: number,
+    seasonNumber?: number
 ): TmdbEpisode {
-    const number =
+    const episodeNumber =
         entry.episode_number ??
         (entry.order != null ? entry.order + 1 : fallbackNumber ?? 0);
 
+    const sNum = entry.season_number ?? seasonNumber ?? 1;
+
     return {
-        number,
+        number: fallbackNumber ?? episodeNumber,
+        seasonNumber: sNum,
+        episodeNumber,
         title: entry.name?.trim() || null,
         thumbnail: imageUrl(entry.still_path, "w342"),
     };
@@ -1018,7 +1054,9 @@ async function fetchTmdbSeasonEpisodes(
 
     const data: TmdbSeasonResponse = await response.json();
 
-    return (data.episodes ?? []).map((entry) => toEpisode(entry));
+    return (data.episodes ?? []).map((entry) =>
+        toEpisode(entry, undefined, seasonNumber)
+    );
 }
 
 async function fetchTmdbEpisodeImages(
@@ -1067,8 +1105,7 @@ async function fetchTmdbEpisodeImages(
             absoluteGroups.find((group) =>
                 /no special/i.test(group.name)
             ) ??
-            absoluteGroups[0] ??
-            groups.find((group) => group.type === 2);
+            absoluteGroups[0];
 
         if (absoluteGroup) {
             const groupResponse = await fetch(
@@ -1096,7 +1133,7 @@ async function fetchTmdbEpisodeImages(
         }
     }
 
-    // Fallback: concatenate seasons in order to build absolute numbering.
+    // Fallback: concatenate seasons in chronological order to build absolute numbering.
     const combined: TmdbEpisode[] = [];
     let offset = 0;
 
@@ -1109,7 +1146,7 @@ async function fetchTmdbEpisodeImages(
         for (const episode of episodes) {
             combined.push({
                 ...episode,
-                number: offset + episode.number,
+                number: offset + episode.episodeNumber,
             });
         }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkCheck, Check, Headphones, LogOut, Settings, Sparkles } from "lucide-react";
+import { BookmarkCheck, Check, FastForward, Headphones, LogOut, Settings, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -15,6 +15,9 @@ import {
     getHighestQualityPreference,
     setAudioPreference,
     setHighestQualityPreference,
+    useAutoSkip,
+    useAutoPlayNext,
+    useIsHydrated,
 } from "../../lib/playbackPreferences";
 
 export default function SettingsPage() {
@@ -27,6 +30,10 @@ export default function SettingsPage() {
     const [highestQuality, setHighestQuality] = useState<boolean>(() => {
         return getHighestQualityPreference();
     });
+
+    const [autoSkip, setAutoSkip] = useAutoSkip();
+    const [autoPlayNext, setAutoPlayNext] = useAutoPlayNext();
+    const prefsLoaded = useIsHydrated();
 
     const [resumePausedDropped, setResumePausedDropped] = useState<boolean>(() => {
         return getAniListResumePausedDropped();
@@ -52,6 +59,16 @@ export default function SettingsPage() {
         const next = !highestQuality;
         setHighestQuality(next);
         setHighestQualityPreference(next);
+        flashSavedNotice();
+    };
+
+    const handleAutoSkipToggle = () => {
+        setAutoSkip(!autoSkip);
+        flashSavedNotice();
+    };
+
+    const handleAutoPlayNextToggle = () => {
+        setAutoPlayNext(!autoPlayNext);
         flashSavedNotice();
     };
 
@@ -203,6 +220,78 @@ export default function SettingsPage() {
                             <span
                                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[#0f0d0b] shadow ring-0 transition duration-200 ease-in-out ${
                                     highestQuality ? "translate-x-5" : "translate-x-0"
+                                }`}
+                            />
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Playback Automation Preferences */}
+            <div className="rounded-xl border border-[#2e2720] bg-[#171411] p-5">
+                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#2e2720]">
+                    <FastForward size={17} className="text-[#c29b68]" />
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#f5f0e8]">
+                        Playback Automation &amp; Auto Skip
+                    </h2>
+                </div>
+
+                <div className="space-y-4 max-w-xl">
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-[#2e2720] bg-[#1e1a16]">
+                        <div>
+                            <strong className="block font-mono text-xs text-[#f5f0e8]">
+                                Auto Play Next Episode
+                            </strong>
+                            <span className="font-mono text-[11px] text-[#a89f91]">
+                                Automatically advance to and play the next episode when the current episode finishes.
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={autoPlayNext}
+                            onClick={handleAutoPlayNextToggle}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent focus:outline-none ${
+                                prefsLoaded ? "transition-colors duration-200 ease-in-out" : ""
+                            } ${
+                                autoPlayNext ? "bg-[#c29b68]" : "bg-[#2e2720]"
+                            }`}
+                        >
+                            <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[#0f0d0b] shadow ring-0 ${
+                                    prefsLoaded ? "transition duration-200 ease-in-out" : ""
+                                } ${
+                                    autoPlayNext ? "translate-x-5" : "translate-x-0"
+                                }`}
+                            />
+                        </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 p-3 rounded-lg border border-[#2e2720] bg-[#1e1a16]">
+                        <div>
+                            <strong className="block font-mono text-xs text-[#f5f0e8]">
+                                Auto Skip Intro &amp; Outro
+                            </strong>
+                            <span className="font-mono text-[11px] text-[#a89f91]">
+                                Automatically skip anime opening and ending sequences when supported by the streaming player.
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={autoSkip}
+                            onClick={handleAutoSkipToggle}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent focus:outline-none ${
+                                prefsLoaded ? "transition-colors duration-200 ease-in-out" : ""
+                            } ${
+                                autoSkip ? "bg-[#c29b68]" : "bg-[#2e2720]"
+                            }`}
+                        >
+                            <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[#0f0d0b] shadow ring-0 ${
+                                    prefsLoaded ? "transition duration-200 ease-in-out" : ""
+                                } ${
+                                    autoSkip ? "translate-x-5" : "translate-x-0"
                                 }`}
                             />
                         </button>
