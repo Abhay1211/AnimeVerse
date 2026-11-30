@@ -113,6 +113,9 @@ type VideoPlayerProps = {
     autoSkipOutro?: boolean;
     autoSkipPrefsLoaded?: boolean;
     autoPlay?: boolean;
+    /** Request fullscreen restoration when mounted or reloaded (e.g. cross-episode auto advance). */
+    restoreFullscreen?: boolean;
+    onFullscreenRestored?: () => void;
     onStartPlayback?: () => void;
     onPlaybackEnded?: () => void;
     onPlaybackReady?: (duration: number) => void;
@@ -246,6 +249,8 @@ export default function VideoPlayer({
     autoSkipOutro,
     autoSkipPrefsLoaded,
     autoPlay = false,
+    restoreFullscreen = false,
+    onFullscreenRestored,
     onStartPlayback,
     onPlaybackEnded,
     onPlaybackReady,
@@ -260,11 +265,25 @@ export default function VideoPlayer({
     const playbackSessionKey = sessionKey ?? embedUrl;
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const restoredFullscreenRef = useRef(false);
 
     const [started, setStarted] = useState(autoPlay);
     const [frameLoaded, setFrameLoaded] = useState(false);
     const [reloadToken, setReloadToken] = useState(0);
-    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isFullscreen, setIsFullscreen] = useState(() => {
+        if (typeof document === "undefined") return false;
+        const doc = document as Document & {
+            webkitFullscreenElement?: Element;
+            mozFullScreenElement?: Element;
+            msFullscreenElement?: Element;
+        };
+        return Boolean(
+            doc.fullscreenElement ||
+            doc.webkitFullscreenElement ||
+            doc.mozFullScreenElement ||
+            doc.msFullscreenElement
+        );
+    });
 
     // Reset transient player state when the underlying source changes.
     // (React's "adjust state during render" pattern — no effect needed.)
@@ -308,7 +327,8 @@ export default function VideoPlayer({
     // one piece of non-state data, just deferred into an effect.
     useEffect(() => {
         reportedUnavailableRef.current = false;
-    }, [embedUrl]);
+        restoredFullscreenRef.current = false;
+    }, [embedUrl, playbackSessionKey]);
 
     const reportSourceUnavailable = useCallback(() => {
         if (reportedUnavailableRef.current) return;
@@ -380,43 +400,165 @@ export default function VideoPlayer({
 
     useEffect(() => {
         const handleChange = () => {
-            setIsFullscreen(
-                document.fullscreenElement === containerRef.current
+            const doc = document as Document & {
+                webkitFullscreenElement?: Element;
+                mozFullScreenElement?: Element;
+                msFullscreenElement?: Element;
+            };
+            const fsEl =
+                doc.fullscreenElement ||
+                doc.webkitFullscreenElement ||
+                doc.mozFullScreenElement ||
+                doc.msFullscreenElement;
+
+            const isFs = Boolean(
+                fsEl &&
+                (fsEl === containerRef.current ||
+                    Boolean(containerRef.current?.contains(fsEl)))
             );
+            setIsFullscreen(isFs);
+
+            // If a child (e.g. MegaPlay's iframe) requested fullscreen,
+            // promote containerRef.current to be the fullscreen element.
+            // With containerRef.current as the fullscreen root, subsequent
+            // episode switches and iframe source swaps never drop fullscreen.
+            if (fsEl && fsEl !== containerRef.current && containerRef.current?.contains(fsEl)) {
+                const el = containerRef.current as HTMLDivElement & {
+                    webkitRequestFullscreen?: () => Promise<void>;
+                    mozRequestFullScreen?: () => Promise<void>;
+                    msRequestFullscreen?: () => Promise<void>;
+                };
+                if (typeof el.requestFullscreen === "function") {
+                    el.requestFullscreen().catch(() => {});
+                } else if (typeof el.webkitRequestFullscreen === "function") {
+                    try {
+                        el.webkitRequestFullscreen();
+                    } catch {
+                        /* ignore */
+                    }
+                }
+            }
         };
 
+        handleChange();
+
         document.addEventListener("fullscreenchange", handleChange);
+        document.addEventListener("webkitfullscreenchange", handleChange);
+        document.addEventListener("mozfullscreenchange", handleChange);
+        document.addEventListener("MSFullscreenChange", handleChange);
 
         return () => {
-            document.removeEventListener(
-                "fullscreenchange",
-                handleChange
-            );
+            document.removeEventListener("fullscreenchange", handleChange);
+            document.removeEventListener("webkitfullscreenchange", handleChange);
+            document.removeEventListener("mozfullscreenchange", handleChange);
+            document.removeEventListener("MSFullscreenChange", handleChange);
         };
     }, []);
 
+    useEffect(() => {
+        if (restoreFullscreen && !restoredFullscreenRef.current) {
+            const element = containerRef.current as (HTMLDivElement & {
+                webkitRequestFullscreen?: () => Promise<void>;
+                mozRequestFullScreen?: () => Promise<void>;
+                msRequestFullscreen?: () => Promise<void>;
+            }) | null;
+            if (!element) return;
+
+            const doc = document as Document & {
+                webkitFullscreenElement?: Element;
+                mozFullScreenElement?: Element;
+                msFullscreenElement?: Element;
+            };
+            const currentFs =
+                doc.fullscreenElement ||
+                doc.webkitFullscreenElement ||
+                doc.mozFullScreenElement ||
+                doc.msFullscreenElement;
+
+            if (currentFs) {
+                restoredFullscreenRef.current = true;
+                onFullscreenRestored?.();
+                return;
+            }
+
+            if (typeof element.requestFullscreen === "function") {
+                element
+                    .requestFullscreen()
+                    .then(() => {
+                        restoredFullscreenRef.current = true;
+                        onFullscreenRestored?.();
+                    })
+                    .catch(() => {
+                        // User activation may be required across cold route changes; degrade gracefully
+                        restoredFullscreenRef.current = true;
+                        onFullscreenRestored?.();
+                    });
+            } else if (typeof element.webkitRequestFullscreen === "function") {
+                try {
+                    element.webkitRequestFullscreen();
+                    restoredFullscreenRef.current = true;
+                    onFullscreenRestored?.();
+                } catch {
+                    restoredFullscreenRef.current = true;
+                    onFullscreenRestored?.();
+                }
+            } else {
+                restoredFullscreenRef.current = true;
+                onFullscreenRestored?.();
+            }
+        }
+    }, [restoreFullscreen, started, frameLoaded, onFullscreenRestored]);
+
     const requestFullscreen = useCallback((requestOn: boolean) => {
-        const element = containerRef.current;
+        const element = containerRef.current as (HTMLDivElement & {
+            webkitRequestFullscreen?: () => Promise<void>;
+            mozRequestFullScreen?: () => Promise<void>;
+            msRequestFullscreen?: () => Promise<void>;
+        }) | null;
         if (!element) return;
 
-        if (
-            typeof element.requestFullscreen !== "function" ||
-            typeof document.exitFullscreen !== "function"
-        ) {
-            return;
-        }
+        const doc = document as Document & {
+            webkitFullscreenElement?: Element;
+            mozFullScreenElement?: Element;
+            msFullscreenElement?: Element;
+            webkitExitFullscreen?: () => Promise<void>;
+            mozCancelFullScreen?: () => Promise<void>;
+            msExitFullscreen?: () => Promise<void>;
+        };
+
+        const currentFs =
+            doc.fullscreenElement ||
+            doc.webkitFullscreenElement ||
+            doc.mozFullScreenElement ||
+            doc.msFullscreenElement;
 
         if (requestOn) {
-            if (!document.fullscreenElement) {
-                element.requestFullscreen().catch(() => {
-                    /* ignore */
-                });
+            if (currentFs !== element) {
+                if (typeof element.requestFullscreen === "function") {
+                    element.requestFullscreen().catch(() => {
+                        /* ignore */
+                    });
+                } else if (typeof element.webkitRequestFullscreen === "function") {
+                    try {
+                        element.webkitRequestFullscreen();
+                    } catch {
+                        /* ignore */
+                    }
+                }
             }
         } else {
-            if (document.fullscreenElement) {
-                document.exitFullscreen().catch(() => {
-                    /* ignore */
-                });
+            if (currentFs) {
+                if (typeof doc.exitFullscreen === "function") {
+                    doc.exitFullscreen().catch(() => {
+                        /* ignore */
+                    });
+                } else if (typeof doc.webkitExitFullscreen === "function") {
+                    try {
+                        doc.webkitExitFullscreen();
+                    } catch {
+                        /* ignore */
+                    }
+                }
             }
         }
     }, []);
@@ -445,57 +587,12 @@ export default function VideoPlayer({
 
     // --- Upstream states ----------------------------------------------------
 
-    if (loading) {
-        return (
-            <div className={shellClassName} ref={containerRef}>
-                <AnimeVerseLoader
-                    variant="player"
-                    title={title ? `LOADING ${title}` : "PREPARING STREAM"}
-                    subtitle="Resolving stream provider and manifest..."
-                    badge="ANIMEVERSE // PLAYBACK ENGINE"
-                />
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className={shellClassName} ref={containerRef}>
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-950 px-6 text-center">
-                    <p className="text-sm font-medium text-red-400">
-                        {error}
-                    </p>
-                    <p className="max-w-sm font-mono text-[11px] leading-relaxed text-white/40">
-                        This provider may not have this episode.
-                    </p>
-                </div>
-            </div>
-        );
-    }
-
-    if (!embedUrl) {
-        return (
-            <div className={shellClassName} ref={containerRef}>
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-950 px-6 text-center">
-                    <p className="text-sm text-white/60">
-                        No playable source available
-                    </p>
-                    <p className="font-mono text-[11px] text-white/35">
-                        This provider could not resolve this episode.
-                    </p>
-                </div>
-            </div>
-        );
-    }
-
-    // --- Player -----------------------------------------------------------
-
     const languageLabel = language === "dub" ? "DUB" : "SUB";
 
     return (
         <div className={shellClassName} ref={containerRef}>
-            {/* Playback surface (swappable) */}
-            {started && (
+            {/* Playback surface (swappable) - kept mounted so iframe & container never tear down */}
+            {started && embedUrl && (
                 <PlaybackSurface
                     implementation={sourceKind}
                     url={embedUrl}
@@ -534,11 +631,45 @@ export default function VideoPlayer({
                 />
             )}
 
-            {/* Direct sources own their controls; iframe providers render their own controls. */}
+            {/* Upstream loading veil */}
+            {loading && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-black">
+                    <AnimeVerseLoader
+                        variant="player"
+                        title={title ? `LOADING ${title}` : "PREPARING STREAM"}
+                        subtitle="Resolving stream provider and manifest..."
+                        badge="ANIMEVERSE // PLAYBACK ENGINE"
+                    />
+                </div>
+            )}
+
+            {/* Upstream error state */}
+            {!loading && error && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-neutral-950 px-6 text-center">
+                    <p className="text-sm font-medium text-red-400">
+                        {error}
+                    </p>
+                    <p className="max-w-sm font-mono text-[11px] leading-relaxed text-white/40">
+                        This provider may not have this episode.
+                    </p>
+                </div>
+            )}
+
+            {/* No source available state */}
+            {!loading && !error && !embedUrl && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-neutral-950 px-6 text-center">
+                    <p className="text-sm text-white/60">
+                        No playable source available
+                    </p>
+                    <p className="font-mono text-[11px] text-white/35">
+                        This provider could not resolve this episode.
+                    </p>
+                </div>
+            )}
 
             {/* Buffering veil while the surface boots */}
-            {started && !frameLoaded && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0f0d0b]">
+            {started && !loading && !frameLoaded && (
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#0f0d0b]">
                     <AnimeVerseLoader
                         variant="player"
                         title="INITIALIZING STREAM"

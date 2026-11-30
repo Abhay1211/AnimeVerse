@@ -260,6 +260,8 @@ export default function PlaybackSurface({
     const onPlaybackEndedRef = useRef(onPlaybackEnded);
     const hasEndedRef = useRef(false);
     const onRequestFullscreenRef = useRef(onRequestFullscreen);
+    const onToggleFullscreenRef = useRef(onToggleFullscreen);
+    const isFullscreenRef = useRef(isFullscreen);
     const onNextEpisodeRef = useRef(onNextEpisode);
     const onPreviousEpisodeRef = useRef(onPreviousEpisode);
     const onSelectEpisodeRef = useRef(onSelectEpisode);
@@ -434,6 +436,8 @@ export default function PlaybackSurface({
         onPlaybackPauseRef.current = onPlaybackPause;
         onPlaybackEndedRef.current = onPlaybackEnded;
         onRequestFullscreenRef.current = onRequestFullscreen;
+        onToggleFullscreenRef.current = onToggleFullscreen;
+        isFullscreenRef.current = isFullscreen;
         onNextEpisodeRef.current = onNextEpisode;
         onPreviousEpisodeRef.current = onPreviousEpisode;
         onSelectEpisodeRef.current = onSelectEpisode;
@@ -453,6 +457,8 @@ export default function PlaybackSurface({
         onPlaybackPause,
         onPlaybackEnded,
         onRequestFullscreen,
+        onToggleFullscreen,
+        isFullscreen,
         onNextEpisode,
         onPreviousEpisode,
         onSelectEpisode,
@@ -480,6 +486,24 @@ export default function PlaybackSurface({
                     on: Boolean(isFullscreen),
                 },
                 "https://embed.vidrift.net"
+            );
+        } catch {
+            // Ignore cross-origin error
+        }
+    }, [implementation, url, isFullscreen]);
+
+    // Send megaFullscreenState back to MegaPlay when fullscreen state changes
+    useEffect(() => {
+        if (implementation !== "iframe" || !url.includes("megaplay")) return;
+        const win = iframeRef.current?.contentWindow;
+        if (!win) return;
+
+        try {
+            win.postMessage(
+                {
+                    megaFullscreenState: Boolean(isFullscreen),
+                },
+                "https://megaplay.buzz"
             );
         } catch {
             // Ignore cross-origin error
@@ -543,6 +567,31 @@ export default function PlaybackSurface({
 
             const record = asRecord(event.data);
             if (!record) return;
+
+            // MegaPlay Fullscreen delegation (parent-fullscreen-bridge)
+            if (isMegaPlayOrigin && record.megaCommand) {
+                const cmd = String(record.megaCommand);
+                if (cmd === "getFullscreenState") {
+                    try {
+                        iframeRef.current?.contentWindow?.postMessage(
+                            { megaFullscreenState: Boolean(isFullscreenRef.current) },
+                            "https://megaplay.buzz"
+                        );
+                    } catch {
+                        // Ignore cross-origin error
+                    }
+                    return;
+                }
+                if (cmd === "toggleFullscreen") {
+                    onToggleFullscreenRef.current?.();
+                    return;
+                }
+                if (cmd === "setFullscreen") {
+                    const requestOn = record.on !== false;
+                    onRequestFullscreenRef.current?.(requestOn);
+                    return;
+                }
+            }
 
             const payload = asRecord(record.data) ?? record;
             const eventType = String(
@@ -887,6 +936,16 @@ export default function PlaybackSurface({
                         win.postMessage(
                             { type: "vidrift:get-state" },
                             "https://embed.vidrift.net"
+                        );
+                    }
+
+                    // MegaPlay initialization: sync fullscreen state with parent bridge
+                    if (url.includes("megaplay")) {
+                        win.postMessage(
+                            {
+                                megaFullscreenState: Boolean(isFullscreen),
+                            },
+                            "https://megaplay.buzz"
                         );
                     }
 
