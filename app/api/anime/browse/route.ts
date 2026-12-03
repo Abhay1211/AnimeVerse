@@ -3,20 +3,12 @@ import {
     mapAniListAnime,
     type AniListAnime,
 } from "../../../data/anime";
-import { getAnimeCollection } from "../../../data/collections";
+import {
+    getAnimeCollection,
+    resolveBrowseSort,
+} from "../../../data/collections";
 
 const ANILIST_API = "https://graphql.anilist.co";
-
-// Same handful of `MediaSort` values the home-page rows already sort by
-// (see /api/anime/home) — an allow-list rather than passing the raw `sort`
-// query param straight into the GraphQL request. Anything else (missing,
-// unrecognised) falls through to the query's own default (`POPULARITY_DESC`),
-// preserving Browse's existing behavior.
-const ALLOWED_SORTS = new Set([
-    "POPULARITY_DESC",
-    "FAVOURITES_DESC",
-    "START_DATE_DESC",
-]);
 
 /*
  * AniList's `Page.pageInfo.total` is hard-capped and does not reflect the
@@ -228,16 +220,58 @@ async function executeAniListBrowse(
         }
 
         const anime = (pageData.media as AniListAnime[]).map(mapAniListAnime);
+        const currentPage = Number(
+            pageData.pageInfo?.currentPage || variables.page || 1
+        );
+        const perPageUsed = Number(variables.perPage || 24);
+        const hasNextPage = Boolean(pageData.pageInfo?.hasNextPage);
+        const upstreamLastPage = Number(pageData.pageInfo?.lastPage || 1);
+        const upstreamTotal =
+            typeof pageData.pageInfo?.total === "number"
+                ? pageData.pageInfo.total
+                : null;
+
+        // AniList hard-caps Page.pageInfo.total at 5000 whenever hasNextPage is true
+        // (and reports inflated counts on empty overflow pages beyond the final page).
+        // Exact total is only provably known on page 1 with 0 items, or on a true
+        // final page (!hasNextPage && anime.length > 0).
+        const isEmptyFirstPage = currentPage === 1 && anime.length === 0;
+        const isFinalPopulatedPage = !hasNextPage && anime.length > 0;
+        const totalIsExact = isEmptyFirstPage || isFinalPopulatedPage;
+
+        const exactTotal = isEmptyFirstPage
+            ? 0
+            : isFinalPopulatedPage
+              ? (currentPage - 1) * perPageUsed + anime.length
+              : null;
+
+        const totalIsCapped = !totalIsExact && hasNextPage;
+        const minimumTotal =
+            (currentPage - 1) * perPageUsed +
+            anime.length +
+            (hasNextPage ? 1 : 0);
 
         return {
             status: 200,
             data: {
                 anime,
                 pagination: {
-                    currentPage: pageData.pageInfo.currentPage,
-                    lastPage: pageData.pageInfo.lastPage,
-                    hasNextPage: pageData.pageInfo.hasNextPage,
-                    total: pageData.pageInfo.total,
+                    currentPage,
+                    lastPage: isEmptyFirstPage
+                        ? 1
+                        : isFinalPopulatedPage
+                          ? currentPage
+                          : upstreamLastPage,
+                    perPage: perPageUsed,
+                    hasNextPage,
+                    total:
+                        exactTotal !== null
+                            ? exactTotal
+                            : (upstreamTotal ?? minimumTotal),
+                    totalIsExact,
+                    exactTotal,
+                    totalIsCapped,
+                    minimumTotal,
                 },
             },
         };
@@ -246,10 +280,7 @@ async function executeAniListBrowse(
         return {
             status: 500,
             data: {
-                error:
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to fetch anime",
+                error: "Failed to fetch anime",
             },
         };
     }
@@ -357,18 +388,13 @@ export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
 
-        const page = Math.max(
-            1,
-            Number(searchParams.get("page") || "1")
-        );
+        const rawPage = Number(searchParams.get("page") || "1");
+        const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
 
-        const perPage = Math.min(
-            50,
-            Math.max(
-                1,
-                Number(searchParams.get("perPage") || "24")
-            )
-        );
+        const rawPerPage = Number(searchParams.get("perPage") || "24");
+        const perPage = Number.isFinite(rawPerPage)
+            ? Math.min(50, Math.max(1, Math.floor(rawPerPage)))
+            : 24;
 
         const search = searchParams.get("search")?.trim();
 
@@ -393,30 +419,19 @@ export async function GET(request: Request) {
         const format = searchParams.get("format")?.trim();
         const season = searchParams.get("season")?.trim();
 
-        // A recognised collection (the full-catalogue version of a home-page
-        // category — see app/data/collections.ts) is the authoritative
-        // source for status/statusIn/sort: it represents "the whole Top
-        // Airing category," not a filter layered on top of whatever raw
-        // status/sort params the request also happens to carry, so it wins
-        // over them when present. An unrecognised/missing collection falls
-        // straight through to the existing raw status/sort handling —
-        // `/browse?status=RELEASING` keeps working exactly as before.
+        // Explicit user filters (`status`, `sort`) take precedence over the active
+        // collection preset while preserving compatible filters (genre, format,
+        // season, year, search) seamlessly.
+        const explicitStatus = searchParams.get("status")?.trim() || undefined;
         const collection = getAnimeCollection(
             searchParams.get("collection")?.trim()
         );
 
-        const status = collection
-            ? collection.status
-            : searchParams.get("status")?.trim() || undefined;
+        const status = explicitStatus ?? collection?.status;
+        const statusIn = explicitStatus ? undefined : collection?.statusIn;
 
-        const statusIn = collection?.statusIn;
-
-        const sortValue = searchParams.get("sort")?.trim();
-        const sort = collection
-            ? collection.sort
-            : sortValue && ALLOWED_SORTS.has(sortValue)
-                ? sortValue
-                : undefined;
+        const explicitSort = resolveBrowseSort(searchParams.get("sort"));
+        const sort = explicitSort ?? collection?.sort;
 
         const seasonYearValue =
             searchParams.get("seasonYear");
@@ -543,10 +558,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json(
             {
-                error:
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to fetch anime",
+                error: "Failed to fetch anime",
             },
             { status: 500 }
         );

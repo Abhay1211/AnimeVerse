@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import type { VideoSource } from "../lib/providers/types";
@@ -57,6 +57,7 @@ export function useWatchSources({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
+    const requestIdRef = useRef(0);
 
     const paramsValid =
         Boolean(animeId) &&
@@ -123,12 +124,12 @@ export function useWatchSources({
     );
 
     useEffect(() => {
-        if (!provider && animeId) {
+        if (!provider && animeId && paramsValid) {
             router.replace(
                 `/anime/${animeId}/watch?episode=${episode}&type=${type}&provider=megaplay`
             );
         }
-    }, [provider, animeId, episode, type, router]);
+    }, [provider, animeId, episode, type, paramsValid, router]);
 
     useEffect(() => {
         if (!provider) {
@@ -136,7 +137,13 @@ export function useWatchSources({
         }
 
         const providerId = provider;
-        let cancelled = false;
+        const controller = new AbortController();
+        const myRequestId = ++requestIdRef.current;
+        let timedOut = false;
+        const timeoutId = window.setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, 12000);
 
         async function loadSource() {
             setLoading(true);
@@ -152,12 +159,15 @@ export function useWatchSources({
                 const response = await fetch(
                     `/api/anime/watch?id=${encodeURIComponent(
                         animeId
-                    )}&episode=${episode}&type=${type}${providerQuery}${idMalQuery}`
+                    )}&episode=${episode}&type=${type}${providerQuery}${idMalQuery}`,
+                    { signal: controller.signal }
                 );
 
                 data = await response.json();
 
-                if (!cancelled && data?.providers) {
+                if (myRequestId !== requestIdRef.current) return;
+
+                if (!controller.signal.aborted && data?.providers) {
                     setProviderList(data.providers);
 
                     const isKnownProvider = data.providers.some(
@@ -171,6 +181,7 @@ export function useWatchSources({
                         router.replace(
                             `/anime/${animeId}/watch?${query.toString()}`
                         );
+                        return;
                     }
                 }
 
@@ -188,11 +199,12 @@ export function useWatchSources({
                     );
                 }
 
-                if (!cancelled) {
+                if (!controller.signal.aborted && myRequestId === requestIdRef.current) {
                     setSource(firstSource);
                 }
             } catch (err) {
-                if (!cancelled) {
+                const isCallerAbort = controller.signal.aborted && !timedOut;
+                if (!isCallerAbort && myRequestId === requestIdRef.current) {
                     if (process.env.NODE_ENV !== "production") {
                         console.warn(
                             `Provider "${providerId}" failed to resolve a source: ${
@@ -201,14 +213,20 @@ export function useWatchSources({
                         );
                     }
 
-                    const orderedIds = (
-                        data?.providers ?? providerList
-                    ).map((entry) => entry.id);
+                    const rawIds = (data?.providers ?? providerList).map(
+                        (entry) => entry.id
+                    );
+                    const orderedIds =
+                        rawIds.length > 0 ? rawIds : ["megaplay", "vidrift"];
 
                     handleProviderFailure(providerId, orderedIds);
                 }
             } finally {
-                if (!cancelled) {
+                window.clearTimeout(timeoutId);
+                if (
+                    (!controller.signal.aborted || timedOut) &&
+                    myRequestId === requestIdRef.current
+                ) {
                     setLoading(false);
                 }
             }
@@ -216,10 +234,13 @@ export function useWatchSources({
 
         if (paramsValid) {
             loadSource();
+        } else {
+            window.clearTimeout(timeoutId);
         }
 
         return () => {
-            cancelled = true;
+            window.clearTimeout(timeoutId);
+            controller.abort();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [animeId, episode, type, provider, paramsValid]);

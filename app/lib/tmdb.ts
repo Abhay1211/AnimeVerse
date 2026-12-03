@@ -71,7 +71,47 @@ type TmdbArtwork = {
     logo: string | null;
 };
 
-const artworkCache = new Map<string, Promise<TmdbArtwork>>();
+const MAX_TMDB_CACHE_ENTRIES = 500;
+
+/**
+ * Bounded LRU-evicting Promise cache to prevent unbounded memory growth
+ * while preserving in-flight Promise deduplication and error-eviction.
+ */
+class BoundedPromiseCache<T> {
+    private readonly map = new Map<string, Promise<T>>();
+    private readonly maxSize: number;
+
+    constructor(maxSize = MAX_TMDB_CACHE_ENTRIES) {
+        this.maxSize = maxSize;
+    }
+
+    get(key: string): Promise<T> | undefined {
+        const value = this.map.get(key);
+        if (value === undefined) return undefined;
+        // Refresh recency for LRU eviction
+        this.map.delete(key);
+        this.map.set(key, value);
+        return value;
+    }
+
+    set(key: string, value: Promise<T>): void {
+        if (this.map.has(key)) {
+            this.map.delete(key);
+        } else if (this.map.size >= this.maxSize) {
+            const oldestKey = this.map.keys().next().value;
+            if (oldestKey !== undefined) {
+                this.map.delete(oldestKey);
+            }
+        }
+        this.map.set(key, value);
+    }
+
+    delete(key: string): void {
+        this.map.delete(key);
+    }
+}
+
+const artworkCache = new BoundedPromiseCache<TmdbArtwork>();
 let tvdbLogoTypeId: number | null = null;
 
 function getTmdbHeaders() {
@@ -852,7 +892,7 @@ async function fetchTmdbTrailers(
     return playableResult.length > 0 ? playableResult : result;
 }
 
-const youtubePlayabilityCache = new Map<string, Promise<boolean>>();
+const youtubePlayabilityCache = new BoundedPromiseCache<boolean>();
 
 /**
  * Validates whether a YouTube video key is currently playable and embeddable.
@@ -897,7 +937,7 @@ export function isYouTubePlayable(key: string): Promise<boolean> {
     return request;
 }
 
-const showcaseTrailerCache = new Map<string, Promise<TmdbShowcaseVideo[]>>();
+const showcaseTrailerCache = new BoundedPromiseCache<TmdbShowcaseVideo[]>();
 
 /**
  * Ranked, deduplicated list of YouTube trailers and teasers for an anime title.
@@ -925,7 +965,7 @@ export function getTmdbTrailers(
     return request;
 }
 
-const trailerCache = new Map<string, Promise<string | null>>();
+const trailerCache = new BoundedPromiseCache<string | null>();
 
 /**
  * YouTube trailer id for an anime, resolved via TMDB by title/year —
@@ -1019,7 +1059,7 @@ type TmdbEpisodeGroupResponse = {
     groups?: { episodes?: TmdbSeasonEpisode[] }[];
 };
 
-const episodeImageCache = new Map<string, Promise<TmdbEpisode[]>>();
+const episodeImageCache = new BoundedPromiseCache<TmdbEpisode[]>();
 
 function toEpisode(
     entry: TmdbSeasonEpisode,

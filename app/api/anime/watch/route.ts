@@ -104,10 +104,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json(
             {
-                error:
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to resolve anime source",
+                error: "Failed to resolve anime source",
             },
             { status: 500 }
         );

@@ -294,7 +294,8 @@ function AniListContent() {
                                     <strong className="font-mono text-sm text-[#f5f0e8] truncate">
                                         {anilistConnection.username}
                                     </strong>
-                                    {anilistConnection.siteUrl && (
+                                    {anilistConnection.siteUrl &&
+                                        /^https:\/\//i.test(anilistConnection.siteUrl) && (
                                         <a
                                             href={anilistConnection.siteUrl}
                                             target="_blank"

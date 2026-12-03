@@ -19,9 +19,42 @@
 export type AnimeCollectionSlug =
     | "top-airing"
     | "most-popular"
+    | "top-rated"
     | "most-favorite"
     | "recently-added"
     | "top-upcoming";
+
+export type BrowseSort =
+    | "POPULARITY_DESC"
+    | "FAVOURITES_DESC"
+    | "SCORE_DESC"
+    | "TRENDING_DESC"
+    | "START_DATE_DESC";
+
+export const BROWSE_SORT_OPTIONS: readonly {
+    value: BrowseSort;
+    label: string;
+}[] = [
+    { value: "POPULARITY_DESC", label: "Most Popular" },
+    { value: "FAVOURITES_DESC", label: "Most Favorited" },
+    { value: "SCORE_DESC", label: "Highest Rated" },
+    { value: "TRENDING_DESC", label: "Trending" },
+    { value: "START_DATE_DESC", label: "Newest Releases" },
+] as const;
+
+export const ALLOWED_BROWSE_SORTS = new Set<BrowseSort>(
+    BROWSE_SORT_OPTIONS.map((option) => option.value)
+);
+
+export function resolveBrowseSort(
+    value: string | null | undefined
+): BrowseSort | null {
+    if (!value) return null;
+    const normalized = value.trim();
+    return ALLOWED_BROWSE_SORTS.has(normalized as BrowseSort)
+        ? (normalized as BrowseSort)
+        : null;
+}
 
 export type AnimeCollection = {
     slug: AnimeCollectionSlug;
@@ -31,7 +64,7 @@ export type AnimeCollection = {
     status?: string;
     /** AniList `status_in`, when the row needs more than one status (e.g. Recently Added excludes only NOT_YET_RELEASED). */
     statusIn?: string[];
-    sort: "POPULARITY_DESC" | "FAVOURITES_DESC" | "START_DATE_DESC";
+    sort: BrowseSort;
 };
 
 export const ANIME_COLLECTIONS: Record<AnimeCollectionSlug, AnimeCollection> = {
@@ -46,9 +79,14 @@ export const ANIME_COLLECTIONS: Record<AnimeCollectionSlug, AnimeCollection> = {
         label: "Most Popular",
         sort: "POPULARITY_DESC",
     },
+    "top-rated": {
+        slug: "top-rated",
+        label: "Top Rated",
+        sort: "SCORE_DESC",
+    },
     "most-favorite": {
         slug: "most-favorite",
-        label: "Most Favorite",
+        label: "Most Favorited",
         sort: "FAVOURITES_DESC",
     },
     "recently-added": {
@@ -64,6 +102,15 @@ export const ANIME_COLLECTIONS: Record<AnimeCollectionSlug, AnimeCollection> = {
         sort: "POPULARITY_DESC",
     },
 };
+
+export const BROWSE_COLLECTION_LIST: readonly AnimeCollection[] = [
+    ANIME_COLLECTIONS["top-airing"],
+    ANIME_COLLECTIONS["most-popular"],
+    ANIME_COLLECTIONS["top-rated"],
+    ANIME_COLLECTIONS["most-favorite"],
+    ANIME_COLLECTIONS["recently-added"],
+    ANIME_COLLECTIONS["top-upcoming"],
+];
 
 export function getAnimeCollection(
     slug: string | null | undefined

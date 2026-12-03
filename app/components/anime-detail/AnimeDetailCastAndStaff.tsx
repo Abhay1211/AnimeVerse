@@ -39,7 +39,7 @@ export default function AnimeDetailCastAndStaff({
                 <div className="anime-cast-group mb-10">
                     <div className="anime-cast-subheading">
                         <Users size={14} className="text-[#c29b68]" aria-hidden="true" />
-                        <h4>Characters &amp; Voice Cast ({characters.length})</h4>
+                        <h3>Characters &amp; Voice Cast ({characters.length})</h3>
                     </div>
 
                     <div className="anime-detail-cast-grid">
@@ -112,7 +112,7 @@ export default function AnimeDetailCastAndStaff({
                 <div className="anime-staff-group">
                     <div className="anime-cast-subheading">
                         <Clapperboard size={14} className="text-[#c29b68]" aria-hidden="true" />
-                        <h4>Production Crew &amp; Key Staff ({staff.length})</h4>
+                        <h3>Production Crew &amp; Key Staff ({staff.length})</h3>
                     </div>
 
                     <div className="anime-detail-staff-grid">

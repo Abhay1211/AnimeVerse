@@ -150,34 +150,6 @@ export function setAutoSkipPreference(enabled: boolean): void {
 }
 
 /**
- * Get preferred auto skip intro behavior. Synchronized with master auto skip.
- */
-export function getAutoSkipIntroPreference(): boolean {
-    return getAutoSkipPreference();
-}
-
-/**
- * Save auto skip intro preference. Synchronized with master auto skip.
- */
-export function setAutoSkipIntroPreference(enabled: boolean): void {
-    setAutoSkipPreference(enabled);
-}
-
-/**
- * Get preferred auto skip outro behavior. Synchronized with master auto skip.
- */
-export function getAutoSkipOutroPreference(): boolean {
-    return getAutoSkipPreference();
-}
-
-/**
- * Save auto skip outro preference. Synchronized with master auto skip.
- */
-export function setAutoSkipOutroPreference(enabled: boolean): void {
-    setAutoSkipPreference(enabled);
-}
-
-/**
  * Get preferred auto play next episode behavior. Defaults to true.
  */
 export function getAutoPlayNextPreference(): boolean {
@@ -221,20 +193,6 @@ export function useAutoSkip(): [boolean, (enabled: boolean) => void] {
         setAutoSkipPreference(enabled);
     }, []);
     return [value, set];
-}
-
-/**
- * React hook for auto-skip intro preference. Synchronized with unified auto-skip.
- */
-export function useAutoSkipIntro(): [boolean, (enabled: boolean) => void] {
-    return useAutoSkip();
-}
-
-/**
- * React hook for auto-skip outro preference. Synchronized with unified auto-skip.
- */
-export function useAutoSkipOutro(): [boolean, (enabled: boolean) => void] {
-    return useAutoSkip();
 }
 
 /**

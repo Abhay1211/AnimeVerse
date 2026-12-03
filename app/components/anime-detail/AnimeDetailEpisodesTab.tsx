@@ -377,9 +377,9 @@ export default function AnimeDetailEpisodesTab({
                                         </span>
                                     </div>
 
-                                    <h4 className="anime-episode-title" title={epTitle}>
+                                    <h3 className="anime-episode-title" title={epTitle}>
                                         {epTitle}
-                                    </h4>
+                                    </h3>
 
                                     <div className="anime-episode-meta-row">
                                         <span className="anime-episode-audio">Sub &bull; Dub</span>

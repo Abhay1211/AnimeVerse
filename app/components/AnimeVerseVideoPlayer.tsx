@@ -32,6 +32,7 @@ type AnimeVerseVideoPlayerProps = {
     title?: string;
     reloadToken?: number;
     isFullscreen?: boolean;
+    autoAdvance?: boolean;
     onReady?: () => void;
     onToggleFullscreen?: () => void;
     onPreviousEpisode?: () => void;
@@ -41,6 +42,7 @@ type AnimeVerseVideoPlayerProps = {
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
     onPlaybackPause?: (currentTime: number, duration: number) => void;
     onPlaybackEnded?: () => void;
+    onPlaybackError?: () => void;
 };
 
 type SubtitleSettings = { color: string; opacity: number; position: number; size: number };
@@ -107,6 +109,7 @@ export default function AnimeVerseVideoPlayer({
     title,
     reloadToken = 0,
     isFullscreen = false,
+    autoAdvance = false,
     onReady,
     onToggleFullscreen,
     onPreviousEpisode,
@@ -116,6 +119,7 @@ export default function AnimeVerseVideoPlayer({
     onPlaybackTimeUpdate,
     onPlaybackPause,
     onPlaybackEnded,
+    onPlaybackError,
 }: AnimeVerseVideoPlayerProps) {
     const playerRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -125,7 +129,8 @@ export default function AnimeVerseVideoPlayer({
     const lastClickRef = useRef(0);
     const pointerOverRef = useRef(false);
     const isFullscreenRef = useRef(isFullscreen);
-    const suppressPointerWakeRef = useRef(false);
+    const wasFullscreenRef = useRef(isFullscreen);
+    const suppressPointerWakeRef = useRef(autoAdvance);
     const keepControlsRef = useRef(false);
     const autoAdvancedRef = useRef(false);
     const activeSubtitleRef = useRef<number | "off">("off");
@@ -153,7 +158,7 @@ export default function AnimeVerseVideoPlayer({
     const [duration, setDuration] = useState(0);
     const [volume, setVolume] = useState(1);
     const [isMuted, setIsMuted] = useState(false);
-    const [showControls, setShowControls] = useState(true);
+    const [showControls, setShowControls] = useState(() => !autoAdvance);
     const [showSettings, setShowSettings] = useState(false);
     const [locked, setLocked] = useState(false);
     const [subtitleColor, setSubtitleColor] = useState(() => readSubtitleSettings().color);
@@ -253,6 +258,7 @@ export default function AnimeVerseVideoPlayer({
 
     const wakeControls = useCallback(() => {
         if (locked) return;
+        suppressPointerWakeRef.current = false;
         setShowControls(true);
 
         if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
@@ -345,12 +351,16 @@ export default function AnimeVerseVideoPlayer({
     }, []);
 
     useEffect(() => {
+        const wasFullscreen = wasFullscreenRef.current;
+        wasFullscreenRef.current = isFullscreen;
         if (isFullscreen) return;
         if (hideTimerRef.current) {
             clearTimeout(hideTimerRef.current);
             hideTimerRef.current = null;
         }
-        suppressPointerWakeRef.current = false;
+        if (wasFullscreen) {
+            suppressPointerWakeRef.current = false;
+        }
     }, [isFullscreen]);
 
     // Close the pop-over menus (and the touch volume slider) on an outside press.
@@ -660,6 +670,7 @@ export default function AnimeVerseVideoPlayer({
                 key === "f"
             ) {
                 event.preventDefault();
+                actions.wakeControls();
             }
 
             switch (key) {
@@ -742,6 +753,23 @@ export default function AnimeVerseVideoPlayer({
     };
 
     const mediaKey = `${src}-${reloadToken}`;
+    const [trackedMediaKey, setTrackedMediaKey] = useState(mediaKey);
+    const [trackedAutoAdvance, setTrackedAutoAdvance] = useState(autoAdvance);
+    if (mediaKey !== trackedMediaKey) {
+        setTrackedMediaKey(mediaKey);
+        setTrackedAutoAdvance(autoAdvance);
+        setShowControls(!autoAdvance);
+    } else if (autoAdvance !== trackedAutoAdvance) {
+        setTrackedAutoAdvance(autoAdvance);
+        if (!autoAdvance) {
+            setShowControls(true);
+        }
+    }
+
+    useEffect(() => {
+        autoAdvancedRef.current = false;
+        suppressPointerWakeRef.current = autoAdvance;
+    }, [mediaKey, autoAdvance]);
 
     const applyResumePosition = useCallback(
         (video: HTMLVideoElement, durationValue: number) => {
@@ -776,6 +804,7 @@ export default function AnimeVerseVideoPlayer({
 
     const controlsVisible =
         showControls || showSettings || subtitleMenuOpen || qualityMenuOpen;
+    const hideCursor = !controlsVisible && !hasError && (isPlaying || autoAdvance);
     // The subtitle overlay is positioned against the full player viewport.
     // Controls are an overlay and must not reduce the available subtitle range.
     const subtitleBottom = Math.min(
@@ -817,10 +846,12 @@ export default function AnimeVerseVideoPlayer({
     return (
         <div
             ref={playerRef}
-            className="absolute inset-0 bg-black text-white"
+            className={`absolute inset-0 bg-black text-white ${hideCursor ? "cursor-none" : ""}`}
+            style={hideCursor ? { cursor: "none" } : undefined}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             onMouseMove={handleMouseMove}
+            onPointerDown={wakeControls}
             onTouchStart={handleTouchStart}
         >
             <video
@@ -852,6 +883,7 @@ export default function AnimeVerseVideoPlayer({
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => {
                     setIsPlaying(false);
+                    suppressPointerWakeRef.current = false;
                     setShowControls(true);
                     const video = videoRef.current;
                     if (video) onPlaybackPause?.(video.currentTime, video.duration);
@@ -861,11 +893,12 @@ export default function AnimeVerseVideoPlayer({
                     setIsMuted(event.currentTarget.muted);
                 }}
                 onEnded={(event) => {
+                    suppressPointerWakeRef.current = false;
                     setShowControls(true);
                     onPlaybackPause?.(event.currentTarget.currentTime, event.currentTarget.duration);
-                    onPlaybackEnded?.();
-
-                    if (
+                    if (onPlaybackEnded) {
+                        onPlaybackEnded();
+                    } else if (
                         autoNext &&
                         onNextEpisode &&
                         !autoAdvancedRef.current
@@ -874,7 +907,12 @@ export default function AnimeVerseVideoPlayer({
                         onNextEpisode();
                     }
                 }}
-                onError={() => setHasError(true)}
+                onError={() => {
+                    suppressPointerWakeRef.current = false;
+                    setShowControls(true);
+                    setHasError(true);
+                    onPlaybackError?.();
+                }}
                 aria-label={title ?? "AnimeVerse video"}
             >
                 {subtitles.map((subtitle, index) => (
@@ -909,7 +947,11 @@ export default function AnimeVerseVideoPlayer({
                 </div>
             )}
 
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/80" />
+            <div
+                className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/80 transition-opacity duration-300 ${
+                    controlsVisible || !isPlaying ? "opacity-100" : "opacity-0"
+                }`}
+            />
 
             {hasError && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/75 text-sm text-white/70">
@@ -932,7 +974,9 @@ export default function AnimeVerseVideoPlayer({
                 type="button"
                 disabled={locked}
                 onClick={() => setShowSettings((visible) => !visible)}
-                className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#2e2720] bg-[#171411]/90 text-white/80 transition hover:bg-[#1e1a16] hover:text-white ${locked ? "opacity-0" : ""}`}
+                className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#2e2720] bg-[#171411]/90 text-white/80 transition hover:bg-[#1e1a16] hover:text-white ${
+                    controlsVisible && !locked ? "opacity-100" : "pointer-events-none opacity-0"
+                }`}
                 aria-label="Open player settings"
             >
                 <Settings className="h-5 w-5" />

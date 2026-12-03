@@ -1,28 +1,25 @@
 "use client";
 
+import { createScope, createTimeline, stagger, utils } from "animejs";
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     Bookmark,
-    CalendarDays,
     Check,
     ChevronDown,
-    CircleCheck,
-    Film,
     Heart,
-    Layers3,
-    ListVideo,
     Play,
     Star,
     Trash2,
-    Tv,
 } from "lucide-react";
 import { formatScore, type Anime } from "../../data/anime";
+import { isValidLogoUrl } from "../../lib/logoValidation";
 import { LIBRARY_STATUSES, type LibraryStatus } from "../../lib/saved";
 import { STATUS_LABELS as LIBRARY_STATUS_LABELS } from "../../lib/library";
 import AnimeTrailerShowcase from "./AnimeTrailerShowcase";
 
-/** AniList `Media.status` (MediaStatus) -> the hero pill's display label. */
+/** AniList `Media.status` (MediaStatus) -> editorial status display label. */
 const STATUS_LABELS: Record<string, string> = {
     FINISHED: "FINISHED",
     RELEASING: "AIRING",
@@ -30,6 +27,27 @@ const STATUS_LABELS: Record<string, string> = {
     HIATUS: "ON HIATUS",
     CANCELLED: "CANCELLED",
 };
+
+const CONFIGURED_IMAGE_HOSTS = new Set([
+    "s4.anilist.co",
+    "image.tmdb.org",
+    "artworks.thetvdb.com",
+    "thetvdb.com",
+    "cdn.myanimelist.net",
+]);
+
+function isNextImageAllowedHost(src: string): boolean {
+    if (src.startsWith("/")) return true;
+    try {
+        const { hostname } = new URL(src);
+        return (
+            CONFIGURED_IMAGE_HOSTS.has(hostname) ||
+            hostname.endsWith(".crunchyroll.com")
+        );
+    } catch {
+        return false;
+    }
+}
 
 export type AnimeDetailHeroProps = {
     anime: Anime;
@@ -68,11 +86,116 @@ export default function AnimeDetailHero({
 }: AnimeDetailHeroProps) {
     const formattedScore = formatScore(anime.score);
     const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+    const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
+    const [failedBannerSrc, setFailedBannerSrc] = useState<string | null>(null);
+    const [failedPosterBackdropSrc, setFailedPosterBackdropSrc] = useState<string | null>(null);
+
+    const heroRef = useRef<HTMLElement>(null);
+    const scopeRef = useRef<ReturnType<typeof createScope> | null>(null);
     const statusMenuRef = useRef<HTMLDivElement>(null);
     const isMovie = anime.type?.toUpperCase() === "MOVIE";
 
+    const clearHeroEntranceStyles = useCallback(() => {
+        const root = heroRef.current;
+        if (!root) return;
+        root.querySelectorAll<HTMLElement>(
+            ".anime-detail-backdrop-media, .anime-detail-poster, .anime-detail-meta-group, .anime-detail-hero-titles, .anime-detail-genres, .anime-detail-actions-group"
+        ).forEach((el) => {
+            el.style.opacity = "";
+            el.style.transform = "";
+        });
+    }, []);
+
+    // Coordinated, restrained editorial entrance on anime detail mount / ID change.
+    useEffect(() => {
+        const root = heroRef.current;
+        if (!root) return;
+
+        const scope = createScope({
+            root: heroRef,
+            mediaQueries: {
+                reduceMotion: "(prefers-reduced-motion: reduce)",
+            },
+        }).add((self) => {
+            if (self?.matches.reduceMotion) {
+                clearHeroEntranceStyles();
+                return;
+            }
+
+            utils.set(".anime-detail-backdrop-media", { opacity: 0, scale: 1.04 });
+            utils.set(".anime-detail-poster", { opacity: 0, y: 14 });
+            utils.set(
+                ".anime-detail-meta-group, .anime-detail-hero-titles, .anime-detail-genres",
+                { opacity: 0, y: 10 }
+            );
+            utils.set(".anime-detail-actions-group", { opacity: 0, y: 10 });
+
+            createTimeline({
+                defaults: { ease: "out(3)" },
+                onComplete: () => {
+                    clearHeroEntranceStyles();
+                },
+            })
+                .add(
+                    ".anime-detail-backdrop-media",
+                    {
+                        opacity: [0, 1],
+                        scale: [1.04, 1],
+                        duration: 680,
+                    },
+                    0
+                )
+                .add(
+                    ".anime-detail-poster",
+                    {
+                        opacity: [0, 1],
+                        y: [14, 0],
+                        duration: 500,
+                    },
+                    60
+                )
+                .add(
+                    ".anime-detail-meta-group, .anime-detail-hero-titles, .anime-detail-genres",
+                    {
+                        opacity: [0, 1],
+                        y: [10, 0],
+                        duration: 440,
+                        delay: stagger(65),
+                    },
+                    130
+                )
+                .add(
+                    ".anime-detail-actions-group",
+                    {
+                        opacity: [0, 1],
+                        y: [10, 0],
+                        duration: 400,
+                    },
+                    270
+                );
+        });
+
+        scopeRef.current = scope;
+
+        return () => {
+            scope.revert();
+            if (scopeRef.current === scope) {
+                scopeRef.current = null;
+            }
+            clearHeroEntranceStyles();
+        };
+    }, [anime.id, clearHeroEntranceStyles]);
+
+    // If My List dropdown opens while entrance animation is running, release inline transforms immediately
+    // so no temporary stacking context clips the menu.
     useEffect(() => {
         if (!statusMenuOpen) return;
+
+        if (scopeRef.current) {
+            scopeRef.current.revert();
+            scopeRef.current = null;
+            clearHeroEntranceStyles();
+        }
 
         const handleClickOutside = (event: MouseEvent) => {
             if (
@@ -102,7 +225,7 @@ export default function AnimeDetailHero({
             document.removeEventListener("keydown", handleKeyDown);
             window.removeEventListener("scroll", handleScroll);
         };
-    }, [statusMenuOpen]);
+    }, [statusMenuOpen, clearHeroEntranceStyles]);
 
     const watchButtonLabel = continueEpisode
         ? `Continue Episode ${continueEpisode}`
@@ -110,31 +233,72 @@ export default function AnimeDetailHero({
           ? "Watch Film"
           : "Watch Now";
 
+    const hasValidBanner = Boolean(anime.banner) && failedBannerSrc !== anime.banner;
+    const activeBackdropSrc = hasValidBanner
+        ? anime.banner!
+        : anime.poster && failedPosterBackdropSrc !== anime.poster
+          ? anime.poster
+          : null;
+    const isPosterFallback = !hasValidBanner;
+
+    const showOfficialLogo =
+        isValidLogoUrl(anime.logo) && failedLogoSrc !== anime.logo;
+
+    const statusLabel =
+        anime.status && STATUS_LABELS[anime.status]
+            ? STATUS_LABELS[anime.status]
+            : null;
+
+    const archivalSpecs: string[] = [];
+    if (anime.type) archivalSpecs.push(anime.type);
+    if (anime.year) archivalSpecs.push(String(anime.year));
+    if (!isMovie && typeof anime.episodes === "number" && anime.episodes > 0) {
+        archivalSpecs.push(`${anime.episodes} EP`);
+    }
+    if (!isMovie && totalSeasons !== null && totalSeasons !== undefined && totalSeasons > 1) {
+        archivalSpecs.push(`${totalSeasons} Seasons`);
+    }
+
     return (
         <section
+            ref={heroRef}
             className={`anime-detail-hero${statusMenuOpen ? " is-menu-open" : ""}`}
-            style={{
-                backgroundImage: `
-                    linear-gradient(
-                        to right,
-                        rgba(15, 13, 11, 0.98) 0%,
-                        rgba(15, 13, 11, 0.92) 40%,
-                        rgba(15, 13, 11, 0.70) 75%,
-                        rgba(15, 13, 11, 0.50) 100%
-                    ),
-                    linear-gradient(
-                        to top,
-                        #0f0d0b 0%,
-                        rgba(15, 13, 11, 0.90) 30%,
-                        transparent 75%
-                    ),
-                    url("${anime.banner || anime.poster}")
-                `,
-            }}
         >
+            {/* DEDICATED CINEMATIC BACKDROP LAYER */}
+            <div className="anime-detail-backdrop" aria-hidden="true">
+                {activeBackdropSrc && (
+                    <div
+                        className={`anime-detail-backdrop-media${
+                            isPosterFallback ? " is-poster-fallback" : ""
+                        }`}
+                    >
+                        <Image
+                            src={activeBackdropSrc}
+                            alt=""
+                            fill
+                            priority
+                            sizes="(max-width: 767px) 750px, (max-width: 1279px) 1080px, 1920px"
+                            unoptimized={
+                                isPosterFallback ||
+                                !isNextImageAllowedHost(activeBackdropSrc)
+                            }
+                            className="anime-detail-backdrop-img"
+                            onError={() => {
+                                if (hasValidBanner && anime.banner) {
+                                    setFailedBannerSrc(anime.banner);
+                                } else if (anime.poster) {
+                                    setFailedPosterBackdropSrc(anime.poster);
+                                }
+                            }}
+                        />
+                    </div>
+                )}
+                <div className="anime-detail-backdrop-scrim" />
+            </div>
+
             <div className="anime-detail-container">
                 <div className="anime-detail-hero-inner">
-                    {/* POSTER CARD (Editorial crisp presentation, no overlay clutter) */}
+                    {/* POSTER CARD (Crisp editorial framing) */}
                     <div className="anime-detail-poster">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -144,128 +308,136 @@ export default function AnimeDetailHero({
                         />
                     </div>
 
-                    {/* CONTENT COLUMN */}
+                    {/* IDENTITY, METADATA & ACTIONS */}
                     <div className="anime-detail-hero-content">
-                        <div className="anime-detail-hero-info">
-                            {/* METADATA CHIPS ROW */}
-                            <div className="anime-detail-meta" role="list" aria-label="Anime metadata">
-                                {formattedScore && (
-                                    <div className="anime-detail-meta-chip anime-detail-meta-score" role="listitem">
-                                        <Star
-                                            size={14}
-                                            className="anime-detail-meta-icon text-[#c29b68] shrink-0"
-                                            fill="#c29b68"
-                                            color="#c29b68"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="anime-detail-meta-value">
-                                            <strong>{formattedScore}</strong>
-                                            <small>/10</small>
-                                        </span>
-                                    </div>
-                                )}
-
-                                {anime.year && (
-                                    <div className="anime-detail-meta-chip" role="listitem">
-                                        <CalendarDays
-                                            size={14}
-                                            className="anime-detail-meta-icon shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="anime-detail-meta-value">{anime.year}</span>
-                                    </div>
-                                )}
-
-                                {anime.status && STATUS_LABELS[anime.status] && (
-                                    <div className="anime-detail-meta-chip anime-detail-meta-status" role="listitem">
-                                        <CircleCheck
-                                            size={14}
-                                            className="anime-detail-meta-icon text-[#c29b68] shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="anime-detail-meta-value">
-                                            {STATUS_LABELS[anime.status]}
-                                        </span>
-                                    </div>
-                                )}
-
-                                {anime.type && (
-                                    <div className="anime-detail-meta-chip" role="listitem">
-                                        {isMovie ? (
-                                            <Film
-                                                size={14}
-                                                className="anime-detail-meta-icon shrink-0"
-                                                aria-hidden="true"
-                                            />
-                                        ) : (
-                                            <Tv
-                                                size={14}
-                                                className="anime-detail-meta-icon shrink-0"
-                                                aria-hidden="true"
-                                            />
+                        {/* STRUCTURED METADATA LEDGER */}
+                        {(formattedScore || statusLabel || archivalSpecs.length > 0) && (
+                            <div
+                                className="anime-detail-meta-group"
+                                role="list"
+                                aria-label="Anime metadata"
+                            >
+                                {(formattedScore || statusLabel) && (
+                                    <div className="anime-detail-meta-primary">
+                                        {formattedScore && (
+                                            <div
+                                                className="anime-detail-meta-chip anime-detail-meta-score"
+                                                role="listitem"
+                                            >
+                                                <Star
+                                                    size={13}
+                                                    className="anime-detail-meta-icon shrink-0"
+                                                    fill="#c29b68"
+                                                    color="#c29b68"
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="anime-detail-meta-value">
+                                                    <strong>{formattedScore}</strong>
+                                                    <small>/10</small>
+                                                </span>
+                                            </div>
                                         )}
-                                        <span className="anime-detail-meta-value">{anime.type}</span>
+
+                                        {statusLabel && (
+                                            <div
+                                                className="anime-detail-meta-chip anime-detail-meta-status"
+                                                role="listitem"
+                                            >
+                                                <span
+                                                    className="anime-detail-status-dot"
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="anime-detail-meta-value">
+                                                    {statusLabel}
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 
-                                {!isMovie && typeof anime.episodes === "number" && anime.episodes > 0 && (
-                                    <div className="anime-detail-meta-chip" role="listitem">
-                                        <ListVideo
-                                            size={14}
-                                            className="anime-detail-meta-icon shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="anime-detail-meta-value">
-                                            {anime.episodes} eps
-                                        </span>
-                                    </div>
-                                )}
-
-                                {!isMovie && totalSeasons !== null && totalSeasons !== undefined && totalSeasons > 1 && (
-                                    <div className="anime-detail-meta-chip" role="listitem">
-                                        <Layers3
-                                            size={14}
-                                            className="anime-detail-meta-icon shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="anime-detail-meta-value">
-                                            {totalSeasons} Seasons
-                                        </span>
+                                {archivalSpecs.length > 0 && (
+                                    <div className="anime-detail-meta-specs" role="listitem">
+                                        {archivalSpecs.map((spec, idx) => (
+                                            <span key={spec} className="anime-detail-spec-item">
+                                                {idx > 0 && (
+                                                    <span
+                                                        className="anime-detail-spec-sep"
+                                                        aria-hidden="true"
+                                                    >
+                                                        ·
+                                                    </span>
+                                                )}
+                                                <span>{spec}</span>
+                                            </span>
+                                        ))}
                                     </div>
                                 )}
                             </div>
+                        )}
 
-                            {/* DISPLAY TITLE (Manrope font) */}
-                            <div className="anime-detail-hero-titles">
-                                <h1 className="anime-detail-hero-title">
-                                    {anime.title}
-                                </h1>
+                        {/* OFFICIAL LOGO OR PROMINENT MANROPE FALLBACK TITLE */}
+                        <div className="anime-detail-hero-titles">
+                            {showOfficialLogo ? (
+                                <>
+                                    <h1 className="sr-only">{anime.title}</h1>
+                                    <div className="anime-detail-logo-wrap">
+                                        <Image
+                                            src={anime.logo!}
+                                            alt={anime.title}
+                                            width={440}
+                                            height={132}
+                                            priority
+                                            unoptimized={
+                                                !isNextImageAllowedHost(anime.logo!) ||
+                                                anime.logo!.endsWith(".svg")
+                                            }
+                                            className="anime-detail-hero-logo"
+                                            onError={() => {
+                                                if (anime.logo) {
+                                                    setFailedLogoSrc(anime.logo);
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                    <p className="anime-detail-hero-jp">
+                                        <span>{anime.title}</span>
+                                        {anime.nativeTitle && anime.nativeTitle !== anime.title && (
+                                            <span> · {anime.nativeTitle}</span>
+                                        )}
+                                    </p>
+                                </>
+                            ) : (
+                                <>
+                                    <h1 className="anime-detail-hero-title">
+                                        {anime.title}
+                                    </h1>
 
-                                {anime.nativeTitle &&
-                                    anime.nativeTitle !== anime.title && (
-                                        <p className="anime-detail-hero-jp">
-                                            {anime.nativeTitle}
-                                        </p>
-                                    )}
-                            </div>
-
-                            {/* GENRE PILLS */}
-                            {anime.genres && anime.genres.length > 0 && (
-                                <div className="anime-detail-genres">
-                                    {anime.genres.slice(0, 5).map((genre) => (
-                                        <Link
-                                            key={genre}
-                                            href={`/search?genre=${encodeURIComponent(
-                                                genre
-                                            )}`}
-                                            className="anime-detail-genre-chip"
-                                        >
-                                            {genre}
-                                        </Link>
-                                    ))}
-                                </div>
+                                    {anime.nativeTitle &&
+                                        anime.nativeTitle !== anime.title && (
+                                            <p className="anime-detail-hero-jp">
+                                                {anime.nativeTitle}
+                                            </p>
+                                        )}
+                                </>
                             )}
                         </div>
+
+                        {/* GENRE LINKS */}
+                        {anime.genres && anime.genres.length > 0 && (
+                            <div className="anime-detail-genres">
+                                {anime.genres.slice(0, 5).map((genre) => (
+                                    <Link
+                                        key={genre}
+                                        href={`/genre/${encodeURIComponent(
+                                            genre
+                                        )}`}
+                                        className="anime-detail-genre-chip"
+                                    >
+                                        {genre}
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
 
                         {/* ACTION BUTTONS */}
                         <div className="anime-detail-actions-group">
@@ -327,7 +499,7 @@ export default function AnimeDetailHero({
 
                                     {statusMenuOpen && (
                                         <div
-                                            className="absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-[200px] overflow-hidden rounded-xl border border-[#2e2720] bg-[#171411] p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+                                            className="anime-detail-status-menu absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-[200px] overflow-hidden rounded-xl border border-[#2e2720] bg-[#171411] p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
                                             role="menu"
                                         >
                                             <div className="px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#6e665b] border-b border-[#2e2720] mb-1">
@@ -414,7 +586,7 @@ export default function AnimeDetailHero({
                         </div>
                     </div>
 
-                    {/* CINEMATIC TRAILER PREVIEW (FIRST VIEWPORT) */}
+                    {/* OPTIONAL MEDIA COMPANION (TRAILER) */}
                     <div className="anime-detail-hero-trailer">
                         <AnimeTrailerShowcase
                             animeTitle={anime.title}

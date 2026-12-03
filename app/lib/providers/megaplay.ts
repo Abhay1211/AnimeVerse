@@ -82,6 +82,7 @@ async function resolveIdMal(animeId: string): Promise<number | null> {
                 variables: { id: Number(animeId) },
             }),
             next: { revalidate: 86400 },
+            signal: AbortSignal.timeout(8000),
         });
 
         if (!response.ok) return null;

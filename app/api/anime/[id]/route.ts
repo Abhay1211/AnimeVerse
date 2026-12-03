@@ -382,9 +382,7 @@ export async function GET(
 
             return NextResponse.json(
                 {
-                    error:
-                        result.errors?.[0]?.message ||
-                        "AniList request failed",
+                    error: "Failed to fetch anime details",
                 },
                 { status: 500 }
             );

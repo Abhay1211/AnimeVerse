@@ -20,7 +20,8 @@ body {
   margin: 0;
   min-height: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  /* Use clip rather than hidden so position: sticky descendants keep working against the viewport. */
+  overflow-x: clip;
   background: #0f0d0b;
   color: #f5f0e8;
   font-family: "Manrope", sans-serif;
@@ -640,26 +641,47 @@ ANIME VERSE LOGO
   inset: -3%;
   z-index: 0;
 
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
+  overflow: hidden;
+  pointer-events: none;
 
   filter: grayscale(0.25) contrast(1.08);
+  opacity: 1;
   transform: scale(1.04);
-
-  animation: animeHeroBackgroundIn 1s ease forwards;
 }
 
-@keyframes animeHeroBackgroundIn {
-  from {
-    opacity: 0;
-    transform: scale(1.08);
-  }
+.anime-hero-background--outgoing {
+  z-index: 0;
+}
 
-  to {
-    opacity: 1;
-    transform: scale(1.04);
-  }
+.anime-hero-background--incoming {
+  z-index: 0;
+  opacity: 0;
+}
+
+.anime-hero-background--incoming[data-bg-ready="true"] {
+  opacity: 1;
+}
+
+.anime-hero-background-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.anime-hero-preload-logo {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  top: -10px;
+  left: -10px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 .anime-hero-overlay {
@@ -3590,10 +3612,6 @@ body {
     grid-template-columns: 1fr;
     gap: 32px;
   }
-
-  .anime-detail-hero h1 {
-    font-size: clamp(2rem, 4vw, 3rem);
-  }
 }
 
 @media (max-width: 767px) {
@@ -3673,159 +3691,6 @@ body {
     padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 
-  .anime-detail-hero {
-    min-height: auto;
-    padding: 76px 0 28px;
-    align-items: stretch;
-  }
-
-  .anime-detail-container {
-    padding: 0 16px;
-    max-width: 100%;
-  }
-
-  .anime-detail-hero-inner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1.5rem;
-    width: 100%;
-  }
-
-  .anime-detail-hero-content {
-    width: 100%;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .anime-detail-hero h1 {
-    margin: 0;
-    font-size: clamp(1.6rem, 6.5vw, 2.25rem);
-    line-height: 1.15;
-    letter-spacing: -0.025em;
-    overflow-wrap: break-word;
-    word-break: normal;
-    hyphens: manual;
-    max-width: 100%;
-  }
-
-  .anime-detail-native-title {
-    margin: -0.5rem 0 0;
-    font-size: 0.85rem;
-    color: rgba(255, 255, 255, 0.45);
-    overflow-wrap: break-word;
-  }
-
-  .anime-detail-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .anime-detail-meta-chip {
-    font-size: 0.68rem;
-    padding: 0 0.55rem;
-    height: 26px;
-    gap: 0.35rem;
-  }
-
-  .anime-detail-meta-icon {
-    width: 13px;
-    height: 13px;
-  }
-
-  .anime-detail-genres {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 0.875rem;
-    row-gap: 0.375rem;
-  }
-
-  .anime-detail-genres a {
-    font-size: 0.825rem;
-  }
-
-  .anime-detail-hero-excerpt {
-    font-size: 0.825rem;
-    line-height: 1.55;
-    color: rgba(255, 255, 255, 0.62);
-  }
-
-  .anime-detail-actions-group,
-  .anime-detail-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-    width: 100%;
-    padding-top: 0.25rem;
-  }
-
-  .anime-detail-primary-action {
-    width: 100%;
-  }
-
-  .anime-detail-watch {
-    width: 100%;
-    justify-content: center;
-    min-height: 48px;
-    padding: 0.75rem 1.25rem;
-    font-size: 0.875rem;
-    box-shadow: none;
-  }
-
-  .anime-detail-secondary-actions {
-    display: flex;
-    gap: 0.5rem;
-    width: 100%;
-  }
-
-  .anime-detail-secondary {
-    flex: 1 1 50%;
-    min-width: 0;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0.65rem 0.5rem;
-    font-size: 0.8rem;
-  }
-
-  .anime-detail-poster {
-    order: -1;
-    display: block;
-    align-self: center;
-    width: min(12.5rem, 50vw);
-    max-width: 180px;
-    margin: 0 auto;
-    flex-shrink: 0;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid rgba(194, 155, 104, 0.35);
-    box-shadow: none;
-  }
-
-  .anime-detail-poster img {
-    display: block;
-    width: 100%;
-    aspect-ratio: 3 / 4;
-    object-fit: cover;
-  }
-
-  .anime-detail-poster-overlay {
-    padding: 0.85rem 0.65rem 0.5rem;
-  }
-
-  .anime-detail-poster-overlay p {
-    font-size: 8px;
-  }
-
-  .anime-detail-poster-overlay strong {
-    font-size: 0.875rem;
-  }
-
   .anime-detail-page-container {
     padding-inline: 16px;
     padding-bottom: 2rem;
@@ -3848,7 +3713,7 @@ body {
     width: 100%;
     max-width: 100%;
     gap: 4px;
-    padding: 4px;
+    padding: 5px;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -3878,16 +3743,6 @@ body {
     display: flex;
     flex-direction: column;
     gap: 1.75rem;
-  }
-
-  .anime-detail-synopsis-card {
-    padding: 1.25rem 1rem;
-    border-radius: 14px;
-  }
-
-  .anime-detail-synopsis-body p {
-    font-size: 0.875rem;
-    line-height: 1.65;
   }
 
   .anime-detail-facts-grid {
@@ -3977,28 +3832,604 @@ body {
      auto margins here, or the auto margins disable flex-stretch and the
      whole page shrinks to its content's width instead of filling+centering. */
   width: 100%;
-  max-width: 1800px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding-top: 40px;
+  padding: 40px 24px calc(108px + env(safe-area-inset-bottom, 0px));
 }
 
-.browse-discovery-header {
+/* =========================================================
+   PHASE 6B-2: EDITORIAL BROWSE & DISCOVERY REDESIGN
+   ========================================================= */
+
+.browse-discovery-page .browse-discovery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  max-width: none;
   margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #231e19;
 }
 
-/* The base clamp(34px, 5vw, 64px) reads as an oversized dashboard hero here —
-   Browse's heading is a compact label, not a hero. */
-.browse-discovery-header h1 {
-  font-size: clamp(28px, 3.4vw, 40px);
+.browse-masthead-main {
+  max-width: 62ch;
 }
 
-/* Format navigation — same visual language as .anime-detail-tabs (bottom-
-   border active indicator, mono/uppercase), not a select. Horizontally
-   scrollable so it never wraps, per the mobile requirement. */
+.browse-masthead-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.browse-masthead-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #c29b68;
+  flex-shrink: 0;
+}
+
+.browse-discovery-page .browse-discovery-header h1 {
+  margin: 0;
+  color: #f5f0e8;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.browse-discovery-page .browse-masthead-desc {
+  margin: 8px 0 0;
+  max-width: 58ch;
+  color: #a89f91;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.browse-masthead-index {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 10px 14px;
+  border: 1px solid #2e2720;
+  border-radius: 8px;
+  background: #171411;
+  flex-shrink: 0;
+}
+
+.browse-masthead-index-label {
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.browse-masthead-index-value {
+  color: #f5f0e8;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* EDITORIAL COLLECTIONS RAIL */
+.browse-collections-rail {
+  position: relative;
+  margin-bottom: 22px;
+}
+
+.browse-collections-rail::before,
+.browse-collections-rail::after,
+.browse-format-rail::before,
+.browse-format-rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.browse-collections-rail::before {
+  left: 0;
+  background: linear-gradient(90deg, #0f0d0b 0%, transparent 100%);
+}
+
+.browse-collections-rail::after {
+  right: 0;
+  background: linear-gradient(270deg, #0f0d0b 0%, transparent 100%);
+}
+
+.browse-format-rail::before {
+  left: 0;
+  background: linear-gradient(90deg, #171411 0%, transparent 100%);
+}
+
+.browse-format-rail::after {
+  right: 0;
+  background: linear-gradient(270deg, #171411 0%, transparent 100%);
+}
+
+.browse-collections-rail[data-fade-left="true"]::before,
+.browse-collections-rail[data-fade-right="true"]::after,
+.browse-format-rail[data-fade-left="true"]::before,
+.browse-format-rail[data-fade-right="true"]::after {
+  opacity: 1;
+}
+
+.browse-collections-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+
+.browse-collections-track::-webkit-scrollbar {
+  display: none;
+}
+
+.browse-collection-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid #2e2720;
+  border-radius: 6px;
+  background: #171411;
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.browse-collection-btn:hover {
+  border-color: rgba(194, 155, 104, 0.5);
+  color: #f5f0e8;
+  background: #1e1a16;
+}
+
+.browse-collection-btn.is-active {
+  border-color: #c29b68;
+  background: #1e1a16;
+  color: #f5f0e8;
+}
+
+.browse-collection-btn:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 2px;
+}
+
+.browse-collection-num {
+  color: #6e665b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.browse-collection-btn.is-active .browse-collection-num {
+  color: #c29b68;
+}
+
+/* SHARED BROWSE SECTION HEADER */
+.browse-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.browse-section-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.browse-section-eyebrow {
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.browse-section-titles h2 {
+  margin: 0;
+  color: #f5f0e8;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.browse-section-note,
+.browse-catalog-context {
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* FEATURED ARCHIVE SHELF */
+.browse-featured-shelf {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #231e19;
+}
+
+.browse-featured-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.92fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.browse-spotlight-card {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 278px;
+  padding: 20px;
+  border: 1px solid #2e2720;
+  border-radius: 12px;
+  background: #171411;
+  overflow: hidden;
+  text-decoration: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.browse-spotlight-card:hover {
+  border-color: #c29b68;
+}
+
+.browse-spotlight-card:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 2px;
+}
+
+.browse-spotlight-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.browse-spotlight-bg-img {
+  object-fit: cover;
+  object-position: center 25%;
+  opacity: 0.42;
+}
+
+.browse-spotlight-bg-img.is-poster-veil {
+  opacity: 0.2;
+  filter: blur(8px);
+  transform: scale(1.06);
+}
+
+.browse-spotlight-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(15, 13, 11, 0.95) 0%,
+      rgba(15, 13, 11, 0.84) 48%,
+      rgba(15, 13, 11, 0.45) 100%
+    ),
+    linear-gradient(
+      to top,
+      rgba(15, 13, 11, 0.95) 0%,
+      rgba(15, 13, 11, 0.25) 60%,
+      transparent 100%
+    );
+}
+
+.browse-spotlight-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 18px;
+  align-items: end;
+  width: 100%;
+}
+
+.browse-spotlight-poster {
+  position: relative;
+  width: 112px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(194, 155, 104, 0.35);
+  background: #1e1a16;
+  flex-shrink: 0;
+}
+
+.browse-spotlight-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.browse-spotlight-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.browse-spotlight-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(194, 155, 104, 0.4);
+  background: rgba(194, 155, 104, 0.12);
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.browse-spotlight-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f5f0e8;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.browse-spotlight-specs {
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.browse-spotlight-title {
+  margin: 0;
+  color: #f5f0e8;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: clamp(1.2rem, 1.8vw, 1.55rem);
+  font-weight: 800;
+  line-height: 1.18;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.browse-spotlight-native {
+  margin: 0;
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browse-spotlight-synopsis {
+  margin: 0;
+  color: #d6cfc4;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 0.85rem;
+  line-height: 1.52;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 56ch;
+}
+
+.browse-spotlight-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-top: 4px;
+}
+
+.browse-spotlight-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.browse-spotlight-genres span {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #2e2720;
+  background: rgba(23, 20, 17, 0.85);
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+}
+
+.browse-spotlight-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.browse-spotlight-card:hover .browse-spotlight-cta {
+  color: #f5f0e8;
+}
+
+/* SUPPORTING PICKS COLUMN */
+.browse-shelf-picks {
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.browse-shelf-pick {
+  display: grid;
+  grid-template-columns: 22px 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 12px;
+  border: 1px solid #2e2720;
+  border-radius: 10px;
+  background: #171411;
+  text-decoration: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.browse-shelf-pick:hover {
+  border-color: #c29b68;
+  background: #1e1a16;
+}
+
+.browse-shelf-pick:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 2px;
+}
+
+.browse-shelf-pick-num {
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.browse-shelf-pick-poster {
+  position: relative;
+  width: 46px;
+  height: 62px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid #2e2720;
+  background: #1e1a16;
+  flex-shrink: 0;
+}
+
+.browse-shelf-pick-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.browse-shelf-pick-title {
+  margin: 0;
+  color: #f5f0e8;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browse-shelf-pick-meta,
+.browse-shelf-pick-genres {
+  margin: 0;
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browse-shelf-pick-genres {
+  color: #6e665b;
+}
+
+.browse-shelf-pick-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f5f0e8;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* UNIFIED DISCOVERY TOOLBAR SHELL */
+.browse-toolbar-shell {
+  padding: 16px;
+  margin-bottom: 24px;
+  border: 1px solid #2e2720;
+  border-radius: 12px;
+  background: #171411;
+}
+
+.browse-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.browse-toolbar-top .browse-search {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.browse-toolbar-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.browse-toolbar-count {
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+/* Format navigation — crisp mono row inside toolbar */
+.browse-format-rail {
+  position: relative;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #231e19;
+}
+
 .browse-format-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 18px;
+  padding-bottom: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -4009,13 +4440,15 @@ body {
 
 .browse-format-tabs button {
   flex-shrink: 0;
-  padding: 8px 14px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.45);
+  color: #a89f91;
   font-family: "JetBrains Mono", monospace;
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -4024,21 +4457,27 @@ body {
 }
 
 .browse-format-tabs button:hover {
-  color: rgba(255, 255, 255, 0.75);
+  color: #f5f0e8;
 }
 
 .browse-format-tabs button.active {
-  color: #fff;
+  color: #c29b68;
   border-color: #c29b68;
   text-shadow: none;
 }
 
+.browse-format-tabs button:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
 .browse-discovery-controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(120px, 1fr)) auto auto;
+  grid-template-columns: repeat(4, minmax(120px, 1fr)) auto;
   align-items: end;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 
 /* Custom Status/Season/Year dropdown (FilterDropdown component) — replaces
@@ -4160,6 +4599,35 @@ body {
   border-radius: 8px;
 }
 
+.browse-discovery-controls .genre-filter-trigger.has-selection {
+  border-color: rgba(194, 155, 104, 0.55);
+  color: #f5f0e8;
+}
+
+.genre-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #c29b68;
+  color: #0f0d0b;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.filter-dropdown-trigger:focus-visible,
+.browse-discovery-controls .genre-filter-trigger:focus-visible,
+.browse-discovery-clear:focus-visible,
+.browse-active-filter button:focus-visible,
+.anime-browse-pagination button:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 2px;
+}
+
 /* The Filter trigger sits at the right edge of Browse's filter row, so the
    popover (left-anchored by default — correct for /genre, where the same
    component sits at the LEFT of its own row) needs to hang from its right
@@ -4175,20 +4643,22 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 42px;
-  padding: 0 11px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #2e2720;
   border-radius: 8px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.52);
+  background: #1e1a16;
+  color: #f5f0e8;
   font-family: "JetBrains Mono", monospace;
-  font-size: 9px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, color 0.2s ease;
 }
 
 .browse-discovery-clear:hover {
-  border-color: rgba(194, 155, 104, 0.45);
+  border-color: #c29b68;
   color: #c29b68;
   box-shadow: none;
 }
@@ -4211,41 +4681,74 @@ body {
 .browse-search input {
   width: 100%;
   height: 44px;
-  padding: 0 12px 0 36px;
+  padding: 0 38px 0 36px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   outline: none;
-  background: rgba(23, 20, 17, 0.7);
-  color: rgba(255, 255, 255, 0.9);
+  background: #0f0d0b;
+  color: #f5f0e8;
   font-family: "JetBrains Mono", monospace;
   font-size: 11px;
   letter-spacing: 0.03em;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.browse-search input:focus {
-  border-color: rgba(194, 155, 104, 0.6);
+.browse-search input:focus,
+.browse-search input:focus-visible {
+  border-color: #c29b68;
+  outline: 1px solid #c29b68;
+  outline-offset: 0;
   box-shadow: none;
 }
 
 .browse-search input::placeholder {
-  color: rgba(255, 255, 255, 0.35);
+  color: #6e665b;
 }
 
-/* Active-filter chips (rendered outside the filter row). */
+.browse-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #a89f91;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.browse-search-clear:hover {
+  color: #f5f0e8;
+  background: #1e1a16;
+}
+
+.browse-search-clear:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 1px;
+}
+
+/* Active-filter chips (inside toolbar below filters). */
 .browse-active-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 24px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #231e19;
 }
 
 .browse-active-filter {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 4px 0 10px;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 2px 0 12px;
   border: 1px solid rgba(194, 155, 104, 0.35);
   border-radius: 999px;
   background: rgba(194, 155, 104, 0.08);
@@ -4255,23 +4758,116 @@ body {
   text-transform: uppercase;
   color: #c29b68;
   text-shadow: none;
+  white-space: nowrap;
 }
 
 .browse-active-filter button {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 14px;
+  color: #a89f91;
+  font-size: 15px;
   line-height: 1;
   cursor: pointer;
 }
 
 .browse-active-filter button:hover {
-  color: #fff;
+  color: #f5f0e8;
+}
+
+/* CATALOG SECTION & EMPTY STATE */
+.browse-catalog-section {
+  scroll-margin-top: 24px;
+}
+
+.browse-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  border: 1px solid #2e2720;
+  border-radius: 12px;
+  background: #171411;
+}
+
+.browse-empty-eyebrow {
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  margin-bottom: 8px;
+}
+
+.browse-empty-card h3 {
+  margin: 0 0 8px;
+  color: #f5f0e8;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.browse-empty-desc {
+  margin: 0 0 20px;
+  max-width: 48ch;
+  color: #a89f91;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.browse-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.browse-empty-primary-btn,
+.browse-empty-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.browse-empty-primary-btn {
+  border: 1px solid #c29b68;
+  background: #c29b68;
+  color: #0f0d0b;
+}
+
+.browse-empty-primary-btn:hover {
+  background: #d4a373;
+  border-color: #d4a373;
+}
+
+.browse-empty-secondary-btn {
+  border: 1px solid #2e2720;
+  background: #1e1a16;
+  color: #f5f0e8;
+}
+
+.browse-empty-secondary-btn:hover {
+  border-color: #c29b68;
+  color: #c29b68;
 }
 
 /* Fluid, minimum-width-driven grid instead of hardcoded per-breakpoint
@@ -4293,6 +4889,373 @@ body {
   .browse-discovery-controls {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .browse-discovery-controls .genre-filter,
+  .browse-discovery-controls .genre-filter-trigger {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 1024px) {
+  .browse-featured-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .browse-shelf-picks {
+    grid-template-rows: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* MOBILE UTILITY ROW (<768px) & FILTER SHEET */
+.browse-mobile-utility {
+  display: none;
+}
+
+.browse-mobile-filters-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(23, 20, 17, 0.85);
+  color: #f5f0e8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.browse-mobile-filters-btn.has-active {
+  border-color: #c29b68;
+  background: #1e1a16;
+  color: #c29b68;
+}
+
+.browse-mobile-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #2e2720;
+  border-radius: 8px;
+  background: #1e1a16;
+  color: #f5f0e8;
+  cursor: pointer;
+}
+
+.browse-mobile-filters-btn:focus-visible,
+.browse-mobile-clear-btn:focus-visible,
+.browse-sheet-close:focus-visible,
+.browse-sheet-pill:focus-visible,
+.browse-sheet-select:focus-visible,
+.browse-sheet-reset:focus-visible,
+.browse-sheet-apply:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 2px;
+}
+
+.browse-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(5, 4, 3, 0.78);
+}
+
+.browse-filter-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+  border: 1px solid #2e2720;
+  border-bottom: 0;
+  background: #171411;
+  color: #f5f0e8;
+}
+
+.browse-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #231e19;
+  flex-shrink: 0;
+}
+
+.browse-sheet-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.browse-sheet-title-wrap h2 {
+  margin: 0;
+  color: #f5f0e8;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.browse-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #2e2720;
+  border-radius: 8px;
+  background: #1e1a16;
+  color: #f5f0e8;
+  cursor: pointer;
+}
+
+.browse-sheet-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.browse-sheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.browse-sheet-label {
+  color: #c29b68;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.browse-sheet-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.browse-sheet-pill {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid #2e2720;
+  border-radius: 8px;
+  background: #0f0d0b;
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.browse-sheet-pill.is-selected {
+  border-color: #c29b68;
+  background: rgba(194, 155, 104, 0.16);
+  color: #f5f0e8;
+}
+
+.browse-sheet-select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #2e2720;
+  border-radius: 8px;
+  background: #0f0d0b;
+  color: #f5f0e8;
+  font-size: 12px;
+}
+
+.browse-sheet-genre-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #2e2720;
+  border-radius: 8px;
+  background: #0f0d0b;
+  color: #a89f91;
+}
+
+.browse-sheet-genre-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f5f0e8;
+  font-size: 12px;
+}
+
+.browse-sheet-footer {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #231e19;
+  background: #171411;
+  flex-shrink: 0;
+}
+
+.browse-sheet-reset,
+.browse-sheet-apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.browse-sheet-reset {
+  border: 1px solid #2e2720;
+  background: #1e1a16;
+  color: #a89f91;
+}
+
+.browse-sheet-apply {
+  border: 1px solid #c29b68;
+  background: #c29b68;
+  color: #0f0d0b;
+}
+
+@media (max-width: 767px) {
+  .anime-browse-page.browse-discovery-page {
+    padding: 18px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .browse-discovery-page .browse-discovery-header {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+
+  .browse-masthead-eyebrow {
+    margin-bottom: 4px;
+  }
+
+  .browse-discovery-page .browse-discovery-header h1 {
+    font-size: 26px;
+  }
+
+  .browse-discovery-page .browse-masthead-desc {
+    margin-top: 4px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .browse-masthead-index {
+    display: none;
+  }
+
+  .browse-collections-rail {
+    margin-bottom: 12px;
+  }
+
+  .browse-featured-shelf {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+  }
+
+  .browse-spotlight-card {
+    padding: 12px;
+    min-height: 176px;
+  }
+
+  .browse-spotlight-inner {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .browse-spotlight-poster {
+    width: 78px;
+  }
+
+  .browse-spotlight-synopsis {
+    display: none;
+  }
+
+  /* Compact horizontal supporting-picks rail on mobile */
+  .browse-shelf-picks {
+    grid-template-rows: none;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(228px, 76vw);
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+
+  .browse-shelf-picks::-webkit-scrollbar {
+    display: none;
+  }
+
+  .browse-toolbar-shell {
+    padding: 10px 12px;
+    margin-bottom: 16px;
+  }
+
+  .browse-toolbar-top {
+    margin-bottom: 8px;
+  }
+
+  .browse-toolbar-summary {
+    display: none;
+  }
+
+  .browse-format-rail {
+    margin-bottom: 10px;
+  }
+
+  .browse-discovery-controls {
+    display: none;
+  }
+
+  .browse-mobile-utility {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 8px;
+  }
+
+  .browse-active-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+
+  .browse-active-filters::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media (max-width: 768px) {
@@ -4300,8 +5263,13 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .browse-discovery-clear {
-    width: 100%;
+  .browse-discovery-controls .genre-filter {
+    grid-column: 1 / -1;
+  }
+
+  .browse-discovery-controls .genre-filter-panel {
+    left: 0;
+    right: auto;
   }
 
   .browse-discovery-page .anime-browse-grid {
@@ -4310,10 +5278,6 @@ body {
 }
 
 @media (max-width: 480px) {
-  .browse-discovery-controls {
-    grid-template-columns: 1fr;
-  }
-
   .browse-discovery-page .anime-browse-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 8px;
@@ -4493,7 +5457,7 @@ body {
 
   z-index: 1;
 
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 @media (min-width: 1600px) {
@@ -4516,7 +5480,20 @@ body {
   }
 }
 
-.anime-card:focus-visible {
+.anime-card-cover-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.anime-card-cover-link:focus-visible {
+  outline: none;
+}
+
+.anime-card:focus-visible,
+.anime-card:has(.anime-card-cover-link:focus-visible),
+.anime-card:has(.anime-card-watch:focus-visible) {
   border-color: #c29b68;
   box-shadow: none;
   filter: none;
@@ -4559,11 +5536,6 @@ body {
   display: block;
 
   object-fit: cover;
-  transition: transform 0.3s ease;
-}
-
-.anime-card:hover .anime-card-image img {
-  transform: scale(1.03);
 }
 
 /* =========================
@@ -4650,6 +5622,7 @@ body {
   line-height: 1.4;
 
   color: #a89f91;
+  opacity: 0.85;
 
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -4658,6 +5631,14 @@ body {
   overflow: hidden;
 
   min-height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anime-card:hover .anime-card-content p,
+  .anime-card:focus-visible .anime-card-content p,
+  .anime-card:has(.anime-card-watch:focus-visible) .anime-card-content p {
+    opacity: 1;
+  }
 }
 
 /* =========================
@@ -4749,12 +5730,20 @@ body {
   color: #c29b68;
 }
 
-.anime-card:focus-visible .anime-card-watch {
+.anime-card:focus-visible .anime-card-watch,
+.anime-card:has(.anime-card-watch:focus-visible) .anime-card-watch {
   border-color: #c29b68;
+  background: #2e2720;
   box-shadow: none;
 }
 
-.anime-card:focus-visible .anime-card-arrows {
+.anime-card:focus-visible .anime-card-watch-corner,
+.anime-card:has(.anime-card-watch:focus-visible) .anime-card-watch-corner {
+  color: #c29b68;
+}
+
+.anime-card:focus-visible .anime-card-arrows,
+.anime-card:has(.anime-card-watch:focus-visible) .anime-card-arrows {
   color: #c29b68;
 }
 
@@ -4794,7 +5783,9 @@ body {
   right: -4px;
 }
 
-.anime-card:hover .anime-card-frame-corner {
+.anime-card:hover .anime-card-frame-corner,
+.anime-card:focus-visible .anime-card-frame-corner,
+.anime-card:has(.anime-card-watch:focus-visible) .anime-card-frame-corner {
   color: #c29b68;
   text-shadow: none;
 }
@@ -5323,7 +6314,7 @@ body {
 }
 
 /* =========================================================
-   ANIME DETAIL PAGE — EDITORIAL ARCHIVE REDESIGN
+   ANIME DETAIL PAGE — EDITORIAL ARCHIVE HERO (MOBILE-FIRST)
    ========================================================= */
 
 .anime-detail-page {
@@ -5338,10 +6329,10 @@ body {
   align-items: flex-end;
   width: 100%;
   min-height: auto;
-  padding: 68px 0 20px;
-  background-position: center top;
-  background-size: cover;
-  background-repeat: no-repeat;
+  padding: 104px 0 24px;
+  background: #0f0d0b;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 /* Stacking context elevation when My List dropdown is open */
@@ -5349,34 +6340,85 @@ body {
   z-index: 40 !important;
 }
 
+/* Dedicated Cinematic Backdrop Layer */
+.anime-detail-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 260px;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  background: #0f0d0b;
+}
+
+.anime-detail-backdrop-media {
+  position: absolute;
+  inset: 0;
+}
+
+.anime-detail-backdrop-img {
+  object-fit: cover;
+  object-position: center 24%;
+  filter: grayscale(0.22) contrast(1.06) brightness(0.86);
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* Graceful portrait ambient treatment when banner is missing or fails */
+.anime-detail-backdrop-media.is-poster-fallback .anime-detail-backdrop-img {
+  object-position: center 30%;
+  filter: blur(22px) grayscale(0.25) brightness(0.45);
+  transform: scale(1.12);
+}
+
+.anime-detail-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(15, 13, 11, 0.72) 0%,
+      rgba(15, 13, 11, 0.22) 28%,
+      transparent 48%
+    ),
+    linear-gradient(
+      to top,
+      #0f0d0b 0%,
+      rgba(15, 13, 11, 0.86) 34%,
+      rgba(15, 13, 11, 0.34) 72%,
+      rgba(15, 13, 11, 0.14) 100%
+    );
+}
+
 .anime-detail-container {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
   padding: 0 16px;
 }
 
-/* Default / Mobile: compact side-by-side poster and header info, actions underneath */
+/* Mobile (<768px): poster paired beside metadata ledger, full-width title + CTA below */
 .anime-detail-hero-inner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: end;
   width: 100%;
 }
 
 .anime-detail-poster {
-  order: 0;
-  display: block;
-  width: 104px;
-  max-width: 104px;
-  margin: 0;
   position: relative;
+  width: 112px;
   flex-shrink: 0;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #2e2720;
-  box-shadow: none;
+  border: 1px solid rgba(194, 155, 104, 0.3);
   background: #171411;
 }
 
@@ -5396,52 +6438,69 @@ body {
   display: contents;
 }
 
-.anime-detail-hero-info {
-  flex: 1 1 calc(100% - 122px);
-  min-width: 0;
+/* STRUCTURED METADATA LEDGER */
+.anime-detail-meta-group {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-}
-
-/* META BADGES */
-.anime-detail-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
   min-width: 0;
   max-width: 100%;
 }
 
-.anime-detail-meta-chip {
+.anime-detail-meta-primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.anime-detail-meta-specs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.45rem;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a89f91;
+}
+
+.anime-detail-spec-item {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  height: 28px;
-  padding: 0 0.65rem;
-  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.anime-detail-spec-sep {
+  color: #6e665b;
+}
+
+.anime-detail-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 27px;
+  padding: 0 0.6rem;
+  border-radius: 4px;
   border: 1px solid #2e2720;
   background: #171411;
   color: #a89f91;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   box-sizing: border-box;
   flex-shrink: 0;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.anime-detail-meta-chip:hover {
-  border-color: #6e665b;
-  background: #1e1a16;
 }
 
 .anime-detail-meta-icon {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   flex-shrink: 0;
   color: #c29b68;
 }
@@ -5455,27 +6514,25 @@ body {
 }
 
 .anime-detail-meta-score {
-  border-color: rgba(194, 155, 104, 0.45) !important;
-  background: rgba(194, 155, 104, 0.12) !important;
-  color: #c29b68 !important;
-  box-shadow: none;
+  border-color: rgba(194, 155, 104, 0.45);
+  background: rgba(194, 155, 104, 0.12);
+  color: #c29b68;
 }
 
 .anime-detail-meta-score strong {
   font-weight: 700;
-  color: #c29b68;
+  color: #f5f0e8;
 }
 
 .anime-detail-meta-score small {
   font-size: 0.62rem;
   color: #a89f91;
-  opacity: 0.8;
-  margin-left: -1px;
+  opacity: 0.85;
 }
 
 .anime-detail-meta-status .anime-detail-meta-value {
   color: #c29b68;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
 }
 
 .anime-detail-status-dot {
@@ -5485,15 +6542,33 @@ body {
   height: 6px;
   border-radius: 50%;
   background: #c29b68;
-  box-shadow: none;
 }
 
-/* TITLES (Editorial Manrope font) */
+/* TITLES & OFFICIAL LOGO (Manrope Display + Monospace archival sub-line) */
 .anime-detail-hero-titles {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.35rem;
   width: 100%;
+  min-width: 0;
+}
+
+.anime-detail-logo-wrap {
+  display: block;
+  width: 100%;
+  max-width: min(300px, 100%);
+}
+
+.anime-detail-hero-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 62px;
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65));
 }
 
 .anime-detail-title,
@@ -5503,8 +6578,8 @@ body {
   color: #f5f0e8;
   font-family: var(--font-display, "Manrope", sans-serif);
   font-weight: 800;
-  font-size: clamp(1.25rem, 5vw, 1.6rem);
-  line-height: 1.2;
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  line-height: 1.14;
   letter-spacing: -0.025em;
   overflow-wrap: break-word;
   word-break: normal;
@@ -5514,26 +6589,31 @@ body {
 .anime-detail-hero-jp,
 .anime-detail-native-title {
   margin: 0;
-  font-size: 0.75rem;
-  color: #6e665b;
+  font-size: 0.74rem;
+  color: #a89f91;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
+  letter-spacing: 0.03em;
   overflow-wrap: break-word;
 }
 
 /* GENRES */
 .anime-detail-genres {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.6rem;
+  gap: 0.15rem 0.75rem;
 }
 
 .anime-detail-genre-chip,
 .anime-detail-genres a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0.25rem 0.1rem;
   color: #a89f91;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   text-decoration: none;
   transition: color 0.2s ease;
   white-space: nowrap;
@@ -5546,14 +6626,21 @@ body {
   text-underline-offset: 3px;
 }
 
+.anime-detail-genre-chip:focus-visible,
+.anime-detail-genres a:focus-visible {
+  outline: 2px solid #c29b68;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 /* ACTIONS */
 .anime-detail-actions-group,
 .anime-detail-actions {
-  flex: 1 1 100%;
+  grid-column: 1 / -1;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.55rem;
   padding-top: 0.25rem;
 }
 
@@ -5564,7 +6651,7 @@ body {
 .anime-detail-secondary-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   width: 100%;
 }
 
@@ -5573,13 +6660,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.65rem 1.15rem;
-  border-radius: 10px;
+  padding: 0.7rem 1.2rem;
+  border-radius: 6px;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -5587,18 +6675,16 @@ body {
 .anime-detail-watch {
   width: 100%;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid #c29b68;
   background: #c29b68;
   color: #0f0d0b;
-  box-shadow: none;
 }
 
 .anime-detail-watch:hover {
   background: #d4a373;
   border-color: #d4a373;
   color: #0f0d0b;
-  box-shadow: none;
   transform: translateY(-1px);
 }
 
@@ -5606,7 +6692,7 @@ body {
   flex: 1 1 50%;
   min-width: 0;
   justify-content: center;
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid #2e2720;
   background: #171411;
   color: #f5f0e8;
@@ -5637,14 +6723,14 @@ body {
 }
 
 /* =========================================================
-   CINEMATIC TRAILER (HERO FIRST-VIEWPORT INTEGRATION)
+   OPTIONAL MEDIA COMPANION (TRAILER)
    ========================================================= */
 
 .anime-detail-hero-trailer {
-  order: 3;
+  grid-column: 1 / -1;
   width: 100%;
   max-width: 100%;
-  margin-top: 0.75rem;
+  margin-top: 0.35rem;
   display: block;
 }
 
@@ -5781,10 +6867,11 @@ body {
 }
 
 .anime-detail-tabs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 3px;
+  padding: 5px;
   border: 1px solid #2e2720;
   border-radius: 999px;
   background: #171411;
@@ -5800,7 +6887,22 @@ body {
   display: none;
 }
 
+.anime-detail-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 999px;
+  background: #c29b68;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+}
+
 .anime-detail-tabs button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -5815,7 +6917,7 @@ body {
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .anime-detail-tabs button:hover {
@@ -5823,10 +6925,21 @@ body {
   background: #1e1a16;
 }
 
+.anime-detail-tabs button:focus-visible {
+  outline: 2px solid #f5f0e8;
+  outline-offset: 2px;
+}
+
 .anime-detail-tabs button.active {
   background: #c29b68;
   color: #0f0d0b;
   font-weight: 700;
+}
+
+.anime-detail-tabs[data-indicator-ready="true"] button.active,
+.anime-detail-tabs[data-indicator-ready="true"] button.active:hover {
+  background: transparent;
+  color: #0f0d0b;
 }
 
 .anime-detail-tab-badge {
@@ -5906,49 +7019,78 @@ body {
 
 /* SYNOPSIS CARD */
 .anime-detail-synopsis-card {
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid #2e2720;
   background: #171411;
-  padding: 1.25rem 1.25rem;
+  padding: 1.35rem 1.25rem;
 }
 
-.anime-detail-synopsis-body p {
+.anime-detail-synopsis-prose {
+  max-width: 66ch;
+}
+
+.anime-detail-synopsis-prose p {
   margin: 0;
-  font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 0.88rem;
-  line-height: 1.65;
-  color: #a89f91;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.7;
+  color: #d6cfc4;
   white-space: pre-line;
-  max-width: 78ch;
+}
+
+.anime-detail-synopsis-prose p + p {
+  margin-top: 0.95rem;
 }
 
 .anime-detail-synopsis-body.is-collapsed {
-  max-height: 110px;
+  max-height: 152px;
   overflow: hidden;
   position: relative;
-  mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+}
+
+.anime-detail-synopsis-footer {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #231e19;
 }
 
 .anime-detail-synopsis-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-top: 1rem;
   background: transparent;
   border: 0;
   padding: 0;
   color: #c29b68;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 0.825rem;
+  font-size: 0.78rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: color 0.18s ease;
 }
 
 .anime-detail-synopsis-toggle:hover {
-  opacity: 0.8;
+  color: #d4a373;
   text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.anime-detail-synopsis-toggle:focus-visible {
+  outline: 2px solid #c29b68;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.anime-detail-synopsis-empty {
+  margin: 0;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.8rem;
+  color: #a89f91;
 }
 
 /* CAST PREVIEW CARD */
@@ -5988,54 +7130,107 @@ body {
 .anime-detail-next-seasons-card {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: 1.15rem;
+  padding: 1.35rem 1.25rem;
   border-radius: 12px;
   border: 1px solid #2e2720;
   background: #171411;
 }
 
+.anime-detail-next-seasons-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.anime-detail-next-seasons-count {
+  padding: 0.25rem 0.6rem;
+  border-radius: 4px;
+  border: 1px solid #2e2720;
+  background: #1e1a16;
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
 .anime-detail-next-seasons-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 0.9rem;
 }
 
 .anime-detail-next-season-item {
   display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.75rem;
+  align-items: stretch;
+  gap: 0.95rem;
+  padding: 0.85rem;
   border-radius: 10px;
   border: 1px solid #2e2720;
   background: #1e1a16;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
 }
 
 .anime-detail-next-season-item:hover {
-  border-color: #6e665b;
+  border-color: #c29b68;
   background: #231e19;
+  transform: translateY(-1px);
+}
+
+.anime-detail-next-season-item:focus-visible {
+  outline: 2px solid #c29b68;
+  outline-offset: 2px;
+  border-color: #c29b68;
 }
 
 .anime-detail-next-season-poster {
   position: relative;
-  width: 54px;
-  height: 76px;
+  width: 80px;
+  height: 112px;
   border-radius: 6px;
+  border: 1px solid #2e2720;
   overflow: hidden;
-  background: #0f0d0b;
+  background: #171411;
   flex-shrink: 0;
 }
 
-.anime-detail-next-season-badge {
+.anime-detail-next-season-poster-img {
+  transition: transform 0.28s ease;
+}
+
+.anime-detail-next-season-item:hover .anime-detail-next-season-poster-img {
+  transform: scale(1.03);
+}
+
+.anime-detail-next-season-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  text-align: center;
+  color: #6e665b;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.anime-detail-next-season-seq {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  padding: 1px 4px;
+  top: 4px;
+  left: 4px;
+  padding: 2px 5px;
   border-radius: 3px;
-  background: rgba(15, 13, 11, 0.85);
-  border: 1px solid rgba(194, 155, 104, 0.4);
+  background: rgba(15, 13, 11, 0.9);
+  border: 1px solid rgba(194, 155, 104, 0.45);
   color: #c29b68;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
   font-size: 0.6rem;
@@ -6046,8 +7241,18 @@ body {
 .anime-detail-next-season-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  justify-content: space-between;
+  gap: 0.4rem;
   min-width: 0;
+  flex: 1;
+  padding: 0.1rem 0;
+}
+
+.anime-detail-next-season-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
 }
 
 .anime-detail-next-season-tag {
@@ -6056,19 +7261,55 @@ body {
   font-weight: 700;
   color: #c29b68;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
+}
+
+.anime-detail-next-season-tag.is-movie {
+  color: #d4a373;
+}
+
+.anime-detail-next-season-tag.is-special,
+.anime-detail-next-season-tag.is-prequel {
+  color: #a89f91;
+}
+
+.anime-detail-next-season-format {
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid #2e2720;
+  background: #171411;
+  color: #a89f91;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
 }
 
 .anime-detail-next-season-title {
   font-family: var(--font-display, "Manrope", sans-serif);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.94rem;
+  font-weight: 700;
   color: #f5f0e8;
-  line-height: 1.3;
+  line-height: 1.32;
   margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.anime-detail-next-season-item:hover .anime-detail-next-season-title {
+  color: #d4a373;
+}
+
+.anime-detail-next-season-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #231e19;
 }
 
 .anime-detail-next-season-meta {
@@ -6080,11 +7321,117 @@ body {
   color: #a89f91;
 }
 
+.anime-detail-next-season-arrow {
+  color: #6e665b;
+  flex-shrink: 0;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.anime-detail-next-season-item:hover .anime-detail-next-season-arrow {
+  color: #c29b68;
+  transform: translate(1px, -1px);
+}
+
 .anime-detail-next-seasons-empty {
-  padding: 0.75rem 1rem;
+  padding: 0.9rem 1rem;
   border-radius: 8px;
   border: 1px dashed #2e2720;
   background: #1e1a16;
+}
+
+/* EDITORIAL ERROR DOSSIER */
+.anime-detail-error-wrap {
+  min-height: calc(100vh - 140px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5.5rem 16px 3rem;
+}
+
+.anime-detail-error {
+  width: 100%;
+  max-width: 540px;
+  padding: 2rem 1.75rem;
+  border-radius: 12px;
+  border: 1px solid #2e2720;
+  background: #171411;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.anime-detail-error-eyebrow {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #c29b68;
+}
+
+.anime-detail-error h1 {
+  margin: 0;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f5f0e8;
+}
+
+.anime-detail-error p {
+  margin: 0;
+  font-family: var(--font-display, "Manrope", sans-serif);
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #a89f91;
+}
+
+.anime-detail-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+}
+
+.anime-detail-error-retry,
+.anime-detail-error-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: 4px;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.anime-detail-error-retry {
+  background: #c29b68;
+  border: 1px solid #c29b68;
+  color: #0f0d0b;
+}
+
+.anime-detail-error-retry:hover {
+  background: #d4a373;
+  border-color: #d4a373;
+}
+
+.anime-detail-error-link {
+  background: #1e1a16;
+  border: 1px solid #2e2720;
+  color: #f5f0e8;
+}
+
+.anime-detail-error-link:hover {
+  border-color: #c29b68;
+  color: #c29b68;
 }
 
 /* =========================================================
@@ -6174,6 +7521,7 @@ body {
   text-transform: uppercase;
 }
 
+.anime-detail-facts-heading h2,
 .anime-detail-facts-heading h4 {
   margin: 0;
   color: #f5f0e8;
@@ -6802,8 +8150,37 @@ body {
 
 @media (min-width: 768px) {
   .anime-detail-hero {
-    min-height: auto;
-    padding: 80px 0 32px;
+    min-height: 460px;
+    padding: 88px 0 32px;
+  }
+
+  .anime-detail-backdrop {
+    inset: 0;
+    height: auto;
+  }
+
+  .anime-detail-backdrop-scrim {
+    background:
+      linear-gradient(
+        to bottom,
+        rgba(15, 13, 11, 0.74) 0%,
+        rgba(15, 13, 11, 0.24) 16%,
+        transparent 34%
+      ),
+      linear-gradient(
+        to right,
+        rgba(15, 13, 11, 0.9) 0%,
+        rgba(15, 13, 11, 0.64) 36%,
+        rgba(15, 13, 11, 0.2) 68%,
+        rgba(15, 13, 11, 0.06) 100%
+      ),
+      linear-gradient(
+        to top,
+        #0f0d0b 0%,
+        rgba(15, 13, 11, 0.82) 22%,
+        rgba(15, 13, 11, 0.34) 56%,
+        rgba(15, 13, 11, 0.12) 100%
+      );
   }
 
   .anime-detail-container {
@@ -6811,55 +8188,63 @@ body {
   }
 
   .anime-detail-hero-inner {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: flex-start;
-    gap: 1.75rem;
-  }
-
-  .anime-detail-hero-trailer {
-    order: initial;
-    width: 100%;
-    max-width: 480px;
-    margin-top: 1rem;
-    align-self: flex-start;
+    grid-template-columns: 188px minmax(0, 1fr);
+    gap: 1.5rem 2rem;
+    align-items: end;
   }
 
   .anime-detail-poster {
-    order: initial;
-    width: 13.5rem;
-    max-width: none;
-    margin: 0;
-    align-self: flex-end;
+    width: 188px;
     border-radius: 12px;
+    border-color: rgba(194, 155, 104, 0.32);
   }
 
   .anime-detail-hero-content {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 0.85rem;
-    flex: 1;
     min-width: 0;
   }
 
-  .anime-detail-hero-info {
-    flex: initial;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+  .anime-detail-meta-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+  }
+
+  .anime-detail-hero-titles,
+  .anime-detail-genres {
+    grid-column: auto;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .anime-detail-genre-chip,
+  .anime-detail-genres a {
+    min-height: auto;
+    padding: 0;
+  }
+
+  .anime-detail-logo-wrap {
+    max-width: min(380px, 100%);
+  }
+
+  .anime-detail-hero-logo {
+    max-height: 76px;
   }
 
   .anime-detail-title,
   .anime-detail-hero h1,
   .anime-detail-hero-title {
-    font-size: clamp(1.85rem, 3.2vw, 2.6rem);
+    font-size: clamp(1.95rem, 3.4vw, 2.75rem);
   }
 
   .anime-detail-actions-group,
   .anime-detail-actions {
-    flex: initial;
+    grid-column: auto;
     flex-direction: row;
+    flex-wrap: wrap;
     width: auto;
     gap: 0.75rem;
     padding-top: 0.25rem;
@@ -6871,61 +8256,56 @@ body {
 
   .anime-detail-watch {
     width: auto;
-    min-width: 160px;
-    min-height: 44px;
-    padding: 0.7rem 1.4rem;
+    min-width: 192px;
+    min-height: 46px;
+    padding: 0.72rem 1.55rem;
   }
 
   .anime-detail-secondary-actions {
     width: auto;
-    gap: 0.75rem;
+    gap: 0.65rem;
   }
 
   .anime-detail-secondary {
     flex: 0 0 auto;
     width: auto;
-    min-height: 44px;
-    padding: 0.7rem 1.25rem;
+    min-height: 46px;
+    padding: 0.72rem 1.25rem;
+  }
+
+  .anime-detail-hero-trailer {
+    grid-column: 1 / -1;
+    max-width: 480px;
+    margin-top: 0.5rem;
   }
 
   .anime-detail-page-container {
     padding: 0 1.5rem 3rem;
   }
 
-  .anime-detail-synopsis-card {
-    padding: 1.5rem 1.75rem;
-  }
-
-  .anime-detail-synopsis-body p {
-    font-size: 0.925rem;
-    line-height: 1.7;
+  .anime-detail-synopsis-card,
+  .anime-detail-next-seasons-card {
+    padding: 1.65rem 1.85rem;
   }
 }
 
 @media (min-width: 1024px) {
+  .anime-detail-hero {
+    min-height: 520px;
+    padding: 96px 0 36px;
+  }
+
   .anime-detail-hero-inner {
-    flex-wrap: nowrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 2rem;
-  }
-
-  .anime-detail-hero-content {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .anime-detail-hero-trailer {
-    width: 360px;
-    max-width: 400px;
-    flex-shrink: 0;
-    margin-top: 0;
-    align-self: flex-end;
-    margin-bottom: 0.25rem;
+    grid-template-columns: 212px minmax(0, 1fr);
+    gap: 1.75rem 2.25rem;
   }
 
   .anime-detail-poster {
-    width: 13.5rem;
+    width: 212px;
+  }
+
+  .anime-detail-hero-logo {
+    max-height: 82px;
   }
 
   .anime-detail-overview-grid {
@@ -6937,28 +8317,62 @@ body {
 }
 
 @media (min-width: 1280px) {
+  .anime-detail-hero {
+    min-height: clamp(540px, 64vh, 680px);
+    padding: 104px 0 42px;
+  }
+
   .anime-detail-hero-inner {
-    gap: 2.5rem;
+    grid-template-columns: 228px minmax(0, 1fr) auto;
+    gap: 2.25rem;
+    align-items: end;
   }
 
   .anime-detail-poster {
-    width: 14.5rem;
+    width: 228px;
+  }
+
+  .anime-detail-hero-content {
+    max-width: 700px;
+    gap: 0.95rem;
+  }
+
+  .anime-detail-logo-wrap {
+    max-width: min(440px, 100%);
+  }
+
+  .anime-detail-hero-logo {
+    max-height: 86px;
+  }
+
+  .anime-detail-title,
+  .anime-detail-hero h1,
+  .anime-detail-hero-title {
+    font-size: clamp(2.15rem, 3.2vw, 3rem);
   }
 
   .anime-detail-hero-trailer {
-    width: 420px;
-    max-width: 460px;
+    grid-column: auto;
+    width: 360px;
+    max-width: 380px;
+    margin-top: 0;
+    align-self: end;
   }
 }
 
 @media (min-width: 1440px) {
+  .anime-detail-hero-inner {
+    grid-template-columns: 244px minmax(0, 1fr) auto;
+    gap: 2.5rem;
+  }
+
   .anime-detail-poster {
-    width: 15.5rem;
+    width: 244px;
   }
 
   .anime-detail-hero-trailer {
-    width: 460px;
-    max-width: 500px;
+    width: 400px;
+    max-width: 420px;
   }
 
   .anime-detail-overview-grid {
@@ -6990,6 +8404,7 @@ body {
   text-shadow: none;
 }
 
+.anime-detail-section-heading h2,
 .anime-detail-section-heading h3 {
   border-bottom: 2px solid rgba(255, 255, 255, 0.1);
   margin: 0;
@@ -7472,6 +8887,7 @@ body {
   gap: 0.5rem;
 }
 
+.anime-related-group-header h3,
 .anime-related-group-header h4 {
   margin: 0;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
@@ -7493,6 +8909,7 @@ body {
   margin-bottom: 0.85rem;
 }
 
+.anime-cast-subheading h3,
 .anime-cast-subheading h4 {
   margin: 0;
   font-family: var(--font-mono, "JetBrains Mono", monospace);

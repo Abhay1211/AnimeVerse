@@ -6,6 +6,7 @@ import {
     useMemo,
     useRef,
     useState,
+    type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
 type GenreFilterProps = {
@@ -20,6 +21,10 @@ type GenreFilterProps = {
      * button is hidden. Default (false) keeps the staged Apply-to-commit flow.
      */
     autoApply?: boolean;
+    /** Optional custom label for the trigger button (defaults to "Filter"). */
+    triggerLabel?: string;
+    /** When true, displays the active genre count badge on the trigger button. */
+    showSelectedBadge?: boolean;
 };
 
 /**
@@ -32,12 +37,17 @@ export default function GenreFilter({
     selected,
     onApply,
     autoApply = false,
+    triggerLabel = "Filter",
+    showSelectedBadge = false,
 }: GenreFilterProps) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [working, setWorking] = useState<string[]>(selected);
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const searchInputRef = useRef<HTMLInputElement>(null);
+    const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
     // Keep the staged selection in sync with the committed one whenever the
     // parent commits a new selection (adjust-state-during-render — no effect).
@@ -63,16 +73,21 @@ export default function GenreFilter({
             }
         };
 
-        document.addEventListener(
-            "mousedown",
-            handlePointerDown
-        );
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                setOpen(false);
+                triggerRef.current?.focus();
+            }
+        };
 
-        return () =>
-            document.removeEventListener(
-                "mousedown",
-                handlePointerDown
-            );
+        document.addEventListener("mousedown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("mousedown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
     }, [open]);
 
     const visibleGenres = useMemo(() => {
@@ -98,35 +113,98 @@ export default function GenreFilter({
         );
     };
 
+    const handleTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+        if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+            event.preventDefault();
+            setOpen(true);
+        }
+    };
+
+    const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+        if (event.key === "ArrowDown" && visibleGenres.length > 0) {
+            event.preventDefault();
+            optionRefs.current[0]?.focus();
+        }
+    };
+
+    const handleOptionKeyDown = (
+        event: ReactKeyboardEvent<HTMLButtonElement>,
+        index: number
+    ) => {
+        if (visibleGenres.length === 0) return;
+
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            const nextIndex = (index + 1) % visibleGenres.length;
+            optionRefs.current[nextIndex]?.focus();
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            if (index === 0) {
+                searchInputRef.current?.focus();
+            } else {
+                optionRefs.current[index - 1]?.focus();
+            }
+        } else if (event.key === "Home") {
+            event.preventDefault();
+            optionRefs.current[0]?.focus();
+        } else if (event.key === "End") {
+            event.preventDefault();
+            optionRefs.current[visibleGenres.length - 1]?.focus();
+        }
+    };
+
     return (
-        <div className="genre-filter" ref={containerRef}>
+        <div
+            className="genre-filter"
+            ref={containerRef}
+            onBlur={(event) => {
+                if (
+                    open &&
+                    !event.currentTarget.contains(
+                        event.relatedTarget as Node | null
+                    )
+                ) {
+                    setOpen(false);
+                }
+            }}
+        >
             <button
+                ref={triggerRef}
                 type="button"
-                className="genre-filter-trigger font-mono"
+                className={`genre-filter-trigger font-mono${selected.length > 0 && showSelectedBadge ? " has-selection" : ""}`}
                 onClick={() => setOpen((value) => !value)}
+                onKeyDown={handleTriggerKeyDown}
+                aria-haspopup="listbox"
                 aria-expanded={open}
             >
-                <span>Filter</span>
+                <span>{triggerLabel}</span>
+                {showSelectedBadge && selected.length > 0 && (
+                    <span className="genre-filter-badge">{selected.length}</span>
+                )}
                 <ChevronDown
                     size={14}
                     className={`genre-filter-chevron ${
                         open ? "is-open" : ""
                     }`}
+                    aria-hidden="true"
                 />
             </button>
 
             {open && (
                 <div className="genre-filter-panel">
                     <div className="genre-filter-search">
-                        <Search size={14} />
+                        <Search size={14} aria-hidden="true" />
                         <input
+                            ref={searchInputRef}
                             type="text"
                             className="font-mono"
-                            placeholder="Search..."
+                            placeholder="Search genres..."
+                            aria-label="Filter genres list"
                             value={query}
                             onChange={(event) =>
                                 setQuery(event.target.value)
                             }
+                            onKeyDown={handleSearchKeyDown}
                             autoFocus
                         />
                     </div>
@@ -135,23 +213,35 @@ export default function GenreFilter({
                         {working.length} selected
                     </span>
 
-                    <div className="genre-filter-list">
-                        {visibleGenres.map((genre) => (
-                            <button
-                                key={genre}
-                                type="button"
-                                className={`genre-filter-option font-mono ${
-                                    working.includes(genre)
-                                        ? "is-selected"
-                                        : ""
-                                }`}
-                                onClick={() =>
-                                    toggleGenre(genre)
-                                }
-                            >
-                                {genre}
-                            </button>
-                        ))}
+                    <div
+                        className="genre-filter-list"
+                        role="listbox"
+                        aria-label="Genres"
+                        aria-multiselectable="true"
+                    >
+                        {visibleGenres.map((genre, index) => {
+                            const isSelected = working.includes(genre);
+                            return (
+                                <button
+                                    key={genre}
+                                    ref={(el) => {
+                                        optionRefs.current[index] = el;
+                                    }}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    className={`genre-filter-option font-mono ${
+                                        isSelected ? "is-selected" : ""
+                                    }`}
+                                    onKeyDown={(event) =>
+                                        handleOptionKeyDown(event, index)
+                                    }
+                                    onClick={() => toggleGenre(genre)}
+                                >
+                                    {genre}
+                                </button>
+                            );
+                        })}
 
                         {visibleGenres.length === 0 && (
                             <span className="genre-filter-empty">

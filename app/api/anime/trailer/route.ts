@@ -59,10 +59,7 @@ export async function GET(request: Request) {
                 trailer: null,
                 trailerId: null,
                 trailers: [],
-                error:
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to resolve trailer",
+                error: "Failed to resolve trailer",
             },
             { status: 500 }
         );

@@ -1,17 +1,35 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import AnimeCard from "../components/AnimeCard";
 import AnimeNavbar from "../components/AnimeNavbar";
+import BrowseCollectionsRail from "../components/browse/BrowseCollectionsRail";
+import BrowseFeaturedShelf from "../components/browse/BrowseFeaturedShelf";
+import BrowseMasthead from "../components/browse/BrowseMasthead";
+import BrowseMobileFilterSheet, {
+    type MobileFilterDraft,
+} from "../components/browse/BrowseMobileFilterSheet";
+import { useHorizontalRail } from "../components/browse/useHorizontalRail";
 import { AnimeGridSkeleton } from "../components/ui/AnimeSkeletons";
 import { AnimeVerseLoader } from "../components/ui/AnimeVerseLoader";
 import FilterDropdown, { type FilterOption } from "../components/FilterDropdown";
 import GenreFilter from "../components/GenreFilter";
 import { GENRES, resolveGenre } from "../data/genres";
-import { getAnimeCollection } from "../data/collections";
+import {
+    BROWSE_SORT_OPTIONS,
+    getAnimeCollection,
+    resolveBrowseSort,
+    type AnimeCollectionSlug,
+} from "../data/collections";
+import {
+    buildBrowseCacheKey,
+    fetchBrowseCached,
+    getCachedBrowse,
+    type BrowsePaginationMeta,
+} from "../lib/browseCache";
 import type { Anime } from "../data/anime";
 
 const PER_PAGE = 24;
@@ -21,6 +39,10 @@ const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: CURRENT_YEAR - 1979 }, (_, index) => String(CURRENT_YEAR - index));
 
+const SORT_OPTIONS: FilterOption[] = BROWSE_SORT_OPTIONS.map((option) => ({
+    value: option.value,
+    label: option.label,
+}));
 const STATUS_OPTIONS: FilterOption[] = [
     { value: "", label: "All Statuses" },
     ...STATUSES.map((value) => ({ value, label: labelFor(value) })),
@@ -36,8 +58,7 @@ const YEAR_OPTIONS: FilterOption[] = [
 
 type BrowseState = {
     anime: Anime[];
-    total: number;
-    hasNextPage: boolean;
+    pagination: BrowsePaginationMeta | null;
     loading: boolean;
     error: boolean;
     errorMessage?: string;
@@ -47,8 +68,7 @@ type BrowseState = {
 
 const EMPTY_STATE: BrowseState = {
     anime: [],
-    total: 0,
-    hasNextPage: false,
+    pagination: null,
     loading: true,
     error: false,
     rateLimited: false,
@@ -81,52 +101,93 @@ function BrowseContent() {
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const page = parsePage(searchParams.get("page"));
+    const genresQuery = searchParams.get("genres") ?? "";
+    const legacyGenreQuery = searchParams.get("genre") ?? "";
     const selectedGenres = useMemo(
         () => selectedGenresFromParams(searchParams),
-        [searchParams]
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [genresQuery, legacyGenreQuery]
     );
     const format = searchParams.get("format") ?? "";
     const status = searchParams.get("status") ?? "";
     const season = searchParams.get("season") ?? "";
     const seasonYear = searchParams.get("seasonYear") ?? "";
     const urlSearch = searchParams.get("search") ?? "";
-    // No dropdown for this yet — only ever arrives via a link (e.g. the
-    // catalog rows' "Show All"), so it's read straight from the URL and
-    // passed straight through to `/api/anime/browse`, which already
-    // validates it against its own allow-list.
-    const sort = searchParams.get("sort") ?? "";
-    // The full-catalogue version of a home-page category (see
-    // app/data/collections.ts) — e.g. `?collection=top-airing` from the
-    // "Show All" link on the Top Airing row. Resolved here only to know its
-    // label and to keep it out of the normal filter/chip UI; the actual
-    // status/sort resolution happens server-side in /api/anime/browse.
+    const explicitSort = resolveBrowseSort(searchParams.get("sort"));
     const collectionSlug = searchParams.get("collection") ?? "";
     const collection = getAnimeCollection(collectionSlug);
+    const activeCollectionSlug = collection ? collection.slug : "";
+    const effectiveSort = explicitSort ?? collection?.sort ?? "POPULARITY_DESC";
     // Dedicated 18+ entry point (see AnimeCategories) — never inferred from
     // any other filter, only ever this exact param.
     const isAdult = searchParams.get("adult") === "true";
-    const requestKey = `${page}|${selectedGenres.join(",")}|${format}|${status}|${season}|${seasonYear}|${urlSearch}|${sort}|${collectionSlug}|${isAdult}`;
 
-    const [state, setState] = useState<BrowseState>(EMPTY_STATE);
+    const requestKey = buildBrowseCacheKey({
+        page,
+        perPage: PER_PAGE,
+        genres: selectedGenres,
+        format,
+        status,
+        season,
+        seasonYear,
+        search: urlSearch,
+        sort: explicitSort ?? "",
+        collection: activeCollectionSlug,
+        isAdult,
+    });
+
+    const [state, setState] = useState<BrowseState>(() => {
+        const cached = getCachedBrowse(requestKey);
+        if (cached) {
+            return {
+                anime: cached.anime,
+                pagination: cached.pagination,
+                loading: false,
+                error: false,
+                rateLimited: false,
+                retryAfter: null,
+            };
+        }
+        return EMPTY_STATE;
+    });
     const [trackedRequestKey, setTrackedRequestKey] = useState(requestKey);
     const [retryCount, setRetryCount] = useState(0);
     const [countdown, setCountdown] = useState<number | null>(null);
 
-    // Only one of the Status/Season/Year dropdowns is open at a time.
+    const catalogRef = useRef<HTMLElement>(null);
+    const pendingScrollToCatalogRef = useRef(false);
+    const filtersTriggerRef = useRef<HTMLButtonElement>(null);
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+    // Only one of the Sort/Status/Season/Year dropdowns is open at a time.
     const [openDropdown, setOpenDropdown] = useState<
-        "status" | "season" | "year" | null
+        "sort" | "mobile-sort" | "status" | "season" | "year" | null
     >(null);
 
     if (requestKey !== trackedRequestKey) {
         setTrackedRequestKey(requestKey);
-        setState((previous) => ({
-            ...previous,
-            loading: true,
-            error: false,
-            rateLimited: false,
-            retryAfter: null,
-        }));
+        const cached = getCachedBrowse(requestKey);
+        if (cached) {
+            setState({
+                anime: cached.anime,
+                pagination: cached.pagination,
+                loading: false,
+                error: false,
+                rateLimited: false,
+                retryAfter: null,
+            });
+        } else {
+            setState({
+                anime: [],
+                pagination: null,
+                loading: true,
+                error: false,
+                rateLimited: false,
+                retryAfter: null,
+            });
+        }
         setCountdown(null);
+        setRetryCount(0);
     }
 
     useEffect(() => {
@@ -178,16 +239,19 @@ function BrowseContent() {
             if (trimmed) next.set("search", trimmed);
             else next.delete("search");
             next.delete("page");
-            // Typing a search query is leaving the named collection for
-            // ad-hoc filtering, same as any other filter change.
-            next.delete("collection");
-            router.replace(`${pathname}?${next.toString()}`);
+            const qs = next.toString();
+            router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
         }, 280);
 
         return () => window.clearTimeout(id);
     }, [searchInput, urlSearch, searchParams, pathname, router]);
 
     useEffect(() => {
+        const cached = retryCount === 0 ? getCachedBrowse(requestKey) : null;
+        if (cached) {
+            return;
+        }
+
         let cancelled = false;
         const controller = new AbortController();
         const params = new URLSearchParams({
@@ -201,61 +265,47 @@ function BrowseContent() {
         if (season) params.set("season", season);
         if (seasonYear) params.set("seasonYear", seasonYear);
         if (urlSearch) params.set("search", urlSearch);
-        if (sort) params.set("sort", sort);
-        if (collectionSlug) params.set("collection", collectionSlug);
+        if (explicitSort) params.set("sort", explicitSort);
+        if (activeCollectionSlug) params.set("collection", activeCollectionSlug);
         if (isAdult) params.set("adult", "true");
 
-        fetch(`/api/anime/browse?${params.toString()}`, {
+        fetchBrowseCached(requestKey, `/api/anime/browse?${params.toString()}`, {
             signal: controller.signal,
+            bypassCache: retryCount > 0,
         })
-            .then(async (response) => {
-                if (response.status === 429) {
-                    const data = await response.json().catch(() => null);
-                    const retryAfter = Number(
-                        response.headers.get("Retry-After") ||
-                        data?.retryAfter ||
-                        60
-                    );
-                    if (cancelled) return;
-                    setCountdown(retryAfter);
-                    setState((previous) => ({
-                        ...previous,
-                        loading: false,
-                        error: false,
-                        rateLimited: true,
-                        retryAfter,
-                        errorMessage:
-                            data?.message ||
-                            "AniList metadata rate limit reached. Please wait before retrying.",
-                    }));
-                    return;
-                }
+            .then((result) => {
+                if (cancelled) return;
 
-                const data = await response.json();
-                if (!response.ok) {
-                    if (cancelled) return;
+                if (!result.ok) {
+                    if (result.rateLimited) {
+                        setCountdown(result.retryAfter ?? 60);
+                        setState((previous) => ({
+                            ...previous,
+                            loading: false,
+                            error: false,
+                            rateLimited: true,
+                            retryAfter: result.retryAfter,
+                            errorMessage: result.errorMessage,
+                        }));
+                        return;
+                    }
+
                     if (process.env.NODE_ENV !== "production") {
-                        console.error(
-                            "Browse request failed:",
-                            data?.error || response.statusText
-                        );
+                        console.error("Browse request failed:", result.errorMessage);
                     }
                     setState((previous) => ({
                         ...previous,
                         loading: false,
                         error: true,
                         rateLimited: false,
-                        errorMessage:
-                            data?.error || "Could not load the catalog. Please try again.",
+                        errorMessage: result.errorMessage,
                     }));
                     return;
                 }
 
-                if (cancelled) return;
                 setState({
-                    anime: data.anime ?? [],
-                    total: data.pagination?.total ?? 0,
-                    hasNextPage: Boolean(data.pagination?.hasNextPage),
+                    anime: result.data.anime,
+                    pagination: result.data.pagination,
                     loading: false,
                     error: false,
                     rateLimited: false,
@@ -286,26 +336,30 @@ function BrowseContent() {
             cancelled = true;
             controller.abort();
         };
-    }, [collectionSlug, format, isAdult, page, requestKey, retryCount, season, seasonYear, selectedGenres, sort, status, urlSearch]);
+    }, [requestKey, retryCount, page, selectedGenres, format, status, season, seasonYear, urlSearch, explicitSort, activeCollectionSlug, isAdult]);
 
-    // `keepCollection` defaults to false: touching any real filter (status,
-    // season, year, format, genre, search) is a deliberate move out of a
-    // named collection ("Show All") into ad-hoc filtering, so it drops
-    // `collection` from the URL — a clean transition back to normal filter
-    // behavior, per the collection's own contract. Pagination is the one
-    // caller that explicitly keeps browsing the SAME collection, just a
-    // different page of it.
+    // Collection and explicit filters compose seamlessly: compatible filters add
+    // constraints alongside an active collection rather than erasing it, while
+    // explicit `status` or `sort` overrides the collection's defaults.
     const updateParams = (
         updates: Record<string, string | null>,
-        { keepCollection = false }: { keepCollection?: boolean } = {}
+        { scroll = false }: { scroll?: boolean } = {}
     ) => {
         const next = new URLSearchParams(searchParams.toString());
         Object.entries(updates).forEach(([key, value]) => {
             if (value) next.set(key, value);
             else next.delete(key);
         });
-        if (!keepCollection) next.delete("collection");
-        router.push(`${pathname}?${next.toString()}`);
+        const qs = next.toString();
+        router.push(qs ? `${pathname}?${qs}` : pathname, { scroll });
+    };
+
+    const handleSortChange = (nextSort: string) => {
+        const baselineSort = collection?.sort ?? "POPULARITY_DESC";
+        updateParams({
+            sort: nextSort && nextSort !== baselineSort ? nextSort : null,
+            page: null,
+        });
     };
 
     const applyGenres = (genres: string[]) => {
@@ -313,15 +367,78 @@ function BrowseContent() {
     };
 
     const clearFilters = () => {
-        router.push(pathname);
+        router.push(isAdult ? `${pathname}?adult=true` : pathname, { scroll: false });
     };
 
-    const hasFilters = selectedGenres.length > 0 || Boolean(format || status || season || seasonYear);
+    const changePage = (nextPage: number) => {
+        pendingScrollToCatalogRef.current = true;
+        updateParams(
+            { page: nextPage > 1 ? String(nextPage) : null },
+            { scroll: false }
+        );
+    };
 
-    // Active dropdown filters shown as removable chips outside the filter row.
-    // Format isn't included here — its own state is already visible via the
-    // active tab, so a redundant chip would just be clutter.
+    useEffect(() => {
+        if (!pendingScrollToCatalogRef.current || state.loading) return;
+        pendingScrollToCatalogRef.current = false;
+        if (typeof window === "undefined") return;
+        const prefersReducedMotion = Boolean(
+            window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        );
+        if (catalogRef.current) {
+            catalogRef.current.scrollIntoView({
+                behavior: prefersReducedMotion ? "auto" : "smooth",
+                block: "start",
+            });
+        } else {
+            window.scrollTo({
+                top: 0,
+                behavior: prefersReducedMotion ? "auto" : "smooth",
+            });
+        }
+    }, [page, state.loading]);
+
+    const handleSelectCollection = (slug: AnimeCollectionSlug | "") => {
+        updateParams({
+            collection: slug || null,
+            page: null,
+        });
+    };
+
+    const handleClearSearch = () => {
+        setSearchInput("");
+        setSeenUrlSearch("");
+        updateParams({ search: null, page: null });
+    };
+
+    const hasFilters =
+        selectedGenres.length > 0 ||
+        Boolean(
+            format ||
+                status ||
+                season ||
+                seasonYear ||
+                urlSearch ||
+                explicitSort ||
+                activeCollectionSlug
+        );
+
+    const hasRestrictiveFilters =
+        selectedGenres.length > 0 ||
+        Boolean(
+            format ||
+                status ||
+                season ||
+                seasonYear ||
+                urlSearch ||
+                explicitSort
+        );
+
+    const activeSortOption = SORT_OPTIONS.find((opt) => opt.value === explicitSort);
     const activeChips: { key: string; label: string; onRemove: () => void }[] = [
+        ...(collection ? [{ key: "collection", label: `Collection: ${collection.label}`, onRemove: () => updateParams({ collection: null, page: null }) }] : []),
+        ...(urlSearch ? [{ key: "search", label: `Search: "${urlSearch}"`, onRemove: handleClearSearch }] : []),
+        ...(explicitSort && activeSortOption ? [{ key: "sort", label: `Sort: ${activeSortOption.label}`, onRemove: () => updateParams({ sort: null, page: null }) }] : []),
         ...(status ? [{ key: "status", label: `Status: ${labelFor(status)}`, onRemove: () => updateParams({ status: null, page: null }) }] : []),
         ...(season ? [{ key: "season", label: `Season: ${labelFor(season)}`, onRemove: () => updateParams({ season: null, page: null }) }] : []),
         ...(seasonYear ? [{ key: "seasonYear", label: `Year: ${seasonYear}`, onRemove: () => updateParams({ seasonYear: null, page: null }) }] : []),
@@ -332,114 +449,303 @@ function BrowseContent() {
         })),
     ];
 
-    const totalPages = Math.max(1, Math.ceil(state.total / PER_PAGE));
-    const pageFraction = `${String(page).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`;
+    const pagination = state.pagination;
+    const exactTotal =
+        pagination?.totalIsExact && typeof pagination.exactTotal === "number"
+            ? pagination.exactTotal
+            : null;
+    const totalPagesExact =
+        exactTotal !== null
+            ? Math.max(1, Math.ceil(exactTotal / PER_PAGE))
+            : null;
+    const pageFraction = totalPagesExact !== null
+        ? `${String(page).padStart(2, "0")} / ${String(totalPagesExact).padStart(2, "0")}`
+        : `PAGE ${String(page).padStart(2, "0")}`;
+
+    const loadedThrough = (page - 1) * PER_PAGE + state.anime.length;
+    const resultCountLabel = state.loading
+        ? "LOADING..."
+        : state.rateLimited
+          ? countdown !== null && countdown > 0
+              ? `RATE LIMITED · RETRY IN ${countdown}S`
+              : "RATE LIMITED · RETRY READY"
+          : state.error
+            ? "BROWSE UNAVAILABLE"
+            : exactTotal !== null
+              ? `${exactTotal.toLocaleString()} ANIME`
+              : pagination?.totalIsCapped
+                ? `${loadedThrough.toLocaleString()}+ ANIME`
+                : state.anime.length === 0 && page > 1
+                  ? `NO RESULTS ON PAGE ${page}`
+                  : `${loadedThrough.toLocaleString()} ANIME`;
+
+    const applyMobileFilters = (draft: MobileFilterDraft) => {
+        updateParams({
+            status: draft.status || null,
+            season: draft.season || null,
+            seasonYear: draft.seasonYear || null,
+            genres: draft.genres.length ? draft.genres.join(",") : null,
+            page: null,
+        });
+    };
+
+    const mobileFilterCount =
+        selectedGenres.length +
+        (status ? 1 : 0) +
+        (season ? 1 : 0) +
+        (seasonYear ? 1 : 0);
+
+    const {
+        trackRef: formatTrackRef,
+        canScrollLeft: formatCanScrollLeft,
+        canScrollRight: formatCanScrollRight,
+        handleRailKeyDown: handleFormatRailKeyDown,
+    } = useHorizontalRail(format || "ALL");
+
+    const showFeaturedShelf =
+        !isAdult &&
+        page === 1 &&
+        !state.loading &&
+        !state.error &&
+        !state.rateLimited &&
+        !hasRestrictiveFilters &&
+        state.anime.length >= 5;
+
+    const catalogContextParts: string[] = [];
+    if (collection) catalogContextParts.push(collection.label);
+    else if (isAdult) catalogContextParts.push("18+ Archive");
+    else catalogContextParts.push("Full Archive");
+    if (format) catalogContextParts.push(labelFor(format));
+    if (urlSearch) catalogContextParts.push(`Query: "${urlSearch}"`);
+    const catalogContextLabel = catalogContextParts.join(" · ");
 
     return (
         <>
             <AnimeNavbar />
             <main className="anime-browse-page browse-discovery-page">
-                <header className="anime-browse-header browse-discovery-header">
-                    <span className="anime-browse-label">
-                        {isAdult ? "18+" : "DISCOVER"}
-                    </span>
-                    <h1>{isAdult ? "18+ Browse" : "Browse"}</h1>
-                </header>
+                <BrowseMasthead
+                    isAdult={isAdult}
+                    activeCollection={collection}
+                    resultLabel={resultCountLabel}
+                    pageLabel={pageFraction}
+                />
 
-                <div className="browse-search">
-                    <Search size={15} aria-hidden="true" />
-                    <input
-                        type="text"
-                        className="font-mono"
-                        value={searchInput}
-                        onChange={(event) => setSearchInput(event.target.value)}
-                        placeholder="Search anime..."
-                        aria-label="Search anime catalog"
-                        autoComplete="off"
-                        spellCheck={false}
-                    />
-                </div>
+                <BrowseCollectionsRail
+                    activeSlug={activeCollectionSlug}
+                    onSelectCollection={handleSelectCollection}
+                />
 
-                <nav className="browse-format-tabs" aria-label="Format">
-                    <button
-                        type="button"
-                        className={`font-mono${format ? "" : " active"}`}
-                        onClick={() => updateParams({ format: null, page: null })}
-                    >
-                        All
-                    </button>
-                    {FORMATS.map((value) => (
-                        <button
-                            key={value}
-                            type="button"
-                            className={`font-mono${format === value ? " active" : ""}`}
-                            onClick={() => updateParams({ format: value, page: null })}
-                        >
-                            {labelFor(value)}
-                        </button>
-                    ))}
-                </nav>
-
-                <section className="browse-discovery-controls" aria-label="Anime filters">
-                    <FilterDropdown
-                        label="STATUS"
-                        value={status}
-                        options={STATUS_OPTIONS}
-                        onChange={(value) => updateParams({ status: value || null, page: null })}
-                        isOpen={openDropdown === "status"}
-                        onOpenChange={(open) => setOpenDropdown(open ? "status" : null)}
+                {showFeaturedShelf && (
+                    <BrowseFeaturedShelf
+                        anime={state.anime}
+                        activeCollection={collection}
                     />
-                    <FilterDropdown
-                        label="SEASON"
-                        value={season}
-                        options={SEASON_OPTIONS}
-                        onChange={(value) => updateParams({ season: value || null, page: null })}
-                        isOpen={openDropdown === "season"}
-                        onOpenChange={(open) => setOpenDropdown(open ? "season" : null)}
-                    />
-                    <FilterDropdown
-                        label="YEAR"
-                        value={seasonYear}
-                        options={YEAR_OPTIONS}
-                        onChange={(value) => updateParams({ seasonYear: value || null, page: null })}
-                        isOpen={openDropdown === "year"}
-                        onOpenChange={(open) => setOpenDropdown(open ? "year" : null)}
-                    />
-                    <GenreFilter allGenres={GENRES} selected={selectedGenres} onApply={applyGenres} autoApply />
-                    {hasFilters && <button type="button" className="browse-discovery-clear font-mono" onClick={clearFilters}><RotateCcw size={14} /> CLEAR</button>}
-                </section>
-
-                {activeChips.length > 0 && (
-                    <div className="browse-active-filters" aria-label="Active filters">
-                        {activeChips.map((chip) => (
-                            <span key={chip.key} className="browse-active-filter">
-                                {chip.label}
-                                <button type="button" onClick={chip.onRemove} aria-label={`Remove ${chip.label}`}>×</button>
-                            </span>
-                        ))}
-                    </div>
                 )}
 
-                <div className="anime-browse-meta">
-                    <span>
-                        {collection && !state.loading && !state.error && !state.rateLimited && (
-                            <span className="anime-browse-collection-label">
-                                {collection.label.toUpperCase()}
-                                {" — "}
+                <section
+                    className="browse-toolbar-shell"
+                    aria-label="Discovery toolbar and filters"
+                >
+                    <div className="browse-toolbar-top">
+                        <div className="browse-search">
+                            <Search size={15} aria-hidden="true" />
+                            <input
+                                type="text"
+                                className="font-mono"
+                                value={searchInput}
+                                onChange={(event) => setSearchInput(event.target.value)}
+                                placeholder="Search archive by title..."
+                                aria-label="Search anime catalog"
+                                autoComplete="off"
+                                spellCheck={false}
+                            />
+                            {searchInput.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="browse-search-clear"
+                                    onClick={handleClearSearch}
+                                    aria-label="Clear search query"
+                                >
+                                    <X size={14} aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="browse-toolbar-summary">
+                            <span className="browse-toolbar-count">
+                                {resultCountLabel}
                             </span>
+                            {hasFilters && (
+                                <button
+                                    type="button"
+                                    className="browse-discovery-clear font-mono"
+                                    onClick={clearFilters}
+                                >
+                                    <RotateCcw size={13} aria-hidden="true" />
+                                    <span>CLEAR ALL</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div
+                        className="browse-format-rail"
+                        data-fade-left={formatCanScrollLeft ? "true" : "false"}
+                        data-fade-right={formatCanScrollRight ? "true" : "false"}
+                    >
+                        <nav
+                            ref={formatTrackRef}
+                            className="browse-format-tabs"
+                            aria-label="Format"
+                            onKeyDown={handleFormatRailKeyDown}
+                        >
+                            <button
+                                type="button"
+                                className={`font-mono${format ? "" : " active"}`}
+                                aria-pressed={!format}
+                                onClick={() => updateParams({ format: null, page: null })}
+                            >
+                                All Formats
+                            </button>
+                            {FORMATS.map((value) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    className={`font-mono${format === value ? " active" : ""}`}
+                                    aria-pressed={format === value}
+                                    onClick={() => updateParams({ format: value, page: null })}
+                                >
+                                    {labelFor(value)}
+                                </button>
+                            ))}
+                        </nav>
+                    </div>
+
+                    {/* MOBILE COMPACT UTILITY ROW (<768px) */}
+                    <div className="browse-mobile-utility">
+                        <FilterDropdown
+                            label="SORT"
+                            value={effectiveSort}
+                            options={SORT_OPTIONS}
+                            onChange={handleSortChange}
+                            isOpen={openDropdown === "mobile-sort"}
+                            onOpenChange={(open) => setOpenDropdown(open ? "mobile-sort" : null)}
+                        />
+
+                        <button
+                            ref={filtersTriggerRef}
+                            type="button"
+                            className={`browse-mobile-filters-btn font-mono${mobileFilterCount > 0 ? " has-active" : ""}`}
+                            aria-haspopup="dialog"
+                            aria-expanded={mobileFiltersOpen}
+                            onClick={() => {
+                                setOpenDropdown(null);
+                                setMobileFiltersOpen(true);
+                            }}
+                        >
+                            <SlidersHorizontal size={14} aria-hidden="true" />
+                            <span>
+                                Filters{mobileFilterCount > 0 ? ` (${mobileFilterCount})` : ""}
+                            </span>
+                        </button>
+
+                        {hasFilters && (
+                            <button
+                                type="button"
+                                className="browse-mobile-clear-btn font-mono"
+                                onClick={clearFilters}
+                                aria-label="Clear all filters"
+                            >
+                                <RotateCcw size={14} aria-hidden="true" />
+                            </button>
                         )}
-                        {state.loading
-                            ? "LOADING..."
-                            : state.rateLimited
-                                ? countdown !== null && countdown > 0
-                                    ? `RATE LIMITED · RETRY IN ${countdown}S`
-                                    : "RATE LIMITED · RETRY READY"
-                                : state.error
-                                    ? "BROWSE UNAVAILABLE"
-                                    : `${state.total.toLocaleString()} ANIME`}
-                    </span>
-                    <span>{pageFraction}</span>
-                </div>
+                    </div>
+
+                    <div className="browse-discovery-controls" aria-label="Anime filters">
+                        <FilterDropdown
+                            label="SORT"
+                            value={effectiveSort}
+                            options={SORT_OPTIONS}
+                            onChange={handleSortChange}
+                            isOpen={openDropdown === "sort"}
+                            onOpenChange={(open) => setOpenDropdown(open ? "sort" : null)}
+                        />
+                        <FilterDropdown
+                            label="STATUS"
+                            value={status}
+                            options={STATUS_OPTIONS}
+                            onChange={(value) => updateParams({ status: value || null, page: null })}
+                            isOpen={openDropdown === "status"}
+                            onOpenChange={(open) => setOpenDropdown(open ? "status" : null)}
+                        />
+                        <FilterDropdown
+                            label="SEASON"
+                            value={season}
+                            options={SEASON_OPTIONS}
+                            onChange={(value) => updateParams({ season: value || null, page: null })}
+                            isOpen={openDropdown === "season"}
+                            onOpenChange={(open) => setOpenDropdown(open ? "season" : null)}
+                        />
+                        <FilterDropdown
+                            label="YEAR"
+                            value={seasonYear}
+                            options={YEAR_OPTIONS}
+                            onChange={(value) => updateParams({ seasonYear: value || null, page: null })}
+                            isOpen={openDropdown === "year"}
+                            onOpenChange={(open) => setOpenDropdown(open ? "year" : null)}
+                        />
+                        <GenreFilter
+                            allGenres={GENRES}
+                            selected={selectedGenres}
+                            onApply={applyGenres}
+                            autoApply
+                            triggerLabel="Genres"
+                            showSelectedBadge
+                        />
+                    </div>
+
+                    {activeChips.length > 0 && (
+                        <div className="browse-active-filters" aria-label="Active filters">
+                            {activeChips.map((chip) => (
+                                <span key={chip.key} className="browse-active-filter">
+                                    {chip.label}
+                                    <button type="button" onClick={chip.onRemove} aria-label={`Remove ${chip.label}`}>×</button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                <section
+                    id="catalog-results"
+                    ref={catalogRef}
+                    className="browse-catalog-section"
+                    aria-label="Catalog Results"
+                >
+                    <div className="browse-section-head browse-catalog-head">
+                        <div className="browse-section-titles">
+                            <span className="browse-section-eyebrow">
+                                CANONICAL INDEX
+                            </span>
+                            <h2>Catalog Results</h2>
+                        </div>
+                        <span className="browse-catalog-context">
+                            {catalogContextLabel}
+                        </span>
+                    </div>
+
+                    <div className="anime-browse-meta">
+                        <span>
+                            {collection && !state.loading && !state.error && !state.rateLimited && (
+                                <span className="anime-browse-collection-label">
+                                    {collection.label.toUpperCase()}
+                                    {" — "}
+                                </span>
+                            )}
+                            {resultCountLabel}
+                        </span>
+                        <span>{pageFraction}</span>
+                    </div>
 
                 {state.rateLimited && state.anime.length > 0 && (
                     <div className="browse-rate-limit-banner" role="status" aria-live="polite">
@@ -474,7 +780,7 @@ function BrowseContent() {
                 )}
 
                 {state.loading ? (
-                    <AnimeGridSkeleton count={12} />
+                    <AnimeGridSkeleton count={PER_PAGE} />
                 ) : state.rateLimited && state.anime.length === 0 ? (
                     <div className="anime-browse-empty" role="status" aria-live="polite">
                         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px" }}>
@@ -498,10 +804,48 @@ function BrowseContent() {
                         </div>
                     </div>
                 ) : state.anime.length === 0 ? (
-                    <div className="anime-browse-empty">NO ANIME MATCHED THESE FILTERS.</div>
+                    <div className="browse-empty-card" role="status" aria-live="polite">
+                        <span className="browse-empty-eyebrow">ARCHIVE // ZERO MATCHES</span>
+                        <h3>No matching anime entries found</h3>
+                        <p className="browse-empty-desc">
+                            {page > 1
+                                ? "You have reached beyond the final page of results for this selection."
+                                : "No anime matched the current combination of search, format, and filter constraints."}
+                        </p>
+                        <div className="browse-empty-actions">
+                            {hasFilters && (
+                                <button
+                                    type="button"
+                                    className="browse-empty-primary-btn"
+                                    onClick={clearFilters}
+                                >
+                                    <RotateCcw size={13} aria-hidden="true" />
+                                    <span>Reset All Filters</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="browse-empty-secondary-btn"
+                                onClick={() =>
+                                    router.push(`${pathname}?collection=top-airing`)
+                                }
+                            >
+                                Explore Top Airing
+                            </button>
+                            <button
+                                type="button"
+                                className="browse-empty-secondary-btn"
+                                onClick={() =>
+                                    router.push(`${pathname}?collection=top-rated`)
+                                }
+                            >
+                                View Top Rated
+                            </button>
+                        </div>
+                    </div>
                 ) : (
                     <div className="anime-browse-grid">
-                        {state.anime.map((anime) => (
+                        {state.anime.map((anime, index) => (
                             <AnimeCard
                                 key={anime.id}
                                 id={anime.id}
@@ -519,6 +863,7 @@ function BrowseContent() {
                                 description={anime.description}
                                 trailerId={anime.trailerId}
                                 idMal={anime.idMal}
+                                priority={index < 5}
                             />
                         ))}
                     </div>
@@ -529,7 +874,7 @@ function BrowseContent() {
                         type="button"
                         className="font-mono"
                         disabled={page === 1 || state.loading || (state.rateLimited && (countdown ?? 0) > 0)}
-                        onClick={() => updateParams({ page: String(Math.max(1, page - 1)) }, { keepCollection: true })}
+                        onClick={() => changePage(Math.max(1, page - 1))}
                     >
                         <ChevronLeft size={14} /> PREVIOUS
                     </button>
@@ -537,13 +882,30 @@ function BrowseContent() {
                     <button
                         type="button"
                         className="font-mono"
-                        disabled={!state.hasNextPage || state.loading || (state.rateLimited && (countdown ?? 0) > 0)}
-                        onClick={() => updateParams({ page: String(page + 1) }, { keepCollection: true })}
+                        disabled={!pagination?.hasNextPage || state.loading || (state.rateLimited && (countdown ?? 0) > 0)}
+                        onClick={() => changePage(page + 1)}
                     >
                         NEXT <ChevronRight size={14} />
                     </button>
                 </div>
+                </section>
             </main>
+
+            <BrowseMobileFilterSheet
+                open={mobileFiltersOpen}
+                committed={{
+                    status,
+                    season,
+                    seasonYear,
+                    genres: selectedGenres,
+                }}
+                statusOptions={STATUS_OPTIONS}
+                seasonOptions={SEASON_OPTIONS}
+                yearOptions={YEAR_OPTIONS}
+                returnFocusRef={filtersTriggerRef}
+                onClose={() => setMobileFiltersOpen(false)}
+                onApply={applyMobileFilters}
+            />
         </>
     );
 }

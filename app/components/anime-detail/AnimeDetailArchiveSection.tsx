@@ -177,7 +177,7 @@ export default function AnimeDetailArchiveSection({
         <section id="archive" className="anime-detail-dossier-section">
             <div className="anime-detail-section-heading">
                 <span>CANONICAL CHRONOLOGY</span>
-                <h3>Franchise Archive</h3>
+                <h2>Franchise Archive</h2>
             </div>
 
             {isStandalone ? (
@@ -241,9 +241,9 @@ export default function AnimeDetailArchiveSection({
                                             )}
                                         </div>
 
-                                        <h4 className="anime-archive-title" title={inst.title}>
+                                        <h3 className="anime-archive-title" title={inst.title}>
                                             {inst.title}
-                                        </h4>
+                                        </h3>
 
                                         <div className="anime-archive-meta-row">
                                             <span className="anime-archive-chip">

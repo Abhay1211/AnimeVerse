@@ -548,10 +548,7 @@ export async function GET() {
 
         return NextResponse.json(
             {
-                error:
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to fetch homepage anime",
+                error: "Failed to fetch homepage anime",
             },
             { status: 500 }
         );

@@ -81,7 +81,7 @@ export default function AnimeDetailStats({
             <div className="anime-detail-specs-section">
                 <div className="anime-detail-facts-heading">
                     <span>ARCHIVE INDEX</span>
-                    <h4>Production Dossier</h4>
+                    <h2>Production Dossier</h2>
                 </div>
 
                 <div className="anime-detail-specs-list">

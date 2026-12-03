@@ -77,6 +77,7 @@ function getTmdbHeaders() {
 }
 
 const trailerCache = new Map<string, Promise<LegitimateTrailer | null>>();
+const MAX_TRAILER_CACHE_ENTRIES = 500;
 
 /**
  * Resolves a legitimate, non-YouTube trailer for an anime title.
@@ -94,6 +95,13 @@ export function resolveLegitimateTrailer(
 
     const cached = trailerCache.get(cacheKey);
     if (cached) return cached;
+
+    if (trailerCache.size >= MAX_TRAILER_CACHE_ENTRIES) {
+        const oldestKey = trailerCache.keys().next().value;
+        if (oldestKey !== undefined) {
+            trailerCache.delete(oldestKey);
+        }
+    }
 
     const request = (async (): Promise<LegitimateTrailer | null> => {
         // 1. Direct media resolution is intentionally disabled while registry is empty.

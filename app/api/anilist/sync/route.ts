@@ -48,22 +48,64 @@ function mapAniListStatusToAnimeVerse(anilistStatus: string | null): "watching" 
 
 async function handleLibrarySync(verifiedUid: string) {
     const adminDb = getAdminDb();
-    const secretDoc = await adminDb.collection("user_secrets").doc(verifiedUid).get();
-    if (!secretDoc.exists) {
+    const secretRef = adminDb.collection("user_secrets").doc(verifiedUid);
+    let libraryRateResult:
+        | { ok: true; secretData: FirebaseFirestore.DocumentData }
+        | { ok: false; status: 400 | 429; code: string; message: string };
+
+    try {
+        libraryRateResult = await adminDb.runTransaction(async (tx) => {
+            const txNow = Date.now();
+            const doc = await tx.get(secretRef);
+            if (!doc.exists) {
+                return {
+                    ok: false as const,
+                    status: 400 as const,
+                    code: "ANILIST_NOT_CONNECTED",
+                    message: "No AniList account is currently connected to your profile.",
+                };
+            }
+            const data = doc.data() || {};
+            const lastLibSync =
+                typeof data.lastLibrarySyncAt === "number" ? data.lastLibrarySyncAt : 0;
+            if (txNow - lastLibSync < 10_000) {
+                return {
+                    ok: false as const,
+                    status: 429 as const,
+                    code: "RATE_LIMITED",
+                    message: "Please wait a few seconds before syncing your library again.",
+                };
+            }
+            tx.update(secretRef, { lastLibrarySyncAt: txNow });
+            return { ok: true as const, secretData: data };
+        });
+    } catch (txErr) {
+        console.error("AniList library sync rate-limit transaction failed:", txErr);
         return NextResponse.json(
             {
                 success: false,
                 error: {
-                    code: "ANILIST_NOT_CONNECTED",
-                    message: "No AniList account is currently connected to your profile.",
+                    code: "SYNC_UNAVAILABLE",
+                    message: "Sync service is temporarily unavailable. Please try again.",
                 },
-                message: "No AniList account is currently connected to your profile.",
+                message: "Sync service is temporarily unavailable. Please try again.",
             },
-            { status: 400 }
+            { status: 503 }
         );
     }
 
-    const secretData = secretDoc.data() || {};
+    if (!libraryRateResult.ok) {
+        return NextResponse.json(
+            {
+                success: false,
+                error: { code: libraryRateResult.code, message: libraryRateResult.message },
+                message: libraryRateResult.message,
+            },
+            { status: libraryRateResult.status }
+        );
+    }
+
+    const secretData = libraryRateResult.secretData;
     let accessToken: string;
     try {
         accessToken = decryptToken({

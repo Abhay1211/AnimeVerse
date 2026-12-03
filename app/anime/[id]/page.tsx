@@ -1,12 +1,20 @@
 "use client";
 
+import { animate, utils, type JSAnimation } from "animejs";
 import Link from "next/link";
 import {
     Play,
     RotateCcw,
     Share2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import { useParams, useRouter } from "next/navigation";
 import AnimeNavbar from "../../components/AnimeNavbar";
 import ProviderModal, { PROVIDERS } from "../../components/ProviderModal";
@@ -35,6 +43,7 @@ export default function AnimeDetailPage() {
     const [anime, setAnime] = useState<Anime | null>(() => (id ? getCachedAnime(id) : null));
     const [loading, setLoading] = useState<boolean>(() => (id ? !getCachedAnime(id) : true));
     const [error, setError] = useState(false);
+    const [retryCount, setRetryCount] = useState(0);
 
     // Synchronize route ID changes during render
     if (id !== prevId) {
@@ -44,6 +53,13 @@ export default function AnimeDetailPage() {
         setLoading(!cached);
         setError(false);
     }
+
+    const handleRetryLoad = () => {
+        if (!id) return;
+        setError(false);
+        setLoading(true);
+        setRetryCount((prev) => prev + 1);
+    };
 
     useEffect(() => {
         if (!id) return;
@@ -103,7 +119,7 @@ export default function AnimeDetailPage() {
             isCurrent = false;
             controller.abort();
         };
-    }, [id]);
+    }, [id, retryCount]);
 
     if (loading) {
         return (
@@ -121,9 +137,32 @@ export default function AnimeDetailPage() {
             <>
                 <AnimeNavbar />
                 <main className="anime-detail-page">
-                    <div className="anime-detail-error">
-                        <h1>Anime not found</h1>
-                        <Link href="/anime">Back to Anime</Link>
+                    <div className="anime-detail-error-wrap">
+                        <div className="anime-detail-error" role="alert">
+                            <span className="anime-detail-error-eyebrow">
+                                ARCHIVE INDEX // ENTRY UNAVAILABLE
+                            </span>
+                            <h1>Dossier Unavailable</h1>
+                            <p>
+                                This anime entry could not be retrieved from the archive. Check the entry ID or try loading the record again.
+                            </p>
+                            <div className="anime-detail-error-actions">
+                                <button
+                                    type="button"
+                                    onClick={handleRetryLoad}
+                                    className="anime-detail-error-retry"
+                                >
+                                    <RotateCcw size={14} aria-hidden="true" />
+                                    <span>Retry Lookup</span>
+                                </button>
+                                <Link href="/browse" className="anime-detail-error-link">
+                                    Browse Archive
+                                </Link>
+                                <Link href="/anime" className="anime-detail-error-link">
+                                    Back to Home
+                                </Link>
+                            </div>
+                        </div>
                     </div>
                 </main>
             </>
@@ -141,6 +180,10 @@ const VALID_TABS: DetailTab[] = [
     "archive",
     "related",
 ];
+
+const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 function AnimeDetailContent({ anime }: { anime: Anime }) {
     const router = useRouter();
@@ -160,6 +203,22 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
         return "overview";
     });
     const tabRefs = useRef<Map<DetailTab, HTMLButtonElement | null>>(new Map());
+    const tabsListRef = useRef<HTMLDivElement | null>(null);
+    const tabIndicatorRef = useRef<HTMLSpanElement | null>(null);
+    const indicatorAnimRef = useRef<JSAnimation | null>(null);
+    const hasPositionedIndicatorRef = useRef(false);
+    const lastAnimatedTabRef = useRef<DetailTab | null>(null);
+    const lastIndicatorRectRef = useRef<{
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    } | null>(null);
+    const panelRefs = useRef<Map<DetailTab, HTMLDivElement | null>>(new Map());
+    const panelAnimRef = useRef<JSAnimation | null>(null);
+    const animatedPanelElRef = useRef<HTMLDivElement | null>(null);
+    const hasShownInitialPanelRef = useRef(false);
+    const prevPanelTabRef = useRef<DetailTab | null>(null);
     const [selectedEpisode, setSelectedEpisode] = useState(1);
     const [tmdbEpisodes, setTmdbEpisodes] = useState<{
         animeId: string;
@@ -476,12 +535,222 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
         }
     }, []);
 
+    const hasCharactersOrStaff =
+        anime.characters.length > 0 || anime.staff.length > 0;
+
+    // Measure the active tab relative to the scrollable `.anime-detail-tabs`
+    // container and either snap or glide the decorative bronze pill behind it.
+    const syncTabIndicator = useCallback(
+        (shouldAnimate: boolean) => {
+            const container = tabsListRef.current;
+            const indicator = tabIndicatorRef.current;
+            const activeButton = tabRefs.current.get(activeTab);
+            if (!container || !indicator || !activeButton) return;
+
+            const containerRect = container.getBoundingClientRect();
+            const buttonRect = activeButton.getBoundingClientRect();
+            if (buttonRect.width <= 0 || buttonRect.height <= 0) return;
+
+            const x =
+                buttonRect.left -
+                containerRect.left -
+                container.clientLeft +
+                container.scrollLeft;
+            const y =
+                buttonRect.top -
+                containerRect.top -
+                container.clientTop +
+                container.scrollTop;
+            const width = buttonRect.width;
+            const height = buttonRect.height;
+
+            const prevRect = lastIndicatorRectRef.current;
+            const sameGeometry =
+                prevRect != null &&
+                Math.abs(prevRect.x - x) < 0.5 &&
+                Math.abs(prevRect.y - y) < 0.5 &&
+                Math.abs(prevRect.width - width) < 0.5 &&
+                Math.abs(prevRect.height - height) < 0.5;
+
+            if (sameGeometry && hasPositionedIndicatorRef.current) {
+                return;
+            }
+
+            indicatorAnimRef.current?.cancel();
+            indicatorAnimRef.current = null;
+
+            lastIndicatorRectRef.current = { x, y, width, height };
+            indicator.style.top = `${y}px`;
+            indicator.style.height = `${height}px`;
+            indicator.style.opacity = "1";
+            container.dataset.indicatorReady = "true";
+
+            const canAnimate =
+                shouldAnimate &&
+                hasPositionedIndicatorRef.current &&
+                !isReducedMotion();
+
+            hasPositionedIndicatorRef.current = true;
+
+            if (!canAnimate) {
+                utils.set(indicator, { x, width });
+                return;
+            }
+
+            const anim = animate(indicator, {
+                x,
+                width,
+                duration: 220,
+                ease: "out(3)",
+                onComplete: () => {
+                    if (indicatorAnimRef.current === anim) {
+                        indicatorAnimRef.current = null;
+                    }
+                },
+            });
+            indicatorAnimRef.current = anim;
+        },
+        [activeTab]
+    );
+
+    // Synchronize indicator geometry before paint on mount, deep links, and tab changes
+    useLayoutEffect(() => {
+        const tabChanged =
+            hasPositionedIndicatorRef.current &&
+            lastAnimatedTabRef.current !== null &&
+            lastAnimatedTabRef.current !== activeTab;
+
+        syncTabIndicator(tabChanged);
+
+        if (hasPositionedIndicatorRef.current) {
+            lastAnimatedTabRef.current = activeTab;
+        }
+    }, [
+        activeTab,
+        hasEpisodes,
+        hasCharactersOrStaff,
+        detailEpisodes.length,
+        anime.characters.length,
+        anime.staff.length,
+        syncTabIndicator,
+    ]);
+
+    // Re-sync instantly when container resizes, fonts settle, or tab widths change
+    useEffect(() => {
+        const container = tabsListRef.current;
+        if (!container) return;
+
+        const ro = new ResizeObserver(() => {
+            syncTabIndicator(false);
+        });
+
+        ro.observe(container);
+        for (const button of tabRefs.current.values()) {
+            if (button) {
+                ro.observe(button);
+            }
+        }
+
+        const handleResize = () => {
+            syncTabIndicator(false);
+        };
+        window.addEventListener("resize", handleResize);
+
+        return () => {
+            ro.disconnect();
+            window.removeEventListener("resize", handleResize);
+        };
+    }, [hasEpisodes, hasCharactersOrStaff, syncTabIndicator]);
+
+    const clearPanelAnimation = useCallback(() => {
+        if (panelAnimRef.current) {
+            panelAnimRef.current.cancel();
+            panelAnimRef.current = null;
+        }
+        if (animatedPanelElRef.current) {
+            animatedPanelElRef.current.style.opacity = "";
+            animatedPanelElRef.current.style.transform = "";
+            animatedPanelElRef.current = null;
+        }
+    }, []);
+
+    // Subtle entrance on user-driven tab switches only (skip initial load,
+    // deep links, and route changes; clear temporary inline styles afterwards).
+    useLayoutEffect(() => {
+        const panel = panelRefs.current.get(activeTab) ?? null;
+        if (!panel || panel.hidden) return;
+
+        if (!hasShownInitialPanelRef.current) {
+            hasShownInitialPanelRef.current = true;
+            prevPanelTabRef.current = activeTab;
+            return;
+        }
+
+        if (prevPanelTabRef.current === activeTab) {
+            return;
+        }
+
+        prevPanelTabRef.current = activeTab;
+        clearPanelAnimation();
+        panel.style.opacity = "";
+        panel.style.transform = "";
+
+        if (isReducedMotion()) {
+            return;
+        }
+
+        utils.set(panel, { opacity: 0, y: 6 });
+        animatedPanelElRef.current = panel;
+
+        const anim = animate(panel, {
+            opacity: [0, 1],
+            y: [6, 0],
+            duration: 190,
+            ease: "out(3)",
+            onComplete: () => {
+                if (panelAnimRef.current === anim) {
+                    panelAnimRef.current = null;
+                    panel.style.opacity = "";
+                    panel.style.transform = "";
+                    if (animatedPanelElRef.current === panel) {
+                        animatedPanelElRef.current = null;
+                    }
+                }
+            },
+        });
+        panelAnimRef.current = anim;
+    }, [activeTab, clearPanelAnimation]);
+
+    useEffect(() => {
+        if (typeof window === "undefined" || !window.matchMedia) return;
+        const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const handleMotionChange = (e: MediaQueryListEvent) => {
+            if (e.matches) {
+                clearPanelAnimation();
+            }
+        };
+        mql.addEventListener?.("change", handleMotionChange);
+        return () => {
+            mql.removeEventListener?.("change", handleMotionChange);
+        };
+    }, [clearPanelAnimation]);
+
+    useEffect(() => {
+        return () => {
+            indicatorAnimRef.current?.cancel();
+            indicatorAnimRef.current = null;
+            clearPanelAnimation();
+        };
+    }, [clearPanelAnimation]);
+
     // Direct hash links support (e.g. /anime/16498#episodes) on mount & hashchange
     useEffect(() => {
         const handleHashChange = () => {
             const hash = window.location.hash.replace("#", "") as DetailTab;
             if (VALID_TABS.includes(hash)) {
                 if (hash === "episodes" && !hasEpisodes) {
+                    setActiveTab("overview");
+                } else if (hash === "characters" && !hasCharactersOrStaff) {
                     setActiveTab("overview");
                 } else {
                     setActiveTab(hash);
@@ -494,7 +763,7 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
         return () => {
             window.removeEventListener("hashchange", handleHashChange);
         };
-    }, [hasEpisodes]);
+    }, [hasEpisodes, hasCharactersOrStaff]);
 
     // Keyboard navigation on tablist (ArrowLeft, ArrowRight, Home, End)
     const handleTabKeyDown = (
@@ -629,7 +898,17 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
                     {/* STICKY IN-PAGE SECTION NAVIGATION */}
                     <nav className="anime-detail-sticky-nav" aria-label="Section navigation">
                         <div className="anime-detail-nav-bar">
-                            <div className="anime-detail-tabs" role="tablist" aria-label="Anime Dossier Sections">
+                            <div
+                                ref={tabsListRef}
+                                className="anime-detail-tabs"
+                                role="tablist"
+                                aria-label="Anime Dossier Sections"
+                            >
+                                <span
+                                    ref={tabIndicatorRef}
+                                    className="anime-detail-tab-indicator"
+                                    aria-hidden="true"
+                                />
                                 <button
                                     type="button"
                                     role="tab"
@@ -746,6 +1025,9 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
                         tabIndex={0}
                         hidden={activeTab !== "overview"}
                         className="anime-detail-tabpanel"
+                        ref={(el) => {
+                            panelRefs.current.set("overview", el);
+                        }}
                     >
                         <AnimeDetailOverviewTab
                             anime={anime}
@@ -765,11 +1047,14 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
                             tabIndex={0}
                             hidden={activeTab !== "episodes"}
                             className="anime-detail-tabpanel"
+                            ref={(el) => {
+                                panelRefs.current.set("episodes", el);
+                            }}
                         >
                             <div className="anime-detail-dossier-section">
                                 <div className="anime-detail-section-heading">
                                     <span>CHRONICLE</span>
-                                    <h3>Episode Archive</h3>
+                                    <h2>Episode Archive</h2>
                                 </div>
 
                                 <AnimeDetailEpisodesTab
@@ -798,11 +1083,14 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
                             tabIndex={0}
                             hidden={activeTab !== "characters"}
                             className="anime-detail-tabpanel"
+                            ref={(el) => {
+                                panelRefs.current.set("characters", el);
+                            }}
                         >
                             <div className="anime-detail-dossier-section">
                                 <div className="anime-detail-section-heading">
                                     <span>PERSONNEL &amp; VOICES</span>
-                                    <h3>Characters &amp; Production Crew</h3>
+                                    <h2>Characters &amp; Production Crew</h2>
                                 </div>
 
                                 <AnimeDetailCastAndStaff
@@ -821,6 +1109,9 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
                         tabIndex={0}
                         hidden={activeTab !== "archive"}
                         className="anime-detail-tabpanel"
+                        ref={(el) => {
+                            panelRefs.current.set("archive", el);
+                        }}
                     >
                         <AnimeDetailArchiveSection
                             anime={anime}
@@ -837,6 +1128,9 @@ function AnimeDetailContent({ anime }: { anime: Anime }) {
                         tabIndex={0}
                         hidden={activeTab !== "related"}
                         className="anime-detail-tabpanel"
+                        ref={(el) => {
+                            panelRefs.current.set("related", el);
+                        }}
                     >
                         <AnimeDetailRelatedSection
                             anime={anime}

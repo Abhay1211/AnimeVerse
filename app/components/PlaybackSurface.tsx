@@ -189,6 +189,7 @@ export type PlaybackSurfaceProps = {
 
     /** Fullscreen state/action owned by the outer player shell. */
     isFullscreen?: boolean;
+    autoAdvance?: boolean;
     onToggleFullscreen?: () => void;
     onRequestFullscreen?: (requestOn: boolean) => void;
 
@@ -214,6 +215,7 @@ export type PlaybackSurfaceProps = {
     onPlaybackTimeUpdate?: (currentTime: number, duration: number) => void;
     onPlaybackPause?: (currentTime: number, duration: number) => void;
     onPlaybackEnded?: () => void;
+    onPlaybackError?: () => void;
 };
 
 export default function PlaybackSurface({
@@ -228,6 +230,7 @@ export default function PlaybackSurface({
     poster,
     subtitles,
     isFullscreen,
+    autoAdvance = false,
     onToggleFullscreen,
     onRequestFullscreen,
     onPreviousEpisode,
@@ -251,6 +254,7 @@ export default function PlaybackSurface({
     onPlaybackTimeUpdate,
     onPlaybackPause,
     onPlaybackEnded,
+    onPlaybackError,
 }: PlaybackSurfaceProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const onErrorRef = useRef(onError);
@@ -976,7 +980,7 @@ export default function PlaybackSurface({
                 width="100%"
                 height="100%"
                 className="absolute inset-0 h-full w-full border-0"
-                style={{ border: 0 }}
+                style={{ border: 0, ...(autoAdvance ? { cursor: "none" } : {}) }}
                 allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock; accelerometer; gyroscope; clipboard-write"
                 sandbox={sandboxAttr}
                 allowFullScreen
@@ -998,6 +1002,7 @@ export default function PlaybackSurface({
                 title={title}
                 reloadToken={reloadToken}
                 isFullscreen={isFullscreen}
+                autoAdvance={autoAdvance}
                 onReady={onReady}
                 onToggleFullscreen={onToggleFullscreen}
                 onPreviousEpisode={onPreviousEpisode}
@@ -1007,6 +1012,7 @@ export default function PlaybackSurface({
                 onPlaybackTimeUpdate={onPlaybackTimeUpdate}
                 onPlaybackPause={onPlaybackPause}
                 onPlaybackEnded={onPlaybackEnded}
+                onPlaybackError={onPlaybackError}
             />
         );
     }

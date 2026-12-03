@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { verifyFirebaseUser } from "../../../../lib/server/crypto";
 import { getAdminDb } from "../../../../lib/server/firebaseAdmin";
+import { validateAniListRedirectUri } from "../../../../lib/server/anilistRedirect";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,8 +37,19 @@ export async function GET(request: Request) {
             );
         }
 
-        const { searchParams } = new URL(request.url);
-        const redirectUri = searchParams.get("redirectUri") || "";
+        const requestUrl = new URL(request.url);
+        const rawRedirectUri = requestUrl.searchParams.get("redirectUri") || "";
+        const redirectValidation = validateAniListRedirectUri(rawRedirectUri, request);
+        if (!redirectValidation.ok) {
+            return NextResponse.json(
+                {
+                    error: "INVALID_REDIRECT_URI",
+                    message: redirectValidation.message,
+                },
+                { status: 400 }
+            );
+        }
+        const redirectUri = redirectValidation.redirectUri;
 
         // Generate cryptographically random 32-byte state nonce
         const stateNonce = crypto.randomBytes(32).toString("hex");
@@ -46,6 +58,7 @@ export async function GET(request: Request) {
         const adminDb = getAdminDb();
         await adminDb.collection("oauth_states").doc(stateNonce).set({
             uid: verifiedUid,
+            redirectUri,
             createdAt: Date.now(),
         });
 

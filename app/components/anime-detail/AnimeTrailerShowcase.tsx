@@ -276,9 +276,9 @@ export default function AnimeTrailerShowcase({
                     <div className="absolute bottom-0 inset-x-0 p-3 sm:p-4 flex flex-col gap-1 pointer-events-none">
                         <div className="flex items-end justify-between gap-3">
                             <div className="min-w-0">
-                                <h3 className="font-sans text-xs sm:text-sm font-bold text-[#f5f0e8] line-clamp-1 drop-shadow-md">
+                                <h2 className="font-sans text-xs sm:text-sm font-bold text-[#f5f0e8] line-clamp-1 drop-shadow-md">
                                     {trailer.title}
-                                </h3>
+                                </h2>
                                 <p className="font-mono text-[10px] text-[#a89f91] truncate">
                                     {trailer.sourceAttribution}
                                 </p>

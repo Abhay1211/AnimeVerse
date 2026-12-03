@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { encryptToken, verifyFirebaseUser } from "../../../../lib/server/crypto";
 import { getAdminDb } from "../../../../lib/server/firebaseAdmin";
+import { validateAniListRedirectUri } from "../../../../lib/server/anilistRedirect";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,8 +43,16 @@ export async function POST(request: Request) {
         const body = await request.json().catch(() => ({}));
         const code = typeof body.code === "string" ? body.code.trim() : "";
         const state = typeof body.state === "string" ? body.state.trim() : "";
-        const redirectUri =
+        const rawRedirectUri =
             typeof body.redirectUri === "string" ? body.redirectUri.trim() : "";
+        const redirectValidation = validateAniListRedirectUri(rawRedirectUri, request);
+        if (!redirectValidation.ok) {
+            return NextResponse.json(
+                { error: "INVALID_REDIRECT_URI", message: redirectValidation.message },
+                { status: 400 }
+            );
+        }
+        const redirectUri = redirectValidation.redirectUri;
 
         if (!code) {
             return NextResponse.json(
@@ -105,6 +114,9 @@ export async function POST(request: Request) {
                 }
                 if (Date.now() - (data.createdAt || 0) > 15 * 60 * 1000) {
                     throw new Error("OAuth state has expired. Please try connecting again.");
+                }
+                if (typeof data.redirectUri === "string" && data.redirectUri !== redirectUri) {
+                    throw new Error("OAuth redirect URI does not match the initiating request.");
                 }
 
                 // Single-use: delete immediately in transaction

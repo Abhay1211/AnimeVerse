@@ -82,7 +82,7 @@ export default function AnimeDetailRelatedSection({
         <section id="related" className="anime-detail-dossier-section pb-24">
             <div className="anime-detail-section-heading">
                 <span>EXTENDED UNIVERSE &amp; DISCOVERY</span>
-                <h3>Related Anime &amp; Recommendations</h3>
+                <h2>Related Anime &amp; Recommendations</h2>
             </div>
 
             {isCompletelyEmpty ? (
@@ -97,7 +97,7 @@ export default function AnimeDetailRelatedSection({
                         <div className="anime-related-group">
                             <div className="anime-related-group-header">
                                 <BookOpen size={14} className="text-[#c29b68]" aria-hidden="true" />
-                                <h4>Adaptations &amp; Extended Universe</h4>
+                                <h3>Adaptations &amp; Extended Universe</h3>
                             </div>
 
                             <div className="anime-related-media-grid">
@@ -170,9 +170,9 @@ export default function AnimeDetailRelatedSection({
                             <div className="row-heading">
                                 <div className="flex items-center gap-2">
                                     <Sparkles size={14} className="text-[#c29b68]" aria-hidden="true" />
-                                    <h4 className="font-mono text-sm font-bold tracking-wider uppercase text-[#f5f0e8]">
+                                    <h3 className="font-mono text-sm font-bold tracking-wider uppercase text-[#f5f0e8]">
                                         Curator&rsquo;s Recommendations
-                                    </h4>
+                                    </h3>
                                 </div>
 
                                 {anime.genres && anime.genres.length > 0 && (

@@ -113,6 +113,8 @@ type VideoPlayerProps = {
     autoSkipOutro?: boolean;
     autoSkipPrefsLoaded?: boolean;
     autoPlay?: boolean;
+    /** True when the current episode started via Auto Play Next rather than manual selection. */
+    autoAdvance?: boolean;
     /** Request fullscreen restoration when mounted or reloaded (e.g. cross-episode auto advance). */
     restoreFullscreen?: boolean;
     onFullscreenRestored?: () => void;
@@ -249,6 +251,7 @@ export default function VideoPlayer({
     autoSkipOutro,
     autoSkipPrefsLoaded,
     autoPlay = false,
+    autoAdvance = false,
     restoreFullscreen = false,
     onFullscreenRestored,
     onStartPlayback,
@@ -268,6 +271,7 @@ export default function VideoPlayer({
     const restoredFullscreenRef = useRef(false);
 
     const [started, setStarted] = useState(autoPlay);
+    const [quietAutoAdvance, setQuietAutoAdvance] = useState(autoAdvance);
     const [frameLoaded, setFrameLoaded] = useState(false);
     const [reloadToken, setReloadToken] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(() => {
@@ -309,6 +313,7 @@ export default function VideoPlayer({
     // remains true so playback begins immediately without user interaction.
     if (playbackSessionKey !== trackedSession) {
         setTrackedSession(playbackSessionKey);
+        setQuietAutoAdvance(autoAdvance);
         if (!autoPlay) {
             setStarted(false);
         }
@@ -375,6 +380,7 @@ export default function VideoPlayer({
         if (!started || sourceKind !== "iframe" || !embedUrl) return;
 
         const controller = new AbortController();
+        let retryTimer: number | undefined;
 
         fetch(embedUrl, {
             method: "HEAD",
@@ -388,14 +394,19 @@ export default function VideoPlayer({
             if (frameLoadedRef.current) return;
             // Allow a short grace window so a rejected HEAD probe or slow mobile
             // connection doesn't prematurely drop a provider whose iframe is still booting.
-            window.setTimeout(() => {
+            retryTimer = window.setTimeout(() => {
                 if (!frameLoadedRef.current) {
                     reportSourceUnavailable();
                 }
             }, 3500);
         });
 
-        return () => controller.abort();
+        return () => {
+            controller.abort();
+            if (retryTimer !== undefined) {
+                window.clearTimeout(retryTimer);
+            }
+        };
     }, [started, sourceKind, embedUrl, reloadToken, reportSourceUnavailable]);
 
     useEffect(() => {
@@ -578,9 +589,35 @@ export default function VideoPlayer({
         onStartPlayback?.();
     }, [onStartPlayback]);
 
+    const wakeFromQuietAutoAdvance = useCallback(() => {
+        setQuietAutoAdvance(false);
+    }, []);
+
+    useEffect(() => {
+        if (!quietAutoAdvance) return;
+
+        const handleGlobalKeyDown = () => {
+            setQuietAutoAdvance(false);
+        };
+        const handleWindowBlur = () => {
+            if (document.activeElement?.tagName === "IFRAME") {
+                setQuietAutoAdvance(false);
+            }
+        };
+
+        document.addEventListener("keydown", handleGlobalKeyDown);
+        window.addEventListener("blur", handleWindowBlur);
+        return () => {
+            document.removeEventListener("keydown", handleGlobalKeyDown);
+            window.removeEventListener("blur", handleWindowBlur);
+        };
+    }, [quietAutoAdvance]);
+
+    const hideAutoAdvanceUi = quietAutoAdvance && started && !error;
+
     const shellClassName = isFullscreen
-        ? "group relative w-full h-screen overflow-hidden bg-black"
-        : "group relative w-full aspect-video overflow-hidden rounded-xl border border-white/10 bg-black";
+        ? `group relative w-full h-screen overflow-hidden bg-black ${hideAutoAdvanceUi ? "cursor-none" : ""}`
+        : `group relative w-full aspect-video overflow-hidden rounded-xl border border-white/10 bg-black ${hideAutoAdvanceUi ? "cursor-none" : ""}`;
 
     const iconButton =
         "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#2e2720] bg-[#171411]/90 text-[#f5f0e8]/85 transition hover:border-[#c29b68] hover:bg-[#1e1a16] hover:text-[#f5f0e8]";
@@ -590,7 +627,19 @@ export default function VideoPlayer({
     const languageLabel = language === "dub" ? "DUB" : "SUB";
 
     return (
-        <div className={shellClassName} ref={containerRef}>
+        <div
+            className={shellClassName}
+            style={hideAutoAdvanceUi ? { cursor: "none" } : undefined}
+            ref={containerRef}
+            onMouseMove={(event) => {
+                if (!quietAutoAdvance) return;
+                if (event.movementX === 0 && event.movementY === 0) return;
+                wakeFromQuietAutoAdvance();
+            }}
+            onPointerDown={quietAutoAdvance ? wakeFromQuietAutoAdvance : undefined}
+            onTouchStart={quietAutoAdvance ? wakeFromQuietAutoAdvance : undefined}
+            onKeyDown={quietAutoAdvance ? wakeFromQuietAutoAdvance : undefined}
+        >
             {/* Playback surface (swappable) - kept mounted so iframe & container never tear down */}
             {started && embedUrl && (
                 <PlaybackSurface
@@ -603,6 +652,7 @@ export default function VideoPlayer({
                     poster={poster}
                     subtitles={subtitles}
                     isFullscreen={isFullscreen}
+                    autoAdvance={hideAutoAdvanceUi}
                     onToggleFullscreen={toggleFullscreen}
                     onRequestFullscreen={requestFullscreen}
                     onReady={() => setFrameLoaded(true)}
@@ -628,19 +678,24 @@ export default function VideoPlayer({
                     onPlaybackTimeUpdate={onPlaybackTimeUpdate}
                     onPlaybackPause={onPlaybackPause}
                     onPlaybackEnded={onPlaybackEnded}
+                    onPlaybackError={wakeFromQuietAutoAdvance}
                 />
             )}
 
             {/* Upstream loading veil */}
             {loading && (
-                <div className="absolute inset-0 z-20 flex items-center justify-center bg-black">
-                    <AnimeVerseLoader
-                        variant="player"
-                        title={title ? `LOADING ${title}` : "PREPARING STREAM"}
-                        subtitle="Resolving stream provider and manifest..."
-                        badge="ANIMEVERSE // PLAYBACK ENGINE"
-                    />
-                </div>
+                hideAutoAdvanceUi ? (
+                    <div className="absolute inset-0 z-20 bg-black" aria-hidden="true" />
+                ) : (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black">
+                        <AnimeVerseLoader
+                            variant="player"
+                            title={title ? `LOADING ${title}` : "PREPARING STREAM"}
+                            subtitle="Resolving stream provider and manifest..."
+                            badge="ANIMEVERSE // PLAYBACK ENGINE"
+                        />
+                    </div>
+                )
             )}
 
             {/* Upstream error state */}
@@ -669,14 +724,18 @@ export default function VideoPlayer({
 
             {/* Buffering veil while the surface boots */}
             {started && !loading && !frameLoaded && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#0f0d0b]">
-                    <AnimeVerseLoader
-                        variant="player"
-                        title="INITIALIZING STREAM"
-                        subtitle="Connecting to secure playback embed..."
-                        badge="ANIMEVERSE // PLAYBACK"
-                    />
-                </div>
+                hideAutoAdvanceUi ? (
+                    <div className="pointer-events-none absolute inset-0 z-20 bg-black" aria-hidden="true" />
+                ) : (
+                    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#0f0d0b]">
+                        <AnimeVerseLoader
+                            variant="player"
+                            title="INITIALIZING STREAM"
+                            subtitle="Connecting to secure playback embed..."
+                            badge="ANIMEVERSE // PLAYBACK"
+                        />
+                    </div>
+                )
             )}
 
             {!started && (
@@ -743,20 +802,26 @@ export default function VideoPlayer({
             )}
 
             {/* Language badge */}
-            <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-[#2e2720] bg-[#171411]/90 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5f0e8]">
+            <div
+                className={`pointer-events-none absolute left-3 top-3 rounded-md border border-[#2e2720] bg-[#171411]/90 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5f0e8] transition-opacity duration-200 ${
+                    hideAutoAdvanceUi ? "opacity-0" : "opacity-100"
+                }`}
+            >
                 {languageLabel}
             </div>
 
             {/* Real, parent-side actions only (fullscreen overlay actions when iframe or direct) */}
             <div
                 className={`absolute right-3 top-3 flex items-center gap-1.5 transition z-30 ${
-                    started
-                        ? sourceKind === "iframe"
-                            ? isFullscreen
-                                ? "opacity-40 hover:opacity-100 focus-within:opacity-100"
-                                : "opacity-0 hover:opacity-100 focus-within:opacity-100 sm:group-hover:opacity-100"
-                            : "pointer-events-none opacity-0"
-                        : "opacity-100"
+                    hideAutoAdvanceUi
+                        ? "pointer-events-none opacity-0"
+                        : started
+                            ? sourceKind === "iframe"
+                                ? isFullscreen
+                                    ? "opacity-40 hover:opacity-100 focus-within:opacity-100"
+                                    : "opacity-0 hover:opacity-100 focus-within:opacity-100 sm:group-hover:opacity-100"
+                                : "pointer-events-none opacity-0"
+                            : "opacity-100"
                 }`}
             >
                 {started && sourceKind === "iframe" && onPreviousEpisode && isFullscreen && (

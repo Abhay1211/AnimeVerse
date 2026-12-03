@@ -6,6 +6,7 @@ import {
     useSearchParams,
 } from "next/navigation";
 import {
+    Suspense,
     useEffect,
     useMemo,
     useState,
@@ -43,7 +44,7 @@ function buildHref(genreList: string[], page: number): string {
     }`;
 }
 
-export default function GenrePage() {
+function GenrePageContent() {
     const params = useParams();
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -52,10 +53,8 @@ export default function GenrePage() {
         String(params.genre ?? "")
     );
 
-    const page = Math.max(
-        1,
-        Number(searchParams.get("page") || "1")
-    );
+    const rawPage = Number(searchParams.get("page") || "1");
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
 
     // Selected genres come from ?genres=... when present, otherwise the
     // single genre in the route. Everything is normalised to canonical
@@ -89,7 +88,7 @@ export default function GenrePage() {
     const genreKey = selectedGenres.join("|");
 
     useEffect(() => {
-        let cancelled = false;
+        const controller = new AbortController();
 
         const loadAnime = async () => {
             setLoading(true);
@@ -108,7 +107,8 @@ export default function GenrePage() {
                 );
 
                 const response = await fetch(
-                    `/api/anime/browse?${requestParams.toString()}`
+                    `/api/anime/browse?${requestParams.toString()}`,
+                    { signal: controller.signal }
                 );
 
                 const data = await response.json();
@@ -120,17 +120,19 @@ export default function GenrePage() {
                     );
                 }
 
-                if (cancelled) return;
+                if (controller.signal.aborted) return;
 
                 const rows: Anime[] = data.anime ?? [];
 
                 setAnime(rows);
 
-                // A full page means there is very likely another one; a
-                // short page means we're at the end.
-                setHasNextPage(rows.length === PER_PAGE);
+                setHasNextPage(
+                    typeof data.pagination?.hasNextPage === "boolean"
+                        ? data.pagination.hasNextPage
+                        : rows.length === PER_PAGE
+                );
             } catch (error) {
-                if (cancelled) return;
+                if (controller.signal.aborted) return;
 
                 console.error(
                     "Failed to load genre anime:",
@@ -140,14 +142,14 @@ export default function GenrePage() {
                 setAnime([]);
                 setHasNextPage(false);
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
 
         loadAnime();
 
         return () => {
-            cancelled = true;
+            controller.abort();
         };
         // `genreKey` is the stable string form of `selectedGenres`.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,7 +213,13 @@ export default function GenrePage() {
     const changePage = (nextPage: number) => {
         router.push(buildHref(selectedGenres, nextPage));
 
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        const prefersReduced =
+            typeof window !== "undefined" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({
+            top: 0,
+            behavior: prefersReduced ? "auto" : "smooth",
+        });
     };
 
     return (
@@ -379,5 +387,13 @@ export default function GenrePage() {
                 </div>
             </main>
         </>
+    );
+}
+
+export default function GenrePage() {
+    return (
+        <Suspense fallback={<AnimeNavbar />}>
+            <GenrePageContent />
+        </Suspense>
     );
 }

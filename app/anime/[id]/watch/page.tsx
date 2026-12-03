@@ -75,10 +75,13 @@ export default function WatchPage() {
 
     const rawType = searchParams.get("type");
     const isAutoPlayParam = searchParams.get("autoplay") === "1";
+    const isAutoAdvanceParam = searchParams.get("autoadvance") === "1";
     const isFullscreenParam = searchParams.get("fullscreen") === "1";
     const [userPlaybackStarted, setUserPlaybackStarted] = useState(false);
+    const [autoAdvanceTransition, setAutoAdvanceTransition] = useState(false);
     const autoPlay = isAutoPlayParam || userPlaybackStarted;
-    const [transientFullscreen] = useState(() => {
+    const autoAdvance = isAutoAdvanceParam || autoAdvanceTransition;
+    const [transientFullscreen, setTransientFullscreen] = useState(() => {
         if (typeof window === "undefined") return false;
         try {
             return (
@@ -379,6 +382,7 @@ export default function WatchPage() {
             type?: AudioType;
             provider?: string;
             autoplay?: string;
+            autoadvance?: string;
             fullscreen?: string;
         }) => {
             const query = new URLSearchParams();
@@ -389,6 +393,9 @@ export default function WatchPage() {
             const shouldAuto = next.autoplay ?? (autoPlay ? "1" : undefined);
             if (shouldAuto) {
                 query.set("autoplay", "1");
+            }
+            if (next.autoadvance === "1") {
+                query.set("autoadvance", "1");
             }
             if (next.fullscreen) {
                 query.set("fullscreen", next.fullscreen);
@@ -402,11 +409,18 @@ export default function WatchPage() {
     );
 
     const goToEpisode = useCallback(
-        (next: number, shouldAutoPlay?: boolean, shouldFullscreen?: boolean) => {
+        (
+            next: number,
+            shouldAutoPlay?: boolean,
+            shouldFullscreen?: boolean,
+            isAutoAdvance?: boolean
+        ) => {
             if (next < 1 || next === episode) return;
+            setAutoAdvanceTransition(Boolean(isAutoAdvance));
             pushWatch({
                 episode: next,
                 autoplay: shouldAutoPlay || autoPlay ? "1" : undefined,
+                autoadvance: isAutoAdvance ? "1" : undefined,
                 fullscreen: shouldFullscreen ? "1" : undefined,
             });
         },
@@ -464,13 +478,15 @@ export default function WatchPage() {
             }
 
             if (hasNext) {
-                goToEpisode(episode + 1, shouldAuto, shouldFullscreen);
+                goToEpisode(episode + 1, shouldAuto, shouldFullscreen, isAuto);
             } else if (nextSeason) {
+                setAutoAdvanceTransition(isAuto);
                 const query = new URLSearchParams();
                 query.set("episode", "1");
                 query.set("type", type);
                 if (provider) query.set("provider", provider);
                 if (shouldAuto) query.set("autoplay", "1");
+                if (isAuto) query.set("autoadvance", "1");
                 if (shouldFullscreen) query.set("fullscreen", "1");
 
                 const targetUrl = `/anime/${encodeURIComponent(nextSeason.id)}/watch?${query.toString()}`;
@@ -709,7 +725,9 @@ export default function WatchPage() {
                             loading={displayLoading}
                             error={displayError}
                             autoPlay={autoPlay}
+                            autoAdvance={autoAdvance}
                             restoreFullscreen={restoreFullscreen}
+                            onFullscreenRestored={() => setTransientFullscreen(false)}
                             onStartPlayback={() => setUserPlaybackStarted(true)}
                             onPlaybackEnded={handlePlaybackEnded}
                             autoSkip={autoSkip}
